@@ -18,7 +18,8 @@ task check
 
 Run `task lint` for Ruff, `task typecheck` for ty and `task test` for
 pytest. Use `task format` to apply formatting. Run `task docs:build` to render
-the site with strict validation or `task docs:serve` for a live preview.
+the site with strict validation. Run `task docs:serve` to preview the site at
+[localhost:8001](http://localhost:8001).
 
 `task check` includes branch coverage reporting and `task audit`. The audit
 checks the locked runtime and development dependencies against a live advisory
