@@ -17,11 +17,11 @@ from the interior of each vessel. The parent contributes its downstream
 invariant. Each daughter contributes its upstream invariant. Each relation
 constrains the endpoint area and axial velocity of that vessel. The
 junction supplies three additional constraints for the six endpoint
-unknowns. [Mynard and Nithiarasu, section 3.2](https://doi.org/10.1002/cnm.1117)
+unknowns (see [Mynard and Nithiarasu, section 3.2](https://doi.org/10.1002/cnm.1117)).
 
 The volume flows <var>Q</var><sub>j</sub> = <var>A</var><sub>j</sub><var>u</var><sub>j</sub>
 satisfy conservation of mass. The lossless model imposes continuity of total
-pressure <var>H</var><sub>j</sub> across the three endpoints. Here the
+pressure <var>P</var><sub>tot,j</sub> across the three endpoints. Here the
 subscript p denotes the parent, and 1 and 2 denote the daughters.
 
 <div class="docs-equation">
@@ -33,15 +33,17 @@ subscript p denotes the parent, and 1 and 2 denote the daughters.
   </div>
   <div class="equation-row" id="eq-junction-pressure">
     <math display="block">
-      <msub><mi>H</mi><mi mathvariant="normal">p</mi></msub><mo>=</mo><msub><mi>H</mi><mn>1</mn></msub><mo>=</mo><msub><mi>H</mi><mn>2</mn></msub><mo>,</mo>
-      <mspace width="0.8em"/><msub><mi>H</mi><mi>j</mi></msub><mo>=</mo><msub><mi>P</mi><mi>j</mi></msub>
+      <msub><mi>P</mi><mrow><mi mathvariant="normal">tot</mi><mo>,</mo><mi mathvariant="normal">p</mi></mrow></msub><mo>=</mo>
+      <msub><mi>P</mi><mrow><mi mathvariant="normal">tot</mi><mo>,</mo><mn>1</mn></mrow></msub><mo>=</mo>
+      <msub><mi>P</mi><mrow><mi mathvariant="normal">tot</mi><mo>,</mo><mn>2</mn></mrow></msub><mo>,</mo>
+      <mspace width="0.8em"/><msub><mi>P</mi><mrow><mi mathvariant="normal">tot</mi><mo>,</mo><mi>j</mi></mrow></msub><mo>=</mo><msub><mi>P</mi><mi>j</mi></msub>
       <mo>+</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mi>ρ</mi><msubsup><mi>u</mi><mi>j</mi><mn>2</mn></msubsup>
     </math>
     <a class="equation-label" href="#eq-junction-pressure" aria-label="Equation 2">(2)</a>
   </div>
 </div>
 
-Both contributions to <var>H</var><sub>j</sub> have units of Pa.
+Both contributions to <var>P</var><sub>tot,j</sub> have units of Pa.
 The flow balance uses signed values in m³/s and remains valid if one
 branch reverses flow.
 
@@ -83,8 +85,8 @@ pressure multiplied by its own admittance.
 
 Here <var>Y</var><sub>d</sub> = <var>Y</var><sub>1</sub> + <var>Y</var><sub>2</sub>.
 Solving [Eq. (4)](#eq-junction-wave-balance) gives the pressure reflection
-coefficient <var>R</var> and transmission coefficient <var>T</var>.
-[Mynard and Nithiarasu, section 3.3](https://doi.org/10.1002/cnm.1117)
+coefficient <var>R</var> and transmission coefficient <var>T</var> (see
+[Mynard and Nithiarasu, section 3.3](https://doi.org/10.1002/cnm.1117)).
 
 <div class="docs-equation">
   <div class="equation-row" id="eq-junction-reflection">
@@ -133,8 +135,8 @@ and <var>Y</var><sub>1</sub>/<var>Y</var><sub>d</sub> independently.
       <title id="junction-diagram-title">Wave transmission at a bifurcation</title>
       <desc id="junction-diagram-description">A parent vessel branches into two daughter vessels. The width of each mint arrow represents flow. A solid coral arrow marks the incident pressure wave, and a dashed blue arrow marks the reflected wave when present.</desc>
       <defs>
-        <marker id="junction-flow-arrow" viewBox="0 0 10 10" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" refX="6" refY="5" orient="auto">
-          <path class="junction-flow-tone" d="M0 0 L10 5 L0 10 Z" />
+        <marker id="junction-flow-arrow" viewBox="0 0 10 14" markerWidth="10" markerHeight="14" markerUnits="userSpaceOnUse" refX="0.5" refY="7" orient="auto">
+          <path class="junction-flow-tone" d="M0 0 L10 7 L0 14 Z" />
         </marker>
         <marker id="junction-incident-arrow" viewBox="0 0 10 10" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" refX="8" refY="5" orient="auto">
           <path class="characteristic-forward-tone" d="M0 0 L10 5 L0 10 Z" />
