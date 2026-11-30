@@ -61,7 +61,7 @@ tasks:
   docs:serve:
     desc: Preview the documentation site locally
     cmds:
-      - uv run --locked zensical serve
+      - uv run --locked zensical serve --dev-addr localhost:8001
 
   lint:workflows:
     desc: Lint GitHub Actions workflows when present
