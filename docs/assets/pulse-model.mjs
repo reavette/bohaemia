@@ -43,8 +43,8 @@ export function samplePulse(position, time, reflection) {
   };
 }
 
-export function tracerDisplacement(time, reflection) {
-  const forward = pulseIntegral(forwardPhase(tube.tracer, time));
-  const backward = reflection * pulseIntegral(backwardPhase(tube.tracer, time));
+export function particleDisplacement(position, time, reflection) {
+  const forward = pulseIntegral(forwardPhase(position, time));
+  const backward = reflection * pulseIntegral(backwardPhase(position, time));
   return (forward - backward) / (tube.density * tube.waveSpeed);
 }

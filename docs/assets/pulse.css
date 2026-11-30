@@ -4,6 +4,9 @@
   --pulse-axis: #676d76;
   --pulse-ink: #20252c;
   --pulse-wall: #e0e3e8;
+  --pulse-lumen: #cdd4df;
+  --pulse-flow: #444f60;
+  --pulse-particle: #586576;
   --pulse-control: #fff;
   --pulse-forward: #a63c34;
   --pulse-backward: #285c8c;
@@ -12,12 +15,15 @@
 }
 
 [data-md-color-scheme="slate"] .pulse-experiment {
-  --pulse-panel: #0f1011;
-  --pulse-line: #464b54;
-  --pulse-axis: #9da5b0;
-  --pulse-ink: #f7f8f8;
-  --pulse-wall: #282d34;
-  --pulse-control: #16171a;
+  --pulse-panel: var(--bohaemia-panel);
+  --pulse-line: var(--bohaemia-border);
+  --pulse-axis: #777e89;
+  --pulse-ink: var(--bohaemia-silver);
+  --pulse-wall: #181b20;
+  --pulse-lumen: #242932;
+  --pulse-flow: #dce1e9;
+  --pulse-particle: #a3afbe;
+  --pulse-control: var(--bohaemia-raised);
   --pulse-forward: #e98a7e;
   --pulse-backward: #86b8e8;
 }
@@ -29,8 +35,8 @@
 .pulse-panel {
   background: var(--pulse-panel);
   border: 1px solid var(--pulse-line);
-  border-radius: 0.6rem;
-  padding: 0.55rem 0.7rem;
+  border-radius: 0.65rem;
+  padding: 0.65rem clamp(0.45rem, 2vw, 0.9rem);
 }
 
 .pulse-experiment svg {
@@ -40,7 +46,7 @@
 }
 
 .pulse-vessel {
-  max-width: 28rem;
+  max-width: 42rem;
   margin-inline: auto;
 }
 
@@ -50,21 +56,45 @@
   font-size: 12px;
 }
 
+.pulse-experiment .pulse-vessel text {
+  font-size: 19px;
+}
+
+@media (max-width: 35rem) {
+  .pulse-experiment .pulse-vessel text { font-size: 22px; }
+}
+
 .pulse-axis,
 .pulse-cursor,
 .pulse-forward,
 .pulse-backward,
-.pulse-trace {
+.pulse-trace,
+.pulse-guide,
+.pulse-flow {
   fill: none;
   vector-effect: non-scaling-stroke;
 }
 
 .pulse-axis { stroke: var(--pulse-axis); }
 .pulse-dashed { stroke-dasharray: 3 4; }
-.pulse-wall { fill: var(--pulse-wall); stroke: var(--pulse-axis); }
+.pulse-guide { stroke: var(--pulse-axis); opacity: 0.65; }
+.pulse-wall {
+  stroke: var(--pulse-axis);
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.pulse-lumen-edge { stop-color: var(--pulse-wall); }
+.pulse-lumen-core { stop-color: var(--pulse-lumen); }
+.pulse-particles { fill: var(--pulse-particle); }
+.pulse-flow {
+  stroke: var(--pulse-flow);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .pulse-forward { stroke: var(--pulse-forward); stroke-width: 2.5; }
 .pulse-backward { stroke: var(--pulse-backward); stroke-width: 2.5; stroke-dasharray: 5 3; }
-.pulse-tracer { fill: var(--pulse-ink); stroke: var(--pulse-panel); stroke-width: 1; }
+.pulse-tracer { fill: var(--pulse-flow); stroke: var(--pulse-panel); stroke-width: 1; }
 .pulse-trace { stroke: var(--pulse-ink); stroke-width: 1.6; }
 .pulse-cursor { stroke: var(--pulse-axis); stroke-dasharray: 3 3; }
 .pulse-marker { fill: var(--pulse-ink); }
@@ -79,8 +109,9 @@
 }
 
 .pulse-legend {
-  justify-content: center;
-  font-size: 0.7rem;
+  justify-content: flex-start;
+  margin-bottom: 0.25rem;
+  font-size: 0.69rem;
 }
 
 .pulse-legend span::before {
@@ -102,14 +133,15 @@
 }
 
 .pulse-controls {
-  padding-top: 0.4rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--pulse-line);
   align-items: end;
 }
 
 .pulse-controls label {
   display: grid;
   gap: 0.18rem;
-  font-size: 0.65rem;
+  font-size: 0.7rem;
 }
 
 .pulse-controls .pulse-time {
@@ -133,17 +165,21 @@
 
 .pulse-controls button,
 .pulse-controls select {
-  min-height: 1.65rem;
-  padding: 0.15rem 0.4rem;
+  min-height: 1.85rem;
+  padding: 0.15rem 0.48rem;
   background: var(--pulse-control);
   border: 1px solid var(--pulse-axis);
-  border-radius: 0.28rem;
+  border-radius: 0.42rem;
   color: var(--pulse-ink);
   font-size: 0.7rem;
 }
 
 .pulse-controls button {
-  min-width: 3rem;
+  min-width: 3.3rem;
+  border-color: #c0c5cd;
+  background: #c0c5cd;
+  color: #111214;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -168,6 +204,7 @@
 
 .pulse-value,
 .pulse-readouts dd {
+  font-family: var(--md-code-font-family, monospace);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
@@ -179,7 +216,6 @@
   margin-top: 0.45rem;
 }
 
-.pulse-chart-title { font-size: 0.65rem; }
+.pulse-chart-title { font-size: 0.7rem; }
 .pulse-experiment .pulse-fallback { font-size: 0.75rem; margin: 0.25rem 0 0; }
 .pulse-experiment figcaption { font-size: 0.74rem; text-align: start; }
-.pulse-equation { padding-inline-start: 0.8rem; font-family: Georgia, serif; font-size: 1.15em; }

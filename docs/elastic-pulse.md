@@ -14,19 +14,37 @@ one location.
       <span class="pulse-backward-key">← Reflected</span>
       <span class="pulse-tracer-key">Fluid tracer</span>
     </div>
-    <svg class="pulse-vessel" viewBox="0 0 360 136" role="img" aria-label="Elastic tube from 0 to 30 centimeters. The fluid tracer starts at 12 centimeters and the fixed probe is at 18 centimeters.">
-      <path data-wall class="pulse-wall" d="M22 46 H148.4 Q176 46 196 39 Q212.8 34 230 39 Q250 46 275.2 46 H338 V92 H275.2 Q250 92 230 99 Q212.8 104 196 99 Q176 92 148.4 92 H22 Z" />
-      <line class="pulse-axis pulse-dashed" x1="212.8" y1="32" x2="212.8" y2="105" />
-      <text x="212.8" y="24" text-anchor="middle">Probe · 18 cm</text>
-      <line class="pulse-axis pulse-dashed" x1="22" y1="69" x2="338" y2="69" />
-      <path data-forward class="pulse-forward" d="M148.4 69 Q166 69 180 61 Q212.8 46 246 61 Q261 69 275.2 69" />
+    <svg class="pulse-vessel" viewBox="0 0 640 224" role="img" aria-label="Pressure waves above an elastic tube from 0 to 30 centimeters. Inside the tube, moving dots show blood displacement and arrows show its local velocity. The bright tracer starts at 12 centimeters and the fixed probe is at 18 centimeters.">
+      <defs>
+        <linearGradient id="pulse-lumen-fill" x1="0" x2="0" y1="0" y2="100%">
+          <stop class="pulse-lumen-edge" offset="0" />
+          <stop class="pulse-lumen-core" offset="0.5" />
+          <stop class="pulse-lumen-edge" offset="1" />
+        </linearGradient>
+        <clipPath id="pulse-lumen-clip"><use href="#pulse-lumen" /></clipPath>
+      </defs>
+      <path class="pulse-guide pulse-dashed" d="M34 60 H606 M377.2 26 V190" />
+      <text x="377.2" y="19" text-anchor="middle">Probe · 18 cm</text>
+      <path data-forward class="pulse-forward" d="M262.8 60 C305 60 328 31 377.2 31 S449 60 491.6 60" />
       <path data-backward class="pulse-backward" d="" />
-      <circle data-tracer class="pulse-tracer" cx="149.4" cy="69" r="4.5" />
-      <line class="pulse-axis" x1="22" y1="106" x2="338" y2="106" />
-      <path class="pulse-axis" d="M22 104 v5 M180 104 v5 M338 104 v5" />
-      <text x="22" y="126">0 cm</text>
-      <text x="180" y="126" text-anchor="middle">15 cm</text>
-      <text x="338" y="126" text-anchor="end">30 cm</text>
+      <path id="pulse-lumen" data-wall class="pulse-wall" fill="url(#pulse-lumen-fill)" d="M34 103 H263 C307 103 330 95 377 95 S448 103 492 103 H606 V157 H492 C448 157 426 165 377 165 S307 157 263 157 H34 Z" />
+      <g clip-path="url(#pulse-lumen-clip)">
+        <path class="pulse-guide pulse-dashed" d="M377.2 92 V168" />
+        <g class="pulse-particles" data-particles>
+          <circle cx="70" cy="116" r="2.3" /><circle cx="118" cy="143" r="2" />
+          <circle cx="170" cy="119" r="2.6" /><circle cx="230" cy="145" r="2.2" />
+          <circle cx="277" cy="114" r="2" /><circle cx="330" cy="146" r="2.3" />
+          <circle cx="391" cy="115" r="2.6" /><circle cx="447" cy="148" r="2" />
+          <circle cx="491" cy="116" r="2.2" /><circle cx="550" cy="143" r="2.6" />
+          <circle cx="585" cy="118" r="2.2" />
+        </g>
+        <path data-flow class="pulse-flow" d="M315 130 h32 m-6 -4 6 4 -6 4 M372 130 h38 m-6 -4 6 4 -6 4 M429 130 h22 m-6 -4 6 4 -6 4" />
+        <circle data-tracer class="pulse-tracer" cx="288" cy="138" r="5" />
+      </g>
+      <path class="pulse-axis" d="M34 190 H606 M34 187 v6 M320 187 v6 M606 187 v6" />
+      <text x="34" y="215">0 cm</text>
+      <text x="320" y="215" text-anchor="middle">15 cm</text>
+      <text x="606" y="215" text-anchor="end">30 cm</text>
     </svg>
     <p class="pulse-fallback" data-fallback>At 40 ms, the forward pulse peaks at the 18 cm probe. The tracer has moved about 0.94 mm from its start at 12 cm.</p>
     <div class="pulse-controls" data-controls hidden>
@@ -50,7 +68,7 @@ one location.
     </dl>
   </div>
   <div class="pulse-charts" data-charts hidden></div>
-  <figcaption>The solid curve shows forward pressure. The dashed curve shows reflected pressure. The figure enlarges wall motion so you can see it.</figcaption>
+  <figcaption>Solid and dashed curves show forward and reflected pressure. Dots move with the blood, and arrows show local flow direction. The figure enlarges fluid displacement 14× and exaggerates wall motion. The tracer readout uses the physical scale.</figcaption>
 </figure>
 
 Outlet impedance, the pressure change per unit change in flow, determines the
@@ -70,19 +88,40 @@ Consider a slice of length Δ<var>x</var>. Its volume changes at the rate that
 flow enters minus the rate that flow leaves. Divide this balance by the slice
 length and take the limit as the length tends to zero.
 
-<p class="pulse-equation">∂<sub>t</sub>A + ∂<sub>x</sub>(Au) = 0.</p>
+<div class="docs-equation">
+  <math display="block">
+    <msub><mo>∂</mo><mi>t</mi></msub><mi>A</mi>
+    <mo>+</mo><msub><mo>∂</mo><mi>x</mi></msub><mo>(</mo><mi>A</mi><mi>u</mi><mo>)</mo>
+    <mo>=</mo><mn>0</mn>
+  </math>
+</div>
 
 The same slice gains momentum through inflow and loses it through outflow.
 Assume a flat velocity profile, neglect friction and gravity, and take the
 axial pressure force per unit length as −<var>A</var>∂<sub>x</sub><var>P</var>.
 The slice balance divided by density gives
 
-<p class="pulse-equation">∂<sub>t</sub>(Au) + ∂<sub>x</sub>(Au²) = −(A/ρ)∂<sub>x</sub>P.</p>
+<div class="docs-equation">
+  <math display="block">
+    <msub><mo>∂</mo><mi>t</mi></msub><mo>(</mo><mi>A</mi><mi>u</mi><mo>)</mo>
+    <mo>+</mo><msub><mo>∂</mo><mi>x</mi></msub><mo>(</mo><mi>A</mi>
+    <msup><mi>u</mi><mn>2</mn></msup><mo>)</mo>
+    <mo>=</mo><mo>−</mo><mfrac><mi>A</mi><mi>ρ</mi></mfrac>
+    <msub><mo>∂</mo><mi>x</mi></msub><mi>P</mi>
+  </math>
+</div>
 
 Expand the derivatives and use mass conservation to cancel the terms that
 multiply <var>u</var>. Divide by <var>A</var> to get the velocity equation.
 
-<p class="pulse-equation">∂<sub>t</sub>u + u∂<sub>x</sub>u + (1/ρ)∂<sub>x</sub>P = 0.</p>
+<div class="docs-equation">
+  <math display="block">
+    <msub><mo>∂</mo><mi>t</mi></msub><mi>u</mi>
+    <mo>+</mo><mi>u</mi><msub><mo>∂</mo><mi>x</mi></msub><mi>u</mi>
+    <mo>+</mo><mfrac><mn>1</mn><mi>ρ</mi></mfrac><msub><mo>∂</mo><mi>x</mi></msub><mi>P</mi>
+    <mo>=</mo><mn>0</mn>
+  </math>
+</div>
 
 ## Elastic pressure–area law
 
@@ -98,8 +137,17 @@ The relation <var>c</var>² = (<var>A</var>/ρ) d<var>P</var>/d<var>A</var> give
 d<var>A</var>/<var>A</var> = d<var>P</var>/(ρ<var>c</var>²). Integrate from
 the reference state and solve for pressure.
 
-<p class="pulse-equation">κ = 1 − α ln(A/A<sub>0</sub>),<br />
-P(A) = P<sub>0</sub> − (ρc<sub>0</sub>²/α) ln κ.</p>
+<div class="docs-equation">
+  <math display="block">
+    <mi>κ</mi><mo>=</mo><mn>1</mn><mo>−</mo><mi>α</mi><mi>ln</mi><mo>(</mo>
+    <mfrac><mi>A</mi><msub><mi>A</mi><mn>0</mn></msub></mfrac><mo>)</mo>
+  </math>
+  <math display="block">
+    <mi>P</mi><mo>(</mo><mi>A</mi><mo>)</mo><mo>=</mo><msub><mi>P</mi><mn>0</mn></msub>
+    <mo>−</mo><mfrac><mrow><mi>ρ</mi><msubsup><mi>c</mi><mn>0</mn><mn>2</mn></msubsup></mrow><mi>α</mi></mfrac>
+    <mi>ln</mi><mi>κ</mi>
+  </math>
+</div>
 
 The law requires <var>A</var> &gt; 0 and κ &gt; 0. Its stiffness parameter
 <var>β</var> equals 2ρ<var>c</var><sub>0</sub>²/√<var>A</var><sub>0</sub> in
@@ -115,7 +163,15 @@ matrix that multiplies their spatial derivatives, both diagonal entries are
 (d<var>P</var>/d<var>A</var>)/ρ. The characteristic speeds λ solve
 (<var>u</var> − λ)² − (<var>A</var>/ρ) d<var>P</var>/d<var>A</var> = 0.
 
-<p class="pulse-equation">λ<sub>±</sub> = u ± c(A), &nbsp; c(A) = c<sub>0</sub>/√κ.</p>
+<div class="docs-equation">
+  <math display="block">
+    <msub><mi>λ</mi><mo>±</mo></msub><mo>=</mo><mi>u</mi><mo>±</mo><mi>c</mi><mo>(</mo><mi>A</mi><mo>)</mo>
+  </math>
+  <math display="block">
+    <mi>c</mi><mo>(</mo><mi>A</mi><mo>)</mo><mo>=</mo>
+    <mfrac><msub><mi>c</mi><mn>0</mn></msub><msqrt><mi>κ</mi></msqrt></mfrac>
+  </math>
+</div>
 
 For small disturbances about the reference state at rest, write
 <var>p</var> = <var>P</var> − <var>P</var><sub>0</sub>. To first order,
@@ -129,8 +185,18 @@ travel at +<var>c</var><sub>0</sub> and −<var>c</var><sub>0</sub>.
 If <var>p</var><sub>+</sub> and <var>p</var><sub>−</sub> are the forward and
 reflected pressure changes, then
 
-<p class="pulse-equation">p = p<sub>+</sub> + p<sub>−</sub>, &nbsp;
-u = (p<sub>+</sub> − p<sub>−</sub>)/(ρc<sub>0</sub>).</p>
+<div class="docs-equation">
+  <math display="block">
+    <mi>p</mi><mo>=</mo><msub><mi>p</mi><mo>+</mo></msub><mo>+</mo><msub><mi>p</mi><mo>−</mo></msub>
+  </math>
+  <math display="block">
+    <mi>u</mi><mo>=</mo>
+    <mfrac>
+      <mrow><msub><mi>p</mi><mo>+</mo></msub><mo>−</mo><msub><mi>p</mi><mo>−</mo></msub></mrow>
+      <mrow><mi>ρ</mi><msub><mi>c</mi><mn>0</mn></msub></mrow>
+    </mfrac>
+  </math>
+</div>
 
 ## What happens at the outlet
 
@@ -141,8 +207,15 @@ At the outlet, the load <var>Z</var><sub>L</sub> sets the pressure change to
 is <var>A</var><sub>0</sub><var>u</var>. Substitute the wave expressions and
 solve for the pressure reflection coefficient <var>R</var>.
 
-<p class="pulse-equation">R = p<sub>−</sub>/p<sub>+</sub> =
-(Z<sub>L</sub> − Z<sub>c</sub>)/(Z<sub>L</sub> + Z<sub>c</sub>).</p>
+<div class="docs-equation">
+  <math display="block">
+    <mi>R</mi><mo>=</mo><mfrac><msub><mi>p</mi><mo>−</mo></msub><msub><mi>p</mi><mo>+</mo></msub></mfrac><mo>=</mo>
+    <mfrac>
+      <mrow><msub><mi>Z</mi><mi>L</mi></msub><mo>−</mo><msub><mi>Z</mi><mi>c</mi></msub></mrow>
+      <mrow><msub><mi>Z</mi><mi>L</mi></msub><mo>+</mo><msub><mi>Z</mi><mi>c</mi></msub></mrow>
+    </mfrac>
+  </math>
+</div>
 
 - Lower load, <var>Z</var><sub>L</sub> = 0.5<var>Z</var><sub>c</sub>, gives <var>R</var> = −1/3.
 - Matched load, <var>Z</var><sub>L</sub> = <var>Z</var><sub>c</sub>, gives <var>R</var> = 0.

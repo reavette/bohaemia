@@ -1,10 +1,13 @@
-import { reflectionCoefficient, samplePulse, tracerDisplacement, tube } from "./pulse-model.mjs";
+import { particleDisplacement, reflectionCoefficient, samplePulse, tube } from "./pulse-model.mjs";
 
 const plotBounds = { left: 41, right: 307, top: 12, bottom: 101 };
+const vessel = { left: 34, width: 572, center: 130, halfHeight: 27, pressureBaseline: 60 };
+const displacementScale = 14;
+const referenceVelocity = tube.peakPressure / (tube.density * tube.waveSpeed);
 const endMs = tube.endTime * 1000;
 const plotX = (time) => plotBounds.left + time / tube.endTime * (plotBounds.right - plotBounds.left);
-const tubeX = (position) => 22 + position / tube.length * 316;
-const points = (samples, point) => Array.from({ length: samples + 1 }, (_, index) => point(index / samples));
+const tubeX = (position) => vessel.left + position / tube.length * vessel.width;
+const points = (samples, point) => Array.from({ length: samples + 1 }, (_, index) => point(index / samples, index));
 const number = (value, digits) => value.toFixed(digits).replace(/^-0(?=\.0+$)/u, "0").replace("-", "−");
 
 function pathFrom(coordinates) {
@@ -59,7 +62,33 @@ function makePlot(element, { title, unit, property, factor, min, max, ticks }) {
 function wavePath(samples, component) {
   const active = samples.filter(({ pulse }) => pulse[component] !== 0);
   if (!active.length) return "";
-  return pathFrom(active.map(({ x, pulse }) => [x, 69 - 18 * pulse[component] / tube.peakPressure]));
+  return pathFrom(active.map(({ x, pulse }) => [x, vessel.pressureBaseline - 29 * pulse[component] / tube.peakPressure]));
+}
+
+function makeParticles(group) {
+  const particles = points(23, (fraction, index) => {
+    const position = tube.length * (0.025 + 0.95 * fraction);
+    const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    const lane = index % 2 === 0 ? -14 : 14;
+    dot.setAttribute("cy", vessel.center + lane + (index % 3 - 1) * 4);
+    dot.setAttribute("r", 1.7 + (index % 4) * 0.3);
+    return { position, dot };
+  });
+  group.replaceChildren(...particles.map(({ dot }) => dot));
+  return particles;
+}
+
+function flowArrow(position, time, reflection) {
+  const { velocity } = samplePulse(position, time, reflection);
+  const length = 36 * velocity / referenceVelocity;
+  if (Math.abs(length) < 4) return "";
+
+  const origin = tubeX(position);
+  const tip = origin + length / 2;
+  const tail = origin - length / 2;
+  const head = tip - Math.sign(length) * Math.min(6, Math.abs(length) / 2);
+  const y = vessel.center;
+  return `M${tail},${y} H${tip} M${head},${y - 4} L${tip},${y} L${head},${y + 4}`;
 }
 
 function mount(root) {
@@ -70,6 +99,8 @@ function mount(root) {
   const wall = find("wall");
   const forward = find("forward");
   const backward = find("backward");
+  const particles = makeParticles(find("particles"));
+  const flow = find("flow");
   const tracer = find("tracer");
   const timeValue = find("time");
   const displacementValue = find("displacement");
@@ -92,12 +123,20 @@ function mount(root) {
       const position = fraction * tube.length;
       return { x: tubeX(position), pulse: samplePulse(position, time, reflection) };
     });
-    const edge = (direction) => samples.map(({ x, pulse }) => [x, 69 + direction * (23 + 10 * pulse.pressure / tube.peakPressure)]);
+    const edge = (direction) => samples.map(({ x, pulse }) => {
+      const radius = vessel.halfHeight + 8 * pulse.pressure / tube.peakPressure;
+      return [x, vessel.center + direction * radius];
+    });
     wall.setAttribute("d", `${pathFrom([...edge(-1), ...edge(1).reverse()])} Z`);
     forward.setAttribute("d", wavePath(samples, "forward"));
     backward.setAttribute("d", wavePath(samples, "backward"));
-    const displacement = tracerDisplacement(time, reflection);
-    tracer.setAttribute("cx", tubeX(tube.tracer + displacement));
+    flow.setAttribute("d", points(9, (fraction) => flowArrow(tube.length * (0.06 + 0.88 * fraction), time, reflection)).join(" "));
+    for (const { position, dot } of particles) {
+      const displacement = particleDisplacement(position, time, reflection);
+      dot.setAttribute("cx", tubeX(position + displacementScale * displacement));
+    }
+    const displacement = particleDisplacement(tube.tracer, time, reflection);
+    tracer.setAttribute("cx", tubeX(tube.tracer + displacementScale * displacement));
     displacementValue.textContent = `${number(displacement * 1000, 2)} mm`;
     scrub.value = Math.round(ms);
     timeValue.textContent = `${scrub.value} ms`;

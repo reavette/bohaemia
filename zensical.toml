@@ -2,8 +2,15 @@
 site_name = "Bohaemia"
 site_description = "One-dimensional arterial haemodynamics and wave intensity analysis"
 nav = [
-    { "Arterial pulse waves" = "index.md" },
-    { "Pulse in an elastic artery" = "elastic-pulse.md" },
+    { "Overview" = "index.md" },
+    { "Elastic pulse" = "elastic-pulse.md" },
 ]
-extra_css = ["assets/pulse.css"]
+extra_css = ["assets/theme.css", "assets/pulse.css"]
 extra_javascript = ["assets/pulse.mjs"]
+
+[project.theme]
+font.text = "Inter"
+font.code = "JetBrains Mono"
+palette.scheme = "slate"
+palette.primary = "custom"
+palette.accent = "custom"
