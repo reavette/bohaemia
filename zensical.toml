@@ -4,6 +4,7 @@ site_description = "One-dimensional arterial haemodynamics and wave intensity an
 nav = [
     { "Overview" = "index.md" },
     { "Elastic pulse" = "elastic-pulse.md" },
+    { "Windkessel outlet" = "windkessel.md" },
     { "Method of characteristics" = "characteristics.md" },
 ]
 watch = ["docs-includes/pulse-vessel.html"]
