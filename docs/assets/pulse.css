@@ -225,99 +225,114 @@
 .pulse-experiment .pulse-fallback { font-size: 0.75rem; margin: 0.25rem 0 0; }
 .pulse-experiment figcaption { font-size: 0.74rem; text-align: start; }
 
-.characteristics-layout {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-  gap: 0.6rem;
+.characteristic-worked {
+  padding: clamp(0.55rem, 2vw, 1rem);
   text-align: start;
 }
 
-.characteristics-vessel {
-  display: grid;
-  align-content: start;
-  gap: 0.6rem;
-}
-
-.pulse-experiment :is(.characteristics-panel h3, .characteristic-outlet h3) {
-  margin: 0 0 0.3rem;
-  color: var(--pulse-ink);
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-
 .characteristics-diagram {
-  max-width: 24rem;
+  max-width: 32rem;
   margin-inline: auto;
+  background: var(--pulse-control);
+  border: 1px solid var(--pulse-line);
+  border-radius: 0.45rem;
 }
 
-.characteristic-grid,
-.characteristic-time,
-.characteristic-outlet-edge {
+.pulse-experiment .characteristics-diagram text { font-size: 15px; }
+.characteristics-diagram .characteristic-grid,
+.characteristics-diagram .characteristic-known {
   fill: none;
   vector-effect: non-scaling-stroke;
 }
 
 .characteristic-grid { stroke: var(--pulse-line); }
-.characteristic-forward-band { fill: var(--pulse-forward); opacity: 0.15; }
-.characteristic-return-band { fill: var(--pulse-backward); opacity: 0; }
-.characteristic-return { opacity: 0.6; }
-[data-has-reflection] .characteristic-return-band { opacity: 0.15; }
-[data-has-reflection] .characteristic-return { opacity: 1; }
-.characteristic-time { stroke: var(--pulse-axis); stroke-dasharray: 2 3; }
-.characteristic-slice { stroke-width: 4; }
-.characteristic-arrival { fill: var(--pulse-forward); stroke: var(--pulse-panel); stroke-width: 1.5; }
-.characteristic-outlet-edge { stroke: var(--pulse-focus); stroke-width: 3; opacity: 0; }
-[data-at-outlet] .characteristic-outlet-edge { opacity: 1; }
-[data-at-outlet] .characteristic-outlet { border-color: var(--pulse-focus); }
+.characteristic-known { stroke: var(--pulse-axis); stroke-width: 2; }
+.characteristic-target { fill: var(--pulse-focus); }
+.pulse-experiment .characteristics-diagram .characteristic-target-label {
+  fill: var(--pulse-focus);
+  font-weight: 600;
+}
 
-.characteristic-outlet-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
+.characteristic-forward-tone,
+.pulse-experiment .characteristics-diagram text.characteristic-forward-tone { fill: var(--pulse-forward); }
+.characteristic-backward-tone,
+.pulse-experiment .characteristics-diagram text.characteristic-backward-tone { fill: var(--pulse-backward); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .characteristics-diagram [data-trace-paths]:not([hidden]) {
+    animation: characteristic-reveal 240ms ease-out both;
+  }
+}
+
+@keyframes characteristic-reveal {
+  from { clip-path: inset(0 0 100%); }
+  to { clip-path: inset(0); }
+}
+
+.pulse-experiment .characteristic-clock {
+  margin: 0.2rem 0 0;
+  font-size: 0.68rem;
+  text-align: center;
+}
+
+.pulse-experiment .characteristic-prompt {
+  margin: 0.65rem 0 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.characteristic-controls {
   justify-content: space-between;
-  gap: 0.25rem 0.6rem;
+  margin-top: 0.3rem;
 }
 
-.characteristic-outlet-header button {
-  min-height: 1.65rem;
-  padding: 0.15rem 0.42rem;
-  border: 1px solid var(--pulse-axis);
-  border-radius: 0.35rem;
-  background: var(--pulse-control);
-  color: var(--pulse-ink);
-  font: inherit;
-  font-size: 0.65rem;
-  cursor: pointer;
+.characteristic-step {
+  margin-top: 0.75rem;
 }
 
-.characteristic-outlet-header button:hover { border-color: var(--pulse-focus); }
-.characteristic-outlet-header button:focus-visible { outline-color: var(--pulse-focus); }
+.pulse-experiment .characteristic-step h3 {
+  margin: 0 0 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
 
-.pulse-experiment :is(.characteristic-caption, .characteristic-outlet p) {
-  margin: 0.4rem 0 0;
-  font-size: 0.7rem;
+.pulse-experiment .characteristic-step p {
+  margin: 0.45rem 0 0;
+  font-size: 0.72rem;
 }
 
 .pulse-experiment .characteristic-values {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
   gap: 0.4rem;
-  margin: 0.55rem 0 0;
-  font-size: 0.67rem;
+  margin: 0;
+  font-size: 0.72rem;
 }
 
-.characteristic-values div {
-  padding: 0.35rem 0.45rem;
+.characteristic-values > div {
+  min-width: 0;
+  padding: 0.45rem 0.55rem;
   border: 1px solid var(--pulse-line);
   border-radius: 0.35rem;
   background: var(--pulse-control);
 }
 
-.pulse-experiment .characteristic-values dd {
-  margin: 0.12rem 0 0;
-  font-family: var(--md-code-font-family, monospace);
-  font-variant-numeric: tabular-nums;
+.pulse-experiment .characteristic-values dd { margin: 0.12rem 0 0; }
+.characteristic-from-vessel dt { color: var(--pulse-forward); }
+.characteristic-from-load dt { color: var(--pulse-backward); }
+
+.pulse-experiment .characteristic-values .characteristic-bar {
+  height: 0.24rem;
+  margin-top: 0.32rem;
+  border-radius: 1rem;
+  background: var(--pulse-line);
 }
 
-.characteristic-from-vessel dd { color: var(--pulse-forward); }
-.characteristic-from-load dd { color: var(--pulse-backward); }
+.characteristic-bar span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--pulse-focus);
+  transform-origin: left;
+}

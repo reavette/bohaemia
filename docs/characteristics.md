@@ -7,64 +7,108 @@ quantity that remains constant along its path. At a boundary, one invariant
 can arrive from the vessel interior while the boundary condition determines
 the other.
 
-## Space–time experiment
+## Solve a point in space and time { #space-time-experiment }
 
-<figure class="pulse-experiment" data-pulse-experiment data-initial-load="2">
-  <div class="characteristics-layout" data-characteristics>
-    <div class="characteristics-vessel">
---8<-- "docs-includes/pulse-vessel.html"
-      <section class="pulse-panel characteristic-outlet" aria-labelledby="outlet-title">
-        <div class="characteristic-outlet-header">
-          <h3 id="outlet-title">Outlet state</h3>
-          <button type="button" data-inspect-outlet hidden>Inspect pulse peak</button>
-        </div>
-        <p data-outlet-stage>The incident pulse has yet to reach the outlet.</p>
+Suppose the vessel state is known at scaled time 1.15. Can you find the
+pressure change and fluid velocity at a point at time 1.20? Follow the two
+characteristics backwards to find which earlier values determine the answer.
+
+<figure class="pulse-experiment" data-characteristic-experiment>
+  <div class="pulse-panel characteristic-worked">
+    <svg class="characteristics-diagram" viewBox="0 0 420 160" role="img" aria-labelledby="trace-title" aria-describedby="trace-description">
+      <title id="trace-title">Trace two characteristics from a later point</title>
+      <desc id="trace-description">Position increases to the right and time increases upwards. Both traces end on the known state line at scaled time 1.15.</desc>
+      <defs>
+        <marker id="trace-forward-arrow" viewBox="0 0 10 10" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" refX="5" refY="5" orient="auto">
+          <path class="characteristic-forward-tone" d="M0 0 L10 5 L0 10 Z" />
+        </marker>
+        <marker id="trace-backward-arrow" viewBox="0 0 10 10" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" refX="5" refY="5" orient="auto">
+          <path class="characteristic-backward-tone" d="M0 0 L10 5 L0 10 Z" />
+        </marker>
+      </defs>
+      <path class="characteristic-grid" d="M57 29 H389 M57 29 V112 M140 29 V112 M223 29 V112 M306 29 V112 M389 29 V112" />
+      <path class="characteristic-known" d="M57 112 H389" />
+      <text x="7" y="16">Time τ</text>
+      <text x="48" y="34" text-anchor="end">1.20</text>
+      <text x="48" y="117" text-anchor="end">1.15</text>
+      <text x="57" y="134" text-anchor="middle">0.60</text>
+      <text x="223" y="134" text-anchor="middle">0.80</text>
+      <text x="389" y="134" text-anchor="middle">1.00</text>
+      <text x="57" y="154">Scaled position</text>
+      <text x="389" y="154" text-anchor="end">Outlet</text>
+      <g data-trace-paths>
+        <path class="pulse-forward" data-trace-plus d="M306 29 L285.25 70.5 L264.5 112" marker-mid="url(#trace-forward-arrow)" />
+        <path class="pulse-backward" data-trace-minus d="M306 29 L326.75 70.5 L347.5 112" marker-mid="url(#trace-backward-arrow)" />
+        <circle class="characteristic-forward-tone" data-foot-plus cx="264.5" cy="112" r="4.5" />
+        <circle class="characteristic-backward-tone" data-foot-minus cx="347.5" cy="112" r="4.5" />
+        <text class="characteristic-forward-tone" data-label-plus x="275.25" y="75.5" text-anchor="end">C+</text>
+        <text class="characteristic-backward-tone" data-label-minus x="336.75" y="75.5">C−</text>
+      </g>
+      <g data-trace-target transform="translate(306 29)">
+        <circle class="characteristic-target" r="6" />
+        <text class="characteristic-target-label" y="-13" text-anchor="middle">Target</text>
+      </g>
+    </svg>
+    <p class="characteristic-clock">Lower line · Known state at τ = 1.15</p>
+    <div data-trace-fallback>
+      <p>The two paths from the target at 0.90 reach the known state at positions 0.85 and 0.95.</p>
+      <p>For higher outlet impedance they carry <var>w</var><sub>+</sub> = 0.50 and <var>w</var><sub>−</sub> ≈ −0.17.
+      Their difference gives a scaled pressure change ≈ 0.67. Their sum gives scaled velocity ≈ 0.33.</p>
+    </div>
+    <div data-trace-interactive hidden>
+      <p class="characteristic-prompt" aria-live="polite" data-trace-prompt>What are the pressure change and fluid velocity at the target?</p>
+      <div class="pulse-controls characteristic-controls">
+        <label class="pulse-time">
+          <span>Target position <span class="pulse-value" data-trace-position>0.90</span></span>
+          <input type="range" min="0.65" max="0.95" step="0.01" value="0.90" data-trace-slider aria-label="Scaled target position" />
+        </label>
+        <button type="button" data-trace-action>Trace back</button>
+        <label data-trace-load-control hidden>
+          <span>Outlet impedance</span>
+          <select data-trace-load>
+            <option value="0.5">Lower (0.5 × tube)</option>
+            <option value="1">Matched (1 × tube)</option>
+            <option value="2" selected>Higher (2 × tube)</option>
+          </select>
+        </label>
+      </div>
+      <section class="characteristic-step" aria-labelledby="trace-known" data-trace-sources hidden>
+        <h3 id="trace-known">Known state at τ = 1.15</h3>
         <dl class="characteristic-values">
-          <div class="characteristic-from-vessel"><dt>From the vessel</dt><dd><var>w</var><sub>+</sub> = <span data-outlet-plus>0.00</span></dd></div>
-          <div class="characteristic-from-load"><dt>From the load</dt><dd><var>w</var><sub>−</sub> = <span data-outlet-minus>0.00</span></dd></div>
-          <div><dt>Scaled area change</dt><dd><var>a</var> = <span data-outlet-area>0.00</span></dd></div>
-          <div><dt>Scaled velocity</dt><dd><var>v</var> = <span data-outlet-velocity>0.00</span></dd></div>
+          <div class="characteristic-from-vessel">
+            <dt>C+ source at <span class="pulse-value" data-source-plus>0.85</span></dt>
+            <dd>Carries <var>w</var><sub>+</sub> ≈ <span class="pulse-value" data-value-plus>0.50</span></dd>
+          </div>
+          <div class="characteristic-from-load">
+            <dt>C− source at <span class="pulse-value" data-source-minus>0.95</span></dt>
+            <dd>Carries <var>w</var><sub>−</sub> ≈ <span class="pulse-value" data-value-minus>−0.17</span></dd>
+          </div>
         </dl>
       </section>
+      <section class="characteristic-step" aria-labelledby="trace-result" data-trace-results hidden>
+        <h3 id="trace-result">State at the target</h3>
+        <dl class="characteristic-values">
+          <div>
+            <dt>Scaled pressure change</dt>
+            <dd><var>w</var><sub>+</sub> − <var>w</var><sub>−</sub> ≈ <span class="pulse-value" data-target-pressure>0.67</span></dd>
+            <dd class="characteristic-bar" aria-hidden="true"><span data-pressure-bar></span></dd>
+          </div>
+          <div>
+            <dt>Scaled fluid velocity</dt>
+            <dd><var>w</var><sub>+</sub> + <var>w</var><sub>−</sub> ≈ <span class="pulse-value" data-target-velocity>0.33</span></dd>
+            <dd class="characteristic-bar" aria-hidden="true"><span data-velocity-bar></span></dd>
+          </div>
+        </dl>
+        <p data-trace-comparison>The reflected contribution raises pressure and lowers fluid velocity relative to the matched outlet.</p>
+      </section>
     </div>
-    <section class="pulse-panel characteristics-panel" aria-labelledby="characteristics-title">
-      <h3 id="characteristics-title">Space–time diagram</h3>
-      <div class="pulse-legend" aria-hidden="true">
-        <span class="pulse-forward-key">C+ towards outlet</span>
-        <span class="pulse-backward-key">C− towards inlet</span>
-      </div>
-      <svg class="characteristics-diagram" viewBox="0 0 354 260" role="img" aria-label="Scaled position increases from inlet to outlet. Scaled time increases upward. The solid forward characteristic reaches the outlet at time 1. The dashed return characteristic reaches the inlet at time 2. A shaded band marks the incident pulse. A second band appears for a reflecting load.">
-        <path class="characteristic-grid" d="M44 22 H310 M44 54 H310 M44 134 H310 M177 22 V214" />
-        <path class="pulse-axis" d="M44 22 V214 H310 M310 22 V214" />
-        <path class="characteristic-forward-band" d="M44 214 L310 134 V102 L44 182 Z" />
-        <path class="characteristic-return-band" d="M310 134 L44 54 V22 L310 102 Z" />
-        <path class="pulse-forward" d="M44 214 L310 134" />
-        <path class="pulse-backward characteristic-return" d="M310 134 L44 54" />
-        <path class="characteristic-outlet-edge" d="M310 134 V102" />
-        <path class="characteristic-time" data-characteristic-cursor d="M44 150 H310" />
-        <path class="pulse-forward characteristic-slice" data-incident-slice d="M150.4 150 H256.8" />
-        <path class="pulse-backward characteristic-slice" data-reflected-slice />
-        <circle class="characteristic-arrival" cx="310" cy="134" r="4" />
-        <text x="35" y="26" text-anchor="end">2.4</text>
-        <text x="35" y="58" text-anchor="end">2</text>
-        <text x="35" y="138" text-anchor="end">1</text>
-        <text x="35" y="218" text-anchor="end">0</text>
-        <text x="44" y="233">Inlet · 0</text>
-        <text x="310" y="233" text-anchor="end">Outlet · 1</text>
-        <text x="177" y="252" text-anchor="middle">Scaled position x/L</text>
-        <text transform="translate(13 118) rotate(-90)" text-anchor="middle">Scaled time τ</text>
-      </svg>
-      <p class="characteristic-caption" data-return-description>The dashed line shows the return path. A matched load produces no reflected pulse.</p>
-    </section>
   </div>
-  <figcaption>The horizontal cursor marks the same time in the vessel and the space–time diagram. The shaded regions show where each finite-duration pressure pulse can be present. Both families are straight in this linearised reference case.</figcaption>
+  <figcaption>Each path carries one invariant from an earlier position. An invariant is a quantity that stays constant along that path. The experiment uses a linearised vessel at rest, so the paths are straight.</figcaption>
 </figure>
 
-The incident wavefront reaches the outlet at τ = 1. The reflected wavefront
-reaches the inlet at τ = 2 when the terminal impedance differs from the tube
-impedance. The packet lasts 0.40 transit times, so the reflected tail clears
-the inlet at τ = 2.40. Each characteristic carries wave information. The
-tracer follows a fluid parcel at the local fluid velocity.
+The diagram shows a small interval near the outlet. The
+[elastic pulse experiment](elastic-pulse.md#pulse-experiment) shows the
+complete transit and the motion of the fluid.
 
 ## Characteristic families and invariants
 
@@ -182,7 +226,7 @@ negative of the scaled reflected pressure. Thus the
   </div>
 </div>
 
-The outlet readout scales the area change <var>a</var> and fluid velocity
+The experiment scales the area change <var>a</var> and fluid velocity
 <var>v</var> by their peak incident values. The linearised wall law gives
 the same scaled perturbation for area and pressure. Adding and subtracting
 the invariants gives the two displayed quantities.
@@ -197,7 +241,7 @@ the invariants gives the two displayed quantities.
   </div>
 </div>
 
-At the outlet peak (τ = 1.20), the higher load gives
-<var>w</var><sub>+</sub> = 1 and <var>w</var><sub>−</sub> = −1/3. The
-reconstructed area change is 4/3 and velocity is 2/3. A matched load gives
-<var>w</var><sub>−</sub> = 0, so both reconstructed values equal 1.
+In the trace above, a higher outlet impedance sets the returning invariant
+below zero. Subtracting that negative value increases pressure. Adding it
+reduces velocity. A matched outlet returns zero, so the scaled pressure and
+velocity at the target both equal the incoming invariant.
