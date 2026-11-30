@@ -26,3 +26,19 @@ service and needs network access.
 
 Install `actionlint` on your path to check GitHub Actions workflows when the
 repository contains them.
+
+## Releases
+
+To prepare a release, run **Prepare release PR** from `main` in GitHub
+Actions. The workflow needs a repository-scoped `RELEASE_PLEASE_TOKEN` secret
+with write access to contents, issues and pull requests so the draft PR
+triggers CI.
+
+Release Please uses Conventional Commits to propose a changelog and matching
+versions in the Python project, lockfile and release manifest. Review the
+draft on GitHub and squash-merge it once its checks pass and the release is
+ready.
+
+This workflow prepares draft PRs only. The publishing workflow will tag the
+merged release as `v<version>` and publish its artefacts once the Rust solver
+is ready for release.
