@@ -422,3 +422,53 @@
   background: var(--pulse-focus);
   transform-origin: left;
 }
+
+.junction-panel {
+  padding: clamp(0.55rem, 2vw, 1rem);
+  text-align: start;
+}
+
+.junction-diagram {
+  background: var(--pulse-control);
+  border: 1px solid var(--pulse-line);
+  border-radius: 0.45rem;
+}
+
+.pulse-experiment .junction-diagram text { font-size: 16px; }
+.pulse-experiment .junction-diagram text.characteristic-forward-tone { fill: var(--pulse-forward); }
+.pulse-experiment .junction-diagram text.characteristic-backward-tone { fill: var(--pulse-backward); }
+
+.junction-vessel-edge,
+.junction-vessel-lumen,
+.junction-flow-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.junction-vessel-edge { stroke: var(--pulse-line); stroke-width: 30; }
+.junction-vessel-lumen { stroke: var(--pulse-lumen); stroke-width: 28; }
+.junction-flow-line { stroke: var(--pulse-focus); stroke-linecap: butt; }
+.junction-flow-tone { fill: var(--pulse-focus); }
+.junction-node { fill: var(--pulse-focus); stroke: var(--pulse-lumen); stroke-width: 2; }
+
+.junction-controls { margin-top: 0.65rem; }
+
+.pulse-experiment .junction-summary {
+  margin: 0.65rem 0 0.45rem;
+  font-size: 0.75rem;
+}
+
+.pulse-experiment .junction-values {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 36rem) {
+  .pulse-experiment .junction-values { grid-template-columns: 1fr; }
+}
+
+.junction-flow-values dd {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5em;
+}

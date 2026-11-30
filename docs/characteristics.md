@@ -107,6 +107,9 @@ brings <var>W</var><sub>+</sub> from the interior. The terminal load determines
 C− carries information from the interior and the prescribed inflow determines
 <var>W</var><sub>+</sub>.
 
+At a [bifurcation](bifurcations.md), the endpoint invariants from three vessel
+interiors are coupled by conservation of flow and continuity of total pressure.
+
 In the linearised model about rest, each invariant is normalised by twice
 the peak incident fluid velocity. In that scaling, <var>w</var><sub>+</sub>
 equals the scaled incident pressure and <var>w</var><sub>−</sub> equals the

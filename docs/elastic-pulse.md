@@ -366,7 +366,67 @@ normalised by their incident-wave peaks. The white tracer starts at
 reported as a percentage of tube length.
 
 <figure class="pulse-experiment" data-pulse-experiment>
---8<-- "docs-includes/pulse-vessel.html"
+  <div class="pulse-panel">
+    <div class="pulse-legend" aria-hidden="true">
+      <span class="pulse-forward-key">Forward →</span>
+      <span class="pulse-backward-key">← Reflected</span>
+      <span class="pulse-particle-key">Blood particles</span>
+      <span class="pulse-tracer-key">Fluid tracer</span>
+    </div>
+    <svg class="pulse-vessel" viewBox="0 0 640 242" role="img" aria-label="Pressure-wave profiles along a tube of nondimensional length one. Red particles indicate fluid displacement, and arrows indicate axial flow direction. The white tracer starts at position 0.40. The probe is fixed at position 0.60.">
+      <defs>
+        <linearGradient id="pulse-lumen-fill" x1="0" x2="0" y1="0" y2="100%">
+          <stop class="pulse-lumen-edge" offset="0" />
+          <stop class="pulse-lumen-core" offset="0.5" />
+          <stop class="pulse-lumen-edge" offset="1" />
+        </linearGradient>
+        <clipPath id="pulse-lumen-clip"><use href="#pulse-lumen" /></clipPath>
+      </defs>
+      <path class="pulse-guide pulse-dashed" d="M34 60 H606 M377.2 26 V190" />
+      <text x="377.2" y="19" text-anchor="middle">Probe · 0.60</text>
+      <path data-forward class="pulse-forward" d="M262.8 60 C305 60 328 31 377.2 31 S449 60 491.6 60" />
+      <path data-backward class="pulse-backward" d="" />
+      <path id="pulse-lumen" data-wall class="pulse-wall" fill="url(#pulse-lumen-fill)" d="M34 103 H263 C307 103 330 95 377 95 S448 103 492 103 H606 V157 H492 C448 157 426 165 377 165 S307 157 263 157 H34 Z" />
+      <g clip-path="url(#pulse-lumen-clip)">
+        <path class="pulse-guide pulse-dashed" d="M377.2 92 V168" />
+        <g class="pulse-particles" data-particles>
+          <circle cx="70" cy="116" r="2.3" /><circle cx="118" cy="143" r="2" />
+          <circle cx="170" cy="119" r="2.6" /><circle cx="230" cy="145" r="2.2" />
+          <circle cx="277" cy="114" r="2" /><circle cx="330" cy="146" r="2.3" />
+          <circle cx="391" cy="115" r="2.6" /><circle cx="447" cy="148" r="2" />
+          <circle cx="491" cy="116" r="2.2" /><circle cx="550" cy="143" r="2.6" />
+          <circle cx="585" cy="118" r="2.2" />
+        </g>
+        <path data-flow class="pulse-flow" d="M315 130 h32 m-6 -4 6 4 -6 4 M372 130 h38 m-6 -4 6 4 -6 4 M429 130 h22 m-6 -4 6 4 -6 4" />
+        <circle data-tracer class="pulse-tracer" cx="288" cy="138" r="5" />
+      </g>
+      <path class="pulse-axis" d="M34 190 H606 M34 187 v6 M320 187 v6 M606 187 v6" />
+      <text x="34" y="212">0</text>
+      <text x="320" y="212" text-anchor="middle">0.5</text>
+      <text x="606" y="212" text-anchor="end">1</text>
+      <text x="320" y="231" text-anchor="middle">Scaled position x/L</text>
+    </svg>
+    <p class="pulse-fallback" data-fallback>For the matched outlet, the incident pressure attains its peak at the probe at scaled time 0.80. The tracer displacement is approximately 0.31% of the tube length.</p>
+    <div class="pulse-controls" data-controls hidden>
+      <button type="button" data-play>Play</button>
+      <label class="pulse-time">
+        <span>Scaled time <span class="pulse-value" data-time>0.80</span></span>
+        <input data-scrub type="range" min="0" max="2.4" step="0.01" value="0.8" aria-label="Scaled time" />
+      </label>
+      <label>
+        <span>Outlet impedance</span>
+        <select data-load>
+          <option value="0.5">Lower (0.5 × tube)</option>
+          <option value="1" selected>Matched (1 × tube)</option>
+          <option value="2">Higher (2 × tube)</option>
+        </select>
+      </label>
+    </div>
+    <dl class="pulse-readouts" data-readouts hidden>
+      <div><dt>Pressure reflection</dt><dd data-reflection>0</dd></div>
+      <div><dt>Tracer displacement</dt><dd data-displacement>0.31%</dd></div>
+    </dl>
+  </div>
   <div class="pulse-charts" data-charts hidden></div>
   <figcaption>Incident and reflected pressure perturbations are shown as solid and dashed curves, respectively. Red markers denote fluid parcels, and arrows denote the local axial velocity direction. Axial parcel displacements are magnified by a factor of 14. Radial wall motion is exaggerated for visibility.</figcaption>
 </figure>
