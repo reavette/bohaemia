@@ -5,10 +5,11 @@ nav = [
     { "Overview" = "index.md" },
     { "Elastic pulse" = "elastic-pulse.md" },
     { "Method of characteristics" = "characteristics.md" },
+    { "Arterial bifurcations" = "bifurcations.md" },
 ]
 watch = ["docs-includes/pulse-vessel.html"]
 extra_css = ["assets/theme.css", "assets/pulse.css"]
-extra_javascript = ["assets/pulse.mjs"]
+extra_javascript = ["assets/pulse.mjs", "assets/junction.mjs"]
 
 [project.markdown_extensions]
 # Keep the existing attribute lists and heading permalinks with the shared snippet.
