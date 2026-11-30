@@ -3,10 +3,10 @@ site_name = "Bohaemia"
 site_description = "One-dimensional arterial haemodynamics and wave intensity analysis"
 nav = [
     { "Overview" = "index.md" },
-    { "References" = "references.md" },
     { "Elastic pulse" = "elastic-pulse.md" },
-    { "Windkessel outlet" = "windkessel.md" },
     { "Method of characteristics" = "characteristics.md" },
+    { "Windkessel outlet" = "windkessel.md" },
+    { "References" = "references.md" },
 ]
 watch = ["docs-includes/pulse-vessel.html"]
 extra_css = ["assets/theme.css", "assets/pulse.css"]
