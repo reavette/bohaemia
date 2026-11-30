@@ -7,15 +7,22 @@ basis for a Rust library and command-line solver.
 
 ## Local development
 
-Bohaemia uses Python 3.15. From the repository root, use uv to install the
-package and development tools, run the package test and build the
-documentation.
+Install [Task](https://task.dev/) and [uv](https://docs.astral.sh/uv/).
+From the repository root, install the package and its locked development
+dependencies, then run the checks.
 
 ```sh
-uv sync --locked
-uv run --locked pytest
-uv run --locked zensical build
+task install
+task check
 ```
 
-Open `site/index.html` to read the built chapter, or run
-`uv run --locked zensical serve` for a live preview.
+Run `task lint` for Ruff, `task typecheck` for ty and `task test` for
+pytest. Use `task format` to apply formatting. Run `task docs:build` to render
+the site with strict validation or `task docs:serve` for a live preview.
+
+`task check` includes branch coverage reporting and `task audit`. The audit
+checks the locked runtime and development dependencies against a live advisory
+service and needs network access.
+
+Install `actionlint` on your path to check GitHub Actions workflows when the
+repository contains them.

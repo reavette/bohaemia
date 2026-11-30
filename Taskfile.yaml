@@ -1,0 +1,80 @@
+version: '3'
+
+tasks:
+  install:
+    desc: Install the package and development tools from the lockfile
+    cmds:
+      - uv sync --locked
+
+  check:
+    desc: Run all repository checks
+    cmds:
+      - uv lock --check
+      - task: format:check
+      - task: lint
+      - task: typecheck
+      - task: test:coverage
+      - task: docs:build
+      - task: lint:workflows
+      - task: audit
+
+  lint:
+    desc: Lint the Python package and tests
+    cmds:
+      - uv run --locked ruff check
+
+  typecheck:
+    desc: Type-check the Python package and tests
+    cmds:
+      - uv run --locked ty check
+
+  format:
+    desc: Format the Python and project files
+    cmds:
+      - uv run --locked ruff format
+      # pyproject-fmt can exit non-zero after writing a change.
+      - >-
+        uv run --locked pyproject-fmt pyproject.toml
+        || uv run --locked pyproject-fmt --check pyproject.toml
+
+  format:check:
+    desc: Check formatting of the Python and project files
+    cmds:
+      - uv run --locked ruff format --check
+      - uv run --locked pyproject-fmt --check pyproject.toml
+
+  test:
+    desc: Run the Python tests
+    cmds:
+      - uv run --locked pytest
+
+  test:coverage:
+    desc: Run the Python tests and report branch coverage
+    cmds:
+      - uv run --locked pytest --cov=bohaemia --cov-branch --cov-report=term-missing
+
+  docs:build:
+    desc: Build the documentation site and fail on validation warnings
+    cmds:
+      - uv run --locked zensical build --strict
+
+  docs:serve:
+    desc: Preview the documentation site locally
+    cmds:
+      - uv run --locked zensical serve
+
+  lint:workflows:
+    desc: Lint GitHub Actions workflows when present
+    cmds:
+      - |
+        for workflow in .github/workflows/*.yml .github/workflows/*.yaml; do
+          if [ -f "$workflow" ]; then
+            actionlint
+            exit "$?"
+          fi
+        done
+
+  audit:
+    desc: Audit the locked runtime and development dependencies
+    cmds:
+      - uv audit --locked
