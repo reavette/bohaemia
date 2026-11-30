@@ -104,8 +104,8 @@ In subcritical flow, the magnitude of the fluid velocity is less than the
 wave speed. C+ travels downstream and C− travels upstream. At the outlet, C+
 brings <var>W</var><sub>+</sub> from the interior. The terminal load determines
 <var>W</var><sub>−</sub>, which travels back into the vessel. At the inlet,
-C− carries information from the interior and the prescribed inflow determines
-<var>W</var><sub>+</sub>.
+C− carries information from the interior and the
+[prescribed inflow](inlet-flow.md) determines <var>W</var><sub>+</sub>.
 
 At a [bifurcation](bifurcations.md), the endpoint invariants from three vessel
 interiors are coupled by conservation of flow and continuity of total pressure.

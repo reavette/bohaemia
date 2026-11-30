@@ -472,3 +472,33 @@
   justify-content: space-between;
   gap: 0.5em;
 }
+
+.inlet-panel {
+  padding: clamp(0.55rem, 2vw, 1rem);
+  text-align: start;
+}
+
+.inlet-diagram {
+  background: var(--pulse-control);
+  border: 1px solid var(--pulse-line);
+  border-radius: 0.45rem;
+}
+
+.pulse-experiment .inlet-diagram text { font-size: 15px; }
+.inlet-diagram-heading { font-weight: 600; }
+
+.inlet-grid,
+.inlet-zero {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.inlet-grid { stroke: var(--pulse-line); }
+.inlet-zero { stroke: var(--pulse-axis); }
+.inlet-net-bar { fill: var(--pulse-focus); }
+.inlet-controls { margin-top: 0.65rem; }
+.pulse-experiment .inlet-values { margin-top: 0.65rem; }
+
+@media (max-width: 36rem) {
+  .inlet-controls .pulse-time > span { display: grid; }
+}
