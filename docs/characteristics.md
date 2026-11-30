@@ -155,12 +155,42 @@ incident invariant unchanged and makes the returning invariant negative
 where the reflected pulse is present. This contribution increases the
 reconstructed pressure and reduces the velocity.
 
-The space–time diagram covers the distal portion of the tube. The
-[elastic pulse experiment](elastic-pulse.md#pulse-experiment) presents the
-corresponding wave propagation and fluid motion over the full tube length.
+The full-tube diagram locates the reconstruction within the pulse transit.
+The incident front reaches the outlet at τ = 1. For a mismatched outlet,
+the reflected front reaches the inlet at τ = 2 and the tail clears it at
+τ = 2.40. The [elastic pulse experiment](elastic-pulse.md#pulse-experiment)
+presents the corresponding wave propagation and fluid motion.
 
 <figure class="pulse-experiment" data-characteristic-experiment>
-  <div class="pulse-panel characteristic-worked">
+  <section class="pulse-panel characteristic-worked characteristic-overview" aria-labelledby="overview-heading">
+    <h3 id="overview-heading">Full-tube space–time diagram</h3>
+    <svg class="characteristics-diagram" viewBox="0 0 420 214" role="img" aria-labelledby="overview-heading" aria-describedby="overview-description">
+      <desc id="overview-description">The incident wave travels from inlet to outlet in one transit time. The return path travels from outlet to inlet in the next transit time. Shaded regions show the pulse duration. An outlined region marks the coordinates of the local reconstruction.</desc>
+      <path class="characteristic-grid" d="M57 26 H389 M57 50 H389 M57 110 H389 M223 26 V170" />
+      <path class="pulse-axis" d="M57 26 V170 H389 V26" />
+      <path class="characteristic-band characteristic-forward-tone" d="M57 170 L389 110 V86 L57 146 Z" />
+      <path class="characteristic-band characteristic-backward-tone" data-overview-reflected d="M389 110 L57 50 V26 L389 86 Z" />
+      <path class="pulse-forward" d="M57 170 L389 110" />
+      <path class="pulse-backward" data-overview-return d="M389 110 L57 50" />
+      <text class="characteristic-forward-tone" x="130" y="129">C+ incident</text>
+      <text class="characteristic-backward-tone" x="104" y="86">C− return</text>
+      <circle class="characteristic-forward-tone" cx="389" cy="110" r="4" />
+      <rect class="characteristic-locator" x="256.2" y="98" width="132.8" height="3" />
+      <circle class="characteristic-target" data-overview-target cx="355.8" cy="98" r="4.5" />
+      <text x="7" y="16">Time τ</text>
+      <text x="48" y="31" text-anchor="end">2.40</text>
+      <text x="48" y="55" text-anchor="end">2</text>
+      <text x="48" y="115" text-anchor="end">1</text>
+      <text x="48" y="175" text-anchor="end">0</text>
+      <text x="57" y="190">Inlet · 0</text>
+      <text x="389" y="190" text-anchor="end">Outlet · 1</text>
+      <text x="223" y="209" text-anchor="middle">Scaled position</text>
+    </svg>
+    <p class="characteristic-clock"><span class="characteristic-locator-key">Reconstruction interval</span> · Shaded regions indicate pulse extent</p>
+    <p class="characteristic-clock" data-overview-status>Higher outlet impedance produces a positive reflected pressure perturbation.</p>
+  </section>
+  <section class="pulse-panel characteristic-worked" aria-labelledby="reconstruction-heading">
+    <h3 id="reconstruction-heading">Local reconstruction</h3>
     <svg class="characteristics-diagram" viewBox="0 0 420 160" role="img" aria-labelledby="trace-title" aria-describedby="trace-description">
       <title id="trace-title">Trace two characteristics from a later point</title>
       <desc id="trace-description">Position increases to the right and time increases upwards. Both traces end on the known state line at scaled time 1.15.</desc>
@@ -248,6 +278,6 @@ corresponding wave propagation and fluid motion over the full tube length.
         <p data-trace-comparison>The reflected contribution raises pressure and lowers fluid velocity relative to the matched outlet.</p>
       </section>
     </div>
-  </div>
-  <figcaption>Space–time reconstruction of the local state in the linearised reference case. Solid and dashed lines denote the downstream and upstream characteristic families, respectively. Arrowheads indicate the direction of the backward trace.</figcaption>
+  </section>
+  <figcaption>The upper panel spans the complete pulse transit. The dot within the outlined interval marks the evaluation point in the lower panel. Arrowheads in the lower panel indicate the direction of the backward trace.</figcaption>
 </figure>

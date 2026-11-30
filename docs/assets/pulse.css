@@ -230,6 +230,14 @@
   text-align: start;
 }
 
+.characteristic-overview { margin-bottom: 0.6rem; }
+
+.pulse-experiment .characteristic-worked > h3 {
+  margin: 0 0 0.45rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
 .characteristics-diagram {
   max-width: 32rem;
   margin-inline: auto;
@@ -257,6 +265,27 @@
 .pulse-experiment .characteristics-diagram text.characteristic-forward-tone { fill: var(--pulse-forward); }
 .characteristic-backward-tone,
 .pulse-experiment .characteristics-diagram text.characteristic-backward-tone { fill: var(--pulse-backward); }
+
+.characteristic-band { fill-opacity: 0.18; }
+[data-matched-outlet] [data-overview-reflected] { display: none; }
+[data-matched-outlet] [data-overview-return] { opacity: 0.45; }
+
+.characteristic-locator {
+  fill: none;
+  stroke: var(--pulse-focus);
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+}
+
+.characteristic-locator-key::before {
+  display: inline-block;
+  width: 0.55em;
+  height: 0.34em;
+  margin-inline-end: 0.32em;
+  vertical-align: 0.12em;
+  border: 1px solid var(--pulse-focus);
+  content: "";
+}
 
 @media (prefers-reduced-motion: no-preference) {
   .characteristics-diagram [data-trace-paths]:not([hidden]) {

@@ -69,6 +69,8 @@ function mountCharacteristics(root) {
   const prompt = find("trace-prompt");
   const position = find("trace-position");
   const target = find("trace-target");
+  const overviewTarget = find("overview-target");
+  const overviewStatus = find("overview-status");
   const paths = find("trace-paths");
   const sources = find("trace-sources");
   const results = find("trace-results");
@@ -80,7 +82,13 @@ function mountCharacteristics(root) {
   const knownTime = 1.15;
   const travel = 0.05;
   const barMax = 4 / 3;
-  const x = (value) => 57 + (value - 0.60) * (389 - 57) / 0.40;
+  const overviewX = (value) => 57 + value * (389 - 57);
+  const x = (value) => overviewX((value - 0.60) / 0.40);
+  const reflectionStatus = {
+    "-1": "Lower outlet impedance produces a negative reflected pressure perturbation.",
+    0: "The matched outlet produces zero reflection. The dashed line denotes the upstream characteristic.",
+    1: "Higher outlet impedance produces a positive reflected pressure perturbation.",
+  };
   const families = [
     { name: "plus", direction: -1, invariant: (sample) => sample.forward },
     { name: "minus", direction: 1, invariant: (sample) => -sample.backward },
@@ -104,6 +112,9 @@ function mountCharacteristics(root) {
     const targetX = x(targetPosition);
     const reflection = reflectionCoefficient(Number(load.value));
     target.setAttribute("transform", `translate(${targetX} 29)`);
+    overviewTarget.setAttribute("cx", overviewX(targetPosition));
+    root.toggleAttribute("data-matched-outlet", reflection === 0);
+    overviewStatus.textContent = reflectionStatus[Math.sign(reflection)];
     position.textContent = number(targetPosition, 2);
     slider.setAttribute("aria-valuetext", `Scaled position ${position.textContent}`);
 
