@@ -17,7 +17,7 @@ from the interior of each vessel. The parent contributes its downstream
 invariant. Each daughter contributes its upstream invariant. Each relation
 constrains the endpoint area and axial velocity of that vessel. The
 junction supplies three additional constraints for the six endpoint
-unknowns (see [Mynard and Nithiarasu, section 3.2](https://doi.org/10.1002/cnm.1117)).
+unknowns ([Mynard and Nithiarasu, 2008, section 3.2](references.md#mynard-nithiarasu-2008)).
 
 The volume flows <var>Q</var><sub>j</sub> = <var>A</var><sub>j</sub><var>u</var><sub>j</sub>
 satisfy conservation of mass. The lossless model imposes continuity of total
@@ -85,8 +85,8 @@ pressure multiplied by its own admittance.
 
 Here <var>Y</var><sub>d</sub> = <var>Y</var><sub>1</sub> + <var>Y</var><sub>2</sub>.
 Solving [Eq. (4)](#eq-junction-wave-balance) gives the pressure reflection
-coefficient <var>R</var> and transmission coefficient <var>T</var> (see
-[Mynard and Nithiarasu, section 3.3](https://doi.org/10.1002/cnm.1117)).
+coefficient <var>R</var> and transmission coefficient <var>T</var>
+([Mynard and Nithiarasu, 2008, section 3.3](references.md#mynard-nithiarasu-2008)).
 
 <div class="docs-equation">
   <div class="equation-row" id="eq-junction-reflection">

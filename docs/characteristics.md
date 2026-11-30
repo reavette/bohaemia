@@ -59,7 +59,7 @@ Each <var>W</var><sub>±</sub> remains constant along its corresponding path
 while the flow remains smooth. For the Reavette law, κ equals
 1 − α ln(<var>A</var>/<var>A</var><sub>0</sub>). The following form of
 [Eq. (3)](#eq-characteristic-integral) applies for <var>A</var> &gt; 0 and κ &gt; 0.
-It also applies at α = 0. [Reavette et al., Appendix 1](https://doi.org/10.1177/0954411920926094)
+It also applies at α = 0 ([Reavette et al., 2020, Appendix 1](references.md#reavette-2020)).
 
 <div class="docs-equation">
   <div class="equation-row" id="eq-reavette-characteristic-integral">
