@@ -134,5 +134,5 @@ the prescribed value as the returning pressure varies.
       <div><dt>Inlet flow perturbation</dt><dd class="pulse-value" data-inlet-net-flow>0.50</dd></div>
     </dl>
   </div>
-  <figcaption>Scaled pressure and axial flow contributions at the inlet. Coral and blue denote the forward and returning components, respectively. Mint denotes their sum in each quantity.</figcaption>
+  <figcaption>Scaled pressure and axial flow contributions at the inlet. Red and blue denote the forward and returning components, respectively. Mint denotes their sum in each quantity.</figcaption>
 </figure>

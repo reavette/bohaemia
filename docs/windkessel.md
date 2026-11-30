@@ -20,6 +20,24 @@ outlet pressure <var>P</var><sub>o</sub>, compliance pressure
 flow <var>Q</var><sub>d</sub> is positive from the compliance node
 towards the distal pressure source.
 
+<figure class="pulse-experiment docs-schematic">
+  <svg class="windkessel-circuit" viewBox="0 0 420 116" role="img" aria-labelledby="rcr-circuit-title">
+    <title id="rcr-circuit-title">Proximal resistance in series with the parallel compliance and distal resistance</title>
+    <path class="windkessel-wire" d="M52 36 H96 L101 30 L108 42 L115 30 L122 42 L129 30 L135 36 H208 M208 36 V67 M208 74 V97 M208 36 H320 V47 L314 52 L326 58 L314 64 L326 70 L314 76 L320 81 V97 H208" />
+    <path class="windkessel-wire" d="M193 67 H223 M193 74 H223" />
+    <circle class="windkessel-outlet-dot" cx="52" cy="36" r="4" />
+    <circle class="windkessel-storage-dot" cx="208" cy="36" r="4" />
+    <circle class="windkessel-distal-dot" cx="320" cy="97" r="4" />
+    <text x="52" y="21" text-anchor="middle">P<tspan baseline-shift="sub" font-size="11">o</tspan></text>
+    <text x="115" y="21" text-anchor="middle">R₁</text>
+    <text x="208" y="21" text-anchor="middle">P<tspan baseline-shift="sub" font-size="11">c</tspan></text>
+    <text x="180" y="76" text-anchor="end">C</text>
+    <text x="338" y="68">R₂</text>
+    <text x="339" y="103">P<tspan baseline-shift="sub" font-size="11">d</tspan></text>
+  </svg>
+  <figcaption>The vessel outflow crosses the proximal resistance. At the compliance node, flow divides between storage and the distal resistance.</figcaption>
+</figure>
+
 <div class="docs-equation">
   <div class="equation-row" id="eq-rcr-drop">
     <math display="block">
@@ -121,22 +139,8 @@ drainage. The two controls vary the proximal resistance ratio
 
 <figure class="pulse-experiment" data-windkessel-experiment>
   <div class="pulse-panel windkessel-panel">
-    <svg class="windkessel-circuit" viewBox="0 0 420 116" role="img" aria-labelledby="rcr-circuit-title">
-      <title id="rcr-circuit-title">Proximal resistance in series with the parallel compliance and distal resistance</title>
-      <path class="windkessel-wire" d="M52 36 H96 L101 30 L108 42 L115 30 L122 42 L129 30 L135 36 H208 M208 36 V67 M208 74 V97 M208 36 H320 V47 L314 52 L326 58 L314 64 L326 70 L314 76 L320 81 V97 H208" />
-      <path class="windkessel-wire" d="M193 67 H223 M193 74 H223" />
-      <circle class="windkessel-outlet-dot" cx="52" cy="36" r="4" />
-      <circle class="windkessel-storage-dot" cx="208" cy="36" r="4" />
-      <circle class="windkessel-distal-dot" cx="320" cy="97" r="4" />
-      <text x="52" y="21" text-anchor="middle">P<tspan baseline-shift="sub" font-size="11">o</tspan></text>
-      <text x="115" y="21" text-anchor="middle">R₁</text>
-      <text x="208" y="21" text-anchor="middle">P<tspan baseline-shift="sub" font-size="11">c</tspan></text>
-      <text x="180" y="76" text-anchor="end">C</text>
-      <text x="338" y="68">R₂</text>
-      <text x="339" y="103">P<tspan baseline-shift="sub" font-size="11">d</tspan></text>
-    </svg>
     <div class="pulse-legend windkessel-legend">
-      <span class="pulse-forward-key">Outlet pressure</span>
+      <span class="windkessel-outlet-key">Outlet pressure</span>
       <span class="windkessel-storage-key">Compliance pressure</span>
     </div>
     <svg class="windkessel-plot" viewBox="0 0 420 261" role="img" aria-labelledby="rcr-plot-title">
@@ -153,7 +157,7 @@ drainage. The two controls vary the proximal resistance ratio
       <text x="44" y="157" text-anchor="end">1.0</text>
       <text x="44" y="193" text-anchor="end">0.5</text>
       <text x="44" y="229" text-anchor="end">0</text>
-      <path class="pulse-forward" data-rcr-outlet-trace d="M55.00 206.00 L65.56 195.58 L76.12 186.68 L86.69 179.06 L97.25 172.54 L107.81 166.96 L118.38 162.20 L128.94 158.12 L139.50 154.63 L139.50 172.63 L150.06 180.06 L160.62 186.42 L171.19 191.85 L181.75 196.50 L192.31 200.48 L202.88 203.88 L213.44 206.79 L224.00 209.28 L234.56 211.41 L245.12 213.23 L255.69 214.79 L266.25 216.12 L276.81 217.26 L287.38 218.24 L297.94 219.07 L308.50 219.78 L319.06 220.39 L329.62 220.91 L340.19 221.36 L350.75 221.74 L361.31 222.07 L371.88 222.35 L382.44 222.59 L393.00 222.79" />
+      <path class="windkessel-outlet-trace" data-rcr-outlet-trace d="M55.00 206.00 L65.56 195.58 L76.12 186.68 L86.69 179.06 L97.25 172.54 L107.81 166.96 L118.38 162.20 L128.94 158.12 L139.50 154.63 L139.50 172.63 L150.06 180.06 L160.62 186.42 L171.19 191.85 L181.75 196.50 L192.31 200.48 L202.88 203.88 L213.44 206.79 L224.00 209.28 L234.56 211.41 L245.12 213.23 L255.69 214.79 L266.25 216.12 L276.81 217.26 L287.38 218.24 L297.94 219.07 L308.50 219.78 L319.06 220.39 L329.62 220.91 L340.19 221.36 L350.75 221.74 L361.31 222.07 L371.88 222.35 L382.44 222.59 L393.00 222.79" />
       <path class="windkessel-storage-trace" data-rcr-storage-trace d="M55.00 224.00 L65.56 213.58 L76.12 204.68 L86.69 197.06 L97.25 190.54 L107.81 184.96 L118.38 180.20 L128.94 176.12 L139.50 172.63 L150.06 180.06 L160.62 186.42 L171.19 191.85 L181.75 196.50 L192.31 200.48 L202.88 203.88 L213.44 206.79 L224.00 209.28 L234.56 211.41 L245.12 213.23 L255.69 214.79 L266.25 216.12 L276.81 217.26 L287.38 218.24 L297.94 219.07 L308.50 219.78 L319.06 220.39 L329.62 220.91 L340.19 221.36 L350.75 221.74 L361.31 222.07 L371.88 222.35 L382.44 222.59 L393.00 222.79" />
       <path class="windkessel-cursor" data-rcr-cursor d="M139.5 49 V224" />
       <circle class="windkessel-outlet-marker" data-rcr-outlet-marker cx="139.5" cy="172.63" r="5" />
