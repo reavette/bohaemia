@@ -93,9 +93,9 @@ function mountCharacteristics(root) {
     value: find(`value-${name}`),
   }));
   const steps = [
-    { action: "Trace back", prompt: "What are the pressure change and fluid velocity at the target?" },
-    { action: "Combine values", prompt: "Follow each path to its source. Each carries one value from the known state." },
-    { action: "Start over", prompt: "The two values give the state at the target. Change the outlet to see which value responds." },
+    { action: "Characteristic paths", prompt: "Local state reconstruction from data at τ = 1.15." },
+    { action: "Reconstructed state", prompt: "Each characteristic supplies the invariant evaluated at its foot." },
+    { action: "Reset", prompt: "The invariant difference and sum determine the reconstructed state." },
   ];
   let step = 0;
 

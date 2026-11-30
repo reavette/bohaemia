@@ -7,11 +7,157 @@ quantity that remains constant along its path. At a boundary, one invariant
 can arrive from the vessel interior while the boundary condition determines
 the other.
 
-## Solve a point in space and time { #space-time-experiment }
+## Characteristic families and invariants
 
-Suppose the vessel state is known at scaled time 1.15. Can you find the
-pressure change and fluid velocity at a point at time 1.20? Follow the two
-characteristics backwards to find which earlier values determine the answer.
+We use the [mass equation](elastic-pulse.md#eq-mass-conservation) and
+[velocity equation](elastic-pulse.md#eq-velocity-balance) for a uniform vessel
+with an elastic wall. The reference velocity and area are
+<var>u</var><sub>0</sub> and <var>A</var><sub>0</sub>, respectively.
+The wave speed <var>c</var> depends on area through the
+[pressure–area law](elastic-pulse.md#eq-pressure-area-law). The two families,
+denoted C+ and C−, follow the characteristic speeds derived in the
+[elastic pulse chapter](elastic-pulse.md#eq-characteristic-speeds).
+
+<div class="docs-equation">
+  <div class="equation-row" id="eq-characteristic-paths">
+    <math display="block">
+      <mfrac><mrow><mo>d</mo><mi>x</mi></mrow><mrow><mo>d</mo><mi>t</mi></mrow></mfrac>
+      <mo>=</mo><mi>u</mi><mo>±</mo><mi>c</mi>
+    </math>
+    <a class="equation-label" href="#eq-characteristic-paths" aria-label="Equation 1">(1)</a>
+  </div>
+</div>
+
+Along each family, the chain rule combines the time derivative with the axial
+derivative multiplied by the corresponding characteristic speed. The sum of
+the velocity equation and ±<var>c</var>/<var>A</var> times the mass equation
+gives the total derivative of the corresponding invariant.
+
+<div class="docs-equation">
+  <div class="equation-row" id="eq-riemann-invariants">
+    <math display="block">
+      <msub><mi>W</mi><mo>±</mo></msub><mo>=</mo><mi>u</mi><mo>−</mo><msub><mi>u</mi><mn>0</mn></msub>
+      <mo>±</mo><mi>Φ</mi><mo stretchy="false">(</mo><mi>A</mi><mo stretchy="false">)</mo>
+      <mo>,</mo><mspace width="0.8em"/>
+      <mfrac><mrow><mo>d</mo><msub><mi>W</mi><mo>±</mo></msub></mrow><mrow><mo>d</mo><mi>t</mi></mrow></mfrac>
+      <mo>=</mo><mn>0</mn>
+    </math>
+    <a class="equation-label" href="#eq-riemann-invariants" aria-label="Equation 2">(2)</a>
+  </div>
+  <div class="equation-row" id="eq-characteristic-integral">
+    <math display="block">
+      <mi>Φ</mi><mo stretchy="false">(</mo><mi>A</mi><mo stretchy="false">)</mo><mo>=</mo>
+      <msubsup><mo>∫</mo><msub><mi>A</mi><mn>0</mn></msub><mi>A</mi></msubsup>
+      <mfrac><mrow><mi>c</mi><mo stretchy="false">(</mo><mi>s</mi><mo stretchy="false">)</mo></mrow><mi>s</mi></mfrac>
+      <mo>d</mo><mi>s</mi>
+    </math>
+    <a class="equation-label" href="#eq-characteristic-integral" aria-label="Equation 3">(3)</a>
+  </div>
+</div>
+
+Each <var>W</var><sub>±</sub> remains constant along its corresponding path
+while the flow remains smooth. For the Reavette law, κ equals
+1 − α ln(<var>A</var>/<var>A</var><sub>0</sub>). The following form of
+[Eq. (3)](#eq-characteristic-integral) applies for <var>A</var> &gt; 0 and κ &gt; 0.
+It also applies at α = 0. [Reavette et al., Appendix 1](https://doi.org/10.1177/0954411920926094)
+
+<div class="docs-equation">
+  <div class="equation-row" id="eq-reavette-characteristic-integral">
+    <math display="block">
+      <mi>Φ</mi><mo stretchy="false">(</mo><mi>A</mi><mo stretchy="false">)</mo><mo>=</mo>
+      <mfrac>
+        <mrow><mn>2</mn><msub><mi>c</mi><mn>0</mn></msub><mi>ln</mi><mo stretchy="false">(</mo><mi>A</mi><mo>/</mo><msub><mi>A</mi><mn>0</mn></msub><mo stretchy="false">)</mo></mrow>
+        <mrow><mn>1</mn><mo>+</mo><msqrt><mi>κ</mi></msqrt></mrow>
+      </mfrac>
+    </math>
+    <a class="equation-label" href="#eq-reavette-characteristic-integral" aria-label="Equation 4">(4)</a>
+  </div>
+</div>
+
+## Recovering area and velocity
+
+The sum of the invariants gives velocity. Their difference gives the value of
+the characteristic integral. The variable <var>z</var> is the invariant
+difference divided by 2<var>c</var><sub>0</sub>. Inverting the integral on the branch
+1 − α<var>z</var>/2 &gt; 0 gives the area.
+
+<div class="docs-equation">
+  <div class="equation-row" id="eq-recovered-velocity">
+    <math display="block">
+      <mi>u</mi><mo>=</mo><msub><mi>u</mi><mn>0</mn></msub><mo>+</mo>
+      <mfrac><mrow><msub><mi>W</mi><mo>+</mo></msub><mo>+</mo><msub><mi>W</mi><mo>−</mo></msub></mrow><mn>2</mn></mfrac>
+    </math>
+    <a class="equation-label" href="#eq-recovered-velocity" aria-label="Equation 5">(5)</a>
+  </div>
+  <div class="equation-row" id="eq-recovered-area">
+    <math display="block">
+      <mi>A</mi><mo>=</mo><msub><mi>A</mi><mn>0</mn></msub><mi>exp</mi>
+      <mrow><mo>(</mo><mi>z</mi><mo>−</mo><mfrac><mrow><mi>α</mi><msup><mi>z</mi><mn>2</mn></msup></mrow><mn>4</mn></mfrac><mo>)</mo></mrow>
+    </math>
+    <a class="equation-label" href="#eq-recovered-area" aria-label="Equation 6">(6)</a>
+  </div>
+</div>
+
+## Boundary information and reflection
+
+In subcritical flow, the magnitude of the fluid velocity is less than the
+wave speed. C+ travels downstream and C− travels upstream. At the outlet, C+
+brings <var>W</var><sub>+</sub> from the interior. The terminal load determines
+<var>W</var><sub>−</sub>, which travels back into the vessel. At the inlet,
+C− carries information from the interior and the prescribed inflow determines
+<var>W</var><sub>+</sub>.
+
+In the linearised model about rest, each invariant is normalised by twice
+the peak incident fluid velocity. In that scaling, <var>w</var><sub>+</sub>
+equals the scaled incident pressure and <var>w</var><sub>−</sub> equals the
+negative of the scaled reflected pressure. Thus the
+[pressure reflection coefficient](elastic-pulse.md#eq-pressure-reflection)
+<var>R</var> determines the returning invariant as follows.
+
+<div class="docs-equation">
+  <div class="equation-row" id="eq-reflected-invariant">
+    <math display="block">
+      <msub><mi>w</mi><mo>−</mo></msub><mo>=</mo><mo>−</mo><mi>R</mi><msub><mi>w</mi><mo>+</mo></msub>
+    </math>
+    <a class="equation-label" href="#eq-reflected-invariant" aria-label="Equation 7">(7)</a>
+  </div>
+</div>
+
+The scaled area change <var>a</var> and fluid velocity <var>v</var> use
+their respective incident-wave peaks as reference values. The linearised wall
+law gives the same scaled perturbation for area and pressure. The invariant
+difference and sum give <var>a</var> and <var>v</var>, respectively.
+
+<div class="docs-equation">
+  <div class="equation-row" id="eq-scaled-outlet-state">
+    <math display="block">
+      <mi>a</mi><mo>=</mo><msub><mi>w</mi><mo>+</mo></msub><mo>−</mo><msub><mi>w</mi><mo>−</mo></msub>
+      <mo>,</mo><mspace width="1em"/><mi>v</mi><mo>=</mo><msub><mi>w</mi><mo>+</mo></msub><mo>+</mo><msub><mi>w</mi><mo>−</mo></msub>
+    </math>
+    <a class="equation-label" href="#eq-scaled-outlet-state" aria-label="Equation 8">(8)</a>
+  </div>
+</div>
+
+## Characteristic reconstruction experiment { #space-time-experiment }
+
+The reconstruction evaluates the pressure perturbation and axial velocity
+at τ = 1.20 from the analytical vessel state at τ = 1.15. The experiment
+uses the linearised reference case, for which the characteristic speeds are
+±1 in scaled coordinates. Each characteristic intersects the earlier time
+level at its foot, 0.05 tube lengths upstream or downstream of the
+evaluation point.
+
+The invariant evaluated at each foot is conserved along its characteristic.
+Their difference gives the scaled pressure perturbation and their sum gives
+the scaled velocity by [Eq. (8)](#eq-scaled-outlet-state). At fixed position
+and time, increasing the outlet impedance above the matched value leaves the
+incident invariant unchanged and makes the returning invariant negative
+where the reflected pulse is present. This contribution increases the
+reconstructed pressure and reduces the velocity.
+
+The space–time diagram covers the distal portion of the tube. The
+[elastic pulse experiment](elastic-pulse.md#pulse-experiment) presents the
+corresponding wave propagation and fluid motion over the full tube length.
 
 <figure class="pulse-experiment" data-characteristic-experiment>
   <div class="pulse-panel characteristic-worked">
@@ -51,18 +197,18 @@ characteristics backwards to find which earlier values determine the answer.
     </svg>
     <p class="characteristic-clock">Lower line · Known state at τ = 1.15</p>
     <div data-trace-fallback>
-      <p>The two paths from the target at 0.90 reach the known state at positions 0.85 and 0.95.</p>
-      <p>For higher outlet impedance they carry <var>w</var><sub>+</sub> = 0.50 and <var>w</var><sub>−</sub> ≈ −0.17.
-      Their difference gives a scaled pressure change ≈ 0.67. Their sum gives scaled velocity ≈ 0.33.</p>
+      <p>For an evaluation point at 0.90, the characteristic feet lie at 0.85 and 0.95.</p>
+      <p>At the higher outlet impedance, the invariants are <var>w</var><sub>+</sub> = 0.50 and <var>w</var><sub>−</sub> ≈ −0.17.
+      The resulting scaled pressure perturbation and axial velocity are 0.67 and 0.33, respectively.</p>
     </div>
     <div data-trace-interactive hidden>
-      <p class="characteristic-prompt" aria-live="polite" data-trace-prompt>What are the pressure change and fluid velocity at the target?</p>
+      <p class="characteristic-prompt" aria-live="polite" data-trace-prompt>Local state reconstruction from data at τ = 1.15.</p>
       <div class="pulse-controls characteristic-controls">
         <label class="pulse-time">
           <span>Target position <span class="pulse-value" data-trace-position>0.90</span></span>
           <input type="range" min="0.65" max="0.95" step="0.01" value="0.90" data-trace-slider aria-label="Scaled target position" />
         </label>
-        <button type="button" data-trace-action>Trace back</button>
+        <button type="button" data-trace-action>Characteristic paths</button>
         <label data-trace-load-control hidden>
           <span>Outlet impedance</span>
           <select data-trace-load>
@@ -76,12 +222,12 @@ characteristics backwards to find which earlier values determine the answer.
         <h3 id="trace-known">Known state at τ = 1.15</h3>
         <dl class="characteristic-values">
           <div class="characteristic-from-vessel">
-            <dt>C+ source at <span class="pulse-value" data-source-plus>0.85</span></dt>
-            <dd>Carries <var>w</var><sub>+</sub> ≈ <span class="pulse-value" data-value-plus>0.50</span></dd>
+            <dt>C+ foot at <span class="pulse-value" data-source-plus>0.85</span></dt>
+            <dd><var>w</var><sub>+</sub> ≈ <span class="pulse-value" data-value-plus>0.50</span></dd>
           </div>
           <div class="characteristic-from-load">
-            <dt>C− source at <span class="pulse-value" data-source-minus>0.95</span></dt>
-            <dd>Carries <var>w</var><sub>−</sub> ≈ <span class="pulse-value" data-value-minus>−0.17</span></dd>
+            <dt>C− foot at <span class="pulse-value" data-source-minus>0.95</span></dt>
+            <dd><var>w</var><sub>−</sub> ≈ <span class="pulse-value" data-value-minus>−0.17</span></dd>
           </div>
         </dl>
       </section>
@@ -103,145 +249,5 @@ characteristics backwards to find which earlier values determine the answer.
       </section>
     </div>
   </div>
-  <figcaption>Each path carries one invariant from an earlier position. An invariant is a quantity that stays constant along that path. The experiment uses a linearised vessel at rest, so the paths are straight.</figcaption>
+  <figcaption>Space–time reconstruction of the local state in the linearised reference case. Solid and dashed lines denote the downstream and upstream characteristic families, respectively. Arrowheads indicate the direction of the backward trace.</figcaption>
 </figure>
-
-The diagram shows a small interval near the outlet. The
-[elastic pulse experiment](elastic-pulse.md#pulse-experiment) shows the
-complete transit and the motion of the fluid.
-
-## Characteristic families and invariants
-
-We use the [mass equation](elastic-pulse.md#eq-mass-conservation) and
-[velocity equation](elastic-pulse.md#eq-velocity-balance) for a uniform vessel
-with an elastic wall. Write <var>u</var><sub>0</sub> for
-the reference velocity and <var>A</var><sub>0</sub> for the reference area.
-The wave speed <var>c</var> depends on area through the
-[pressure–area law](elastic-pulse.md#eq-pressure-area-law). The two families,
-denoted C+ and C−, follow the characteristic speeds derived in the
-[elastic pulse chapter](elastic-pulse.md#eq-characteristic-speeds).
-
-<div class="docs-equation">
-  <div class="equation-row" id="eq-characteristic-paths">
-    <math display="block">
-      <mfrac><mrow><mo>d</mo><mi>x</mi></mrow><mrow><mo>d</mo><mi>t</mi></mrow></mfrac>
-      <mo>=</mo><mi>u</mi><mo>±</mo><mi>c</mi>
-    </math>
-    <a class="equation-label" href="#eq-characteristic-paths" aria-label="Equation 1">(1)</a>
-  </div>
-</div>
-
-Along each family, the chain rule combines the time derivative with the axial
-derivative multiplied by the corresponding characteristic speed. Combine the
-velocity equation with ±<var>c</var>/<var>A</var> times the mass equation.
-The result is the total derivative of the corresponding invariant.
-
-<div class="docs-equation">
-  <div class="equation-row" id="eq-riemann-invariants">
-    <math display="block">
-      <msub><mi>W</mi><mo>±</mo></msub><mo>=</mo><mi>u</mi><mo>−</mo><msub><mi>u</mi><mn>0</mn></msub>
-      <mo>±</mo><mi>Φ</mi><mo stretchy="false">(</mo><mi>A</mi><mo stretchy="false">)</mo>
-      <mo>,</mo><mspace width="0.8em"/>
-      <mfrac><mrow><mo>d</mo><msub><mi>W</mi><mo>±</mo></msub></mrow><mrow><mo>d</mo><mi>t</mi></mrow></mfrac>
-      <mo>=</mo><mn>0</mn>
-    </math>
-    <a class="equation-label" href="#eq-riemann-invariants" aria-label="Equation 2">(2)</a>
-  </div>
-  <div class="equation-row" id="eq-characteristic-integral">
-    <math display="block">
-      <mi>Φ</mi><mo stretchy="false">(</mo><mi>A</mi><mo stretchy="false">)</mo><mo>=</mo>
-      <msubsup><mo>∫</mo><msub><mi>A</mi><mn>0</mn></msub><mi>A</mi></msubsup>
-      <mfrac><mrow><mi>c</mi><mo stretchy="false">(</mo><mi>s</mi><mo stretchy="false">)</mo></mrow><mi>s</mi></mfrac>
-      <mo>d</mo><mi>s</mi>
-    </math>
-    <a class="equation-label" href="#eq-characteristic-integral" aria-label="Equation 3">(3)</a>
-  </div>
-</div>
-
-Each <var>W</var><sub>±</sub> remains constant along its corresponding path
-while the flow remains smooth. For the Reavette law, write κ =
-1 − α ln(<var>A</var>/<var>A</var><sub>0</sub>). The following form of
-[Eq. (3)](#eq-characteristic-integral) applies for <var>A</var> &gt; 0 and κ &gt; 0.
-It also applies at α = 0. [Reavette et al., Appendix 1](https://doi.org/10.1177/0954411920926094)
-
-<div class="docs-equation">
-  <div class="equation-row" id="eq-reavette-characteristic-integral">
-    <math display="block">
-      <mi>Φ</mi><mo stretchy="false">(</mo><mi>A</mi><mo stretchy="false">)</mo><mo>=</mo>
-      <mfrac>
-        <mrow><mn>2</mn><msub><mi>c</mi><mn>0</mn></msub><mi>ln</mi><mo stretchy="false">(</mo><mi>A</mi><mo>/</mo><msub><mi>A</mi><mn>0</mn></msub><mo stretchy="false">)</mo></mrow>
-        <mrow><mn>1</mn><mo>+</mo><msqrt><mi>κ</mi></msqrt></mrow>
-      </mfrac>
-    </math>
-    <a class="equation-label" href="#eq-reavette-characteristic-integral" aria-label="Equation 4">(4)</a>
-  </div>
-</div>
-
-## Recovering area and velocity
-
-The sum of the invariants gives velocity. Their difference gives the value of
-the characteristic integral. Let <var>z</var> denote that difference divided
-by 2<var>c</var><sub>0</sub>. Inverting the integral on the branch
-1 − α<var>z</var>/2 &gt; 0 gives the area.
-
-<div class="docs-equation">
-  <div class="equation-row" id="eq-recovered-velocity">
-    <math display="block">
-      <mi>u</mi><mo>=</mo><msub><mi>u</mi><mn>0</mn></msub><mo>+</mo>
-      <mfrac><mrow><msub><mi>W</mi><mo>+</mo></msub><mo>+</mo><msub><mi>W</mi><mo>−</mo></msub></mrow><mn>2</mn></mfrac>
-    </math>
-    <a class="equation-label" href="#eq-recovered-velocity" aria-label="Equation 5">(5)</a>
-  </div>
-  <div class="equation-row" id="eq-recovered-area">
-    <math display="block">
-      <mi>A</mi><mo>=</mo><msub><mi>A</mi><mn>0</mn></msub><mi>exp</mi>
-      <mrow><mo>(</mo><mi>z</mi><mo>−</mo><mfrac><mrow><mi>α</mi><msup><mi>z</mi><mn>2</mn></msup></mrow><mn>4</mn></mfrac><mo>)</mo></mrow>
-    </math>
-    <a class="equation-label" href="#eq-recovered-area" aria-label="Equation 6">(6)</a>
-  </div>
-</div>
-
-## Boundary information and reflection
-
-In subcritical flow, the magnitude of the fluid velocity is less than the
-wave speed. C+ travels downstream and C− travels upstream. At the outlet, C+
-brings <var>W</var><sub>+</sub> from the interior. The terminal load determines
-<var>W</var><sub>−</sub>, which travels back into the vessel. At the inlet,
-C− carries information from the interior and the prescribed inflow determines
-<var>W</var><sub>+</sub>.
-
-The experiment linearises about rest. It scales each invariant by twice the
-peak incident fluid velocity. In that scaling, <var>w</var><sub>+</sub>
-equals the scaled incident pressure and <var>w</var><sub>−</sub> equals the
-negative of the scaled reflected pressure. Thus the
-[pressure reflection coefficient](elastic-pulse.md#eq-pressure-reflection)
-<var>R</var> determines the returning invariant as follows.
-
-<div class="docs-equation">
-  <div class="equation-row" id="eq-reflected-invariant">
-    <math display="block">
-      <msub><mi>w</mi><mo>−</mo></msub><mo>=</mo><mo>−</mo><mi>R</mi><msub><mi>w</mi><mo>+</mo></msub>
-    </math>
-    <a class="equation-label" href="#eq-reflected-invariant" aria-label="Equation 7">(7)</a>
-  </div>
-</div>
-
-The experiment scales the area change <var>a</var> and fluid velocity
-<var>v</var> by their peak incident values. The linearised wall law gives
-the same scaled perturbation for area and pressure. Adding and subtracting
-the invariants gives the two displayed quantities.
-
-<div class="docs-equation">
-  <div class="equation-row" id="eq-scaled-outlet-state">
-    <math display="block">
-      <mi>a</mi><mo>=</mo><msub><mi>w</mi><mo>+</mo></msub><mo>−</mo><msub><mi>w</mi><mo>−</mo></msub>
-      <mo>,</mo><mspace width="1em"/><mi>v</mi><mo>=</mo><msub><mi>w</mi><mo>+</mo></msub><mo>+</mo><msub><mi>w</mi><mo>−</mo></msub>
-    </math>
-    <a class="equation-label" href="#eq-scaled-outlet-state" aria-label="Equation 8">(8)</a>
-  </div>
-</div>
-
-In the trace above, a higher outlet impedance sets the returning invariant
-below zero. Subtracting that negative value increases pressure. Adding it
-reduces velocity. A matched outlet returns zero, so the scaled pressure and
-velocity at the target both equal the incoming invariant.

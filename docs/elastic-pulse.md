@@ -5,32 +5,6 @@ in a uniform elastic tube. The analytical solution describes an incident wave
 and its reflection from a prescribed terminal impedance, the ratio of pressure
 change to flow change at the outlet.
 
-## Pulse experiment
-
-<figure class="pulse-experiment" data-pulse-experiment>
---8<-- "docs-includes/pulse-vessel.html"
-  <div class="pulse-charts" data-charts hidden></div>
-  <figcaption>Solid and dashed curves denote incident and reflected pressure, respectively. Red markers represent fluid parcels. Arrows indicate the direction of local axial velocity. The figure magnifies fluid displacement by a factor of 14 and exaggerates radial wall motion.</figcaption>
-</figure>
-
-We nondimensionalise axial position by the tube length <var>L</var> and time by
-the one-way transit time <var>L</var>/<var>c</var><sub>0</sub>. Here
-<var>c</var><sub>0</sub> denotes the reference wave speed. The inlet and outlet
-lie at <var>x</var>/<var>L</var> = 0 and 1, respectively. The incident wavefront
-reaches the outlet at nondimensional time τ = 1. We normalise pressure and
-velocity perturbations by their respective incident-wave peaks. The
-[reference case](#reference-case) specifies the dimensional scales.
-
-The fixed probe at <var>x</var>/<var>L</var> = 0.60 samples the local pressure
-perturbation and cross-sectional mean axial velocity. The white tracer
-represents a fluid parcel with initial position <var>x</var>/<var>L</var> = 0.40.
-Its readout reports the first-order displacement as a percentage of tube length.
-
-A terminal impedance below the tube impedance reflects a negative pressure
-perturbation. A higher impedance reflects a positive perturbation. A matched
-impedance yields zero reflection, as given by
-[Eq. (20)](#eq-pressure-reflection).
-
 ## Conservation of mass and momentum
 
 The one-dimensional model assumes incompressible flow of constant density
@@ -41,8 +15,8 @@ velocity <var>u</var> (m/s), and pressure <var>P</var> (Pa). The volumetric flow
 rate <var>Q</var> equals <var>Au</var> (m³/s).
 
 The net volumetric inflow into an axial control volume equals the rate of
-change of its volume. Divide the balance by the control volume length and
-take the limit as that length tends to zero.
+change of its volume. The local conservation law follows from the balance per
+unit length in the limit of a vanishing control volume.
 
 <div class="docs-equation">
   <div class="equation-row" id="eq-mass-conservation">
@@ -371,3 +345,27 @@ The tracer starts 12 cm from the inlet. To first order, its displacement equals
 the time integral of the axial velocity evaluated at its initial position.
 At the incident pressure peak, the ratio of fluid velocity to wave speed is
 approximately 0.016. This ratio sets the scale of the tracer displacement.
+
+## Pulse propagation and reflection experiment { #pulse-experiment }
+
+Axial position is normalised by the tube length <var>L</var> and time by the
+one-way transit time <var>L</var>/<var>c</var><sub>0</sub>. The incident wavefront
+reaches the outlet at τ = 1. For a mismatched outlet, the reflected front
+reaches the inlet at τ = 2. The pulse duration is 0.40 transit times, so the
+reflected tail clears the inlet at τ = 2.40.
+
+The experiment uses the three load ratios from the terminal boundary analysis.
+A positive reflected pressure perturbation contributes a negative axial
+velocity perturbation, as given by [Eq. (18)](#eq-wave-velocity).
+
+The fixed probe at <var>x</var>/<var>L</var> = 0.60 samples the local pressure
+perturbation and cross-sectional mean axial velocity. Both quantities are
+normalised by their incident-wave peaks. The white tracer starts at
+<var>x</var>/<var>L</var> = 0.40. Its first-order axial displacement is
+reported as a percentage of tube length.
+
+<figure class="pulse-experiment" data-pulse-experiment>
+--8<-- "docs-includes/pulse-vessel.html"
+  <div class="pulse-charts" data-charts hidden></div>
+  <figcaption>Incident and reflected pressure perturbations are shown as solid and dashed curves, respectively. Red markers denote fluid parcels, and arrows denote the local axial velocity direction. Axial parcel displacements are magnified by a factor of 14. Radial wall motion is exaggerated for visibility.</figcaption>
+</figure>
