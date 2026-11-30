@@ -12,6 +12,7 @@ one location.
     <div class="pulse-legend" aria-hidden="true">
       <span class="pulse-forward-key">Forward →</span>
       <span class="pulse-backward-key">← Reflected</span>
+      <span class="pulse-particle-key">Blood particles</span>
       <span class="pulse-tracer-key">Fluid tracer</span>
     </div>
     <svg class="pulse-vessel" viewBox="0 0 640 224" role="img" aria-label="Pressure waves above an elastic tube from 0 to 30 centimeters. Inside the tube, moving dots show blood displacement and arrows show its local velocity. The bright tracer starts at 12 centimeters and the fixed probe is at 18 centimeters.">
@@ -84,30 +85,41 @@ incompressible and has constant density <var>ρ</var> in kg/m³. Position
 <var>A</var> is area in m², <var>u</var> is mean velocity in m/s, and
 <var>P</var> is pressure in Pa. Flow <var>Q</var> equals <var>Au</var> in m³/s.
 
-Consider a slice of length Δ<var>x</var>. Its volume changes at the rate that
+Consider a short slice of the tube. Its volume changes at the rate that
 flow enters minus the rate that flow leaves. Divide this balance by the slice
 length and take the limit as the length tends to zero.
 
 <div class="docs-equation">
   <math display="block">
-    <msub><mo>∂</mo><mi>t</mi></msub><mi>A</mi>
-    <mo>+</mo><msub><mo>∂</mo><mi>x</mi></msub><mo>(</mo><mi>A</mi><mi>u</mi><mo>)</mo>
+    <mfrac><mrow><mo>∂</mo><mi>A</mi></mrow><mrow><mo>∂</mo><mi>t</mi></mrow></mfrac>
+    <mo>+</mo>
+    <mfrac>
+      <mrow><mo>∂</mo><mo>(</mo><mi>A</mi><mi>u</mi><mo>)</mo></mrow>
+      <mrow><mo>∂</mo><mi>x</mi></mrow>
+    </mfrac>
     <mo>=</mo><mn>0</mn>
   </math>
 </div>
 
 The same slice gains momentum through inflow and loses it through outflow.
 Assume a flat velocity profile, neglect friction and gravity, and take the
-axial pressure force per unit length as −<var>A</var>∂<sub>x</sub><var>P</var>.
+axial pressure force per unit length as
+<math><mo>−</mo><mi>A</mi><mfrac><mrow><mo>∂</mo><mi>P</mi></mrow><mrow><mo>∂</mo><mi>x</mi></mrow></mfrac></math>.
 The slice balance divided by density gives
 
 <div class="docs-equation">
   <math display="block">
-    <msub><mo>∂</mo><mi>t</mi></msub><mo>(</mo><mi>A</mi><mi>u</mi><mo>)</mo>
-    <mo>+</mo><msub><mo>∂</mo><mi>x</mi></msub><mo>(</mo><mi>A</mi>
-    <msup><mi>u</mi><mn>2</mn></msup><mo>)</mo>
+    <mfrac>
+      <mrow><mo>∂</mo><mo>(</mo><mi>A</mi><mi>u</mi><mo>)</mo></mrow>
+      <mrow><mo>∂</mo><mi>t</mi></mrow>
+    </mfrac>
+    <mo>+</mo>
+    <mfrac>
+      <mrow><mo>∂</mo><mo>(</mo><mi>A</mi><msup><mi>u</mi><mn>2</mn></msup><mo>)</mo></mrow>
+      <mrow><mo>∂</mo><mi>x</mi></mrow>
+    </mfrac>
     <mo>=</mo><mo>−</mo><mfrac><mi>A</mi><mi>ρ</mi></mfrac>
-    <msub><mo>∂</mo><mi>x</mi></msub><mi>P</mi>
+    <mfrac><mrow><mo>∂</mo><mi>P</mi></mrow><mrow><mo>∂</mo><mi>x</mi></mrow></mfrac>
   </math>
 </div>
 
@@ -116,9 +128,11 @@ multiply <var>u</var>. Divide by <var>A</var> to get the velocity equation.
 
 <div class="docs-equation">
   <math display="block">
-    <msub><mo>∂</mo><mi>t</mi></msub><mi>u</mi>
-    <mo>+</mo><mi>u</mi><msub><mo>∂</mo><mi>x</mi></msub><mi>u</mi>
-    <mo>+</mo><mfrac><mn>1</mn><mi>ρ</mi></mfrac><msub><mo>∂</mo><mi>x</mi></msub><mi>P</mi>
+    <mfrac><mrow><mo>∂</mo><mi>u</mi></mrow><mrow><mo>∂</mo><mi>t</mi></mrow></mfrac>
+    <mo>+</mo><mi>u</mi>
+    <mfrac><mrow><mo>∂</mo><mi>u</mi></mrow><mrow><mo>∂</mo><mi>x</mi></mrow></mfrac>
+    <mo>+</mo><mfrac><mn>1</mn><mi>ρ</mi></mfrac>
+    <mfrac><mrow><mo>∂</mo><mi>P</mi></mrow><mrow><mo>∂</mo><mi>x</mi></mrow></mfrac>
     <mo>=</mo><mn>0</mn>
   </math>
 </div>
@@ -176,9 +190,24 @@ matrix that multiplies their spatial derivatives, both diagonal entries are
 For small disturbances about the reference state at rest, write
 <var>p</var> = <var>P</var> − <var>P</var><sub>0</sub>. To first order,
 <var>p</var> = (ρ<var>c</var><sub>0</sub>²/<var>A</var><sub>0</sub>)(<var>A</var> − <var>A</var><sub>0</sub>).
-Drop products of disturbances in the conservation equations. This gives
-∂<sub>t</sub><var>p</var> + ρ<var>c</var><sub>0</sub>²∂<sub>x</sub><var>u</var> = 0
-and ∂<sub>t</sub><var>u</var> + ∂<sub>x</sub><var>p</var>/ρ = 0.
+Drop products of disturbances in the conservation equations to get the
+linear equations.
+
+<div class="docs-equation">
+  <math display="block">
+    <mfrac><mrow><mo>∂</mo><mi>p</mi></mrow><mrow><mo>∂</mo><mi>t</mi></mrow></mfrac>
+    <mo>+</mo><mi>ρ</mi><msubsup><mi>c</mi><mn>0</mn><mn>2</mn></msubsup>
+    <mfrac><mrow><mo>∂</mo><mi>u</mi></mrow><mrow><mo>∂</mo><mi>x</mi></mrow></mfrac>
+    <mo>=</mo><mn>0</mn>
+  </math>
+  <math display="block">
+    <mfrac><mrow><mo>∂</mo><mi>u</mi></mrow><mrow><mo>∂</mo><mi>t</mi></mrow></mfrac>
+    <mo>+</mo><mfrac><mn>1</mn><mi>ρ</mi></mfrac>
+    <mfrac><mrow><mo>∂</mo><mi>p</mi></mrow><mrow><mo>∂</mo><mi>x</mi></mrow></mfrac>
+    <mo>=</mo><mn>0</mn>
+  </math>
+</div>
+
 Adding and subtracting these equations in pressure units gives waves that
 travel at +<var>c</var><sub>0</sub> and −<var>c</var><sub>0</sub>.
 

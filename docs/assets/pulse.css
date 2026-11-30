@@ -6,8 +6,10 @@
   --pulse-wall: #e0e3e8;
   --pulse-lumen: #cdd4df;
   --pulse-flow: #444f60;
-  --pulse-particle: #586576;
+  --pulse-particle: #a12638;
   --pulse-control: #fff;
+  --pulse-action: #c0c5cd;
+  --pulse-focus: #3d6550;
   --pulse-forward: #a63c34;
   --pulse-backward: #285c8c;
   margin: 1.3rem 0 1.5rem;
@@ -22,10 +24,12 @@
   --pulse-wall: #181b20;
   --pulse-lumen: #242932;
   --pulse-flow: #dce1e9;
-  --pulse-particle: #a3afbe;
+  --pulse-particle: #f3666f;
   --pulse-control: var(--bohaemia-raised);
-  --pulse-forward: #e98a7e;
-  --pulse-backward: #86b8e8;
+  --pulse-action: var(--bohaemia-mint);
+  --pulse-focus: var(--bohaemia-mint);
+  --pulse-forward: #eca396;
+  --pulse-backward: #a0c9ee;
 }
 
 .pulse-experiment [hidden] {
@@ -124,13 +128,14 @@
 
 .pulse-forward-key::before { border-top: 2px solid var(--pulse-forward); }
 .pulse-backward-key::before { border-top: 2px dashed var(--pulse-backward); }
-.pulse-legend .pulse-tracer-key::before {
-  width: 0.28rem;
-  height: 0.28rem;
+.pulse-legend :is(.pulse-particle-key, .pulse-tracer-key)::before {
+  width: 0.34rem;
+  height: 0.34rem;
   border-radius: 50%;
-  background: var(--pulse-ink);
   vertical-align: 0.05em;
 }
+.pulse-particle-key::before { background: var(--pulse-particle); }
+.pulse-tracer-key::before { background: var(--pulse-flow); }
 
 .pulse-controls {
   padding-top: 0.55rem;
@@ -160,7 +165,7 @@
   width: 100%;
   min-height: 1.65rem;
   margin: 0;
-  accent-color: var(--pulse-ink);
+  accent-color: var(--pulse-focus);
 }
 
 .pulse-controls button,
@@ -176,15 +181,15 @@
 
 .pulse-controls button {
   min-width: 3.3rem;
-  border-color: #c0c5cd;
-  background: #c0c5cd;
-  color: #111214;
+  border-color: var(--pulse-action);
+  background: var(--pulse-action);
+  color: #152219;
   font-weight: 600;
   cursor: pointer;
 }
 
 .pulse-controls :focus-visible {
-  outline: 2px solid var(--pulse-backward);
+  outline: 2px solid var(--pulse-focus);
   outline-offset: 3px;
 }
 

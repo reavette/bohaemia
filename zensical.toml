@@ -11,6 +11,7 @@ extra_javascript = ["assets/pulse.mjs"]
 [project.theme]
 font.text = "Inter"
 font.code = "JetBrains Mono"
+icon.logo = "lucide/heart-pulse"
 palette.scheme = "slate"
 palette.primary = "custom"
 palette.accent = "custom"
