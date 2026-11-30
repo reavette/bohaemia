@@ -60,6 +60,109 @@ function makePlot(element, { title, property }) {
   };
 }
 
+function mountCharacteristics(root) {
+  const find = (name) => root.querySelector(`[data-${name}]`);
+  const slider = find("trace-slider");
+  const load = find("trace-load");
+  const loadControl = find("trace-load-control");
+  const action = find("trace-action");
+  const prompt = find("trace-prompt");
+  const position = find("trace-position");
+  const target = find("trace-target");
+  const paths = find("trace-paths");
+  const sources = find("trace-sources");
+  const results = find("trace-results");
+  const pressure = find("target-pressure");
+  const velocity = find("target-velocity");
+  const pressureBar = find("pressure-bar");
+  const velocityBar = find("velocity-bar");
+  const comparison = find("trace-comparison");
+  const knownTime = 1.15;
+  const travel = 0.05;
+  const barMax = 4 / 3;
+  const x = (value) => 57 + (value - 0.60) * (389 - 57) / 0.40;
+  const families = [
+    { name: "plus", direction: -1, invariant: (sample) => sample.forward },
+    { name: "minus", direction: 1, invariant: (sample) => -sample.backward },
+  ].map(({ name, ...family }) => ({
+    ...family,
+    path: find(`trace-${name}`),
+    foot: find(`foot-${name}`),
+    label: find(`label-${name}`),
+    source: find(`source-${name}`),
+    value: find(`value-${name}`),
+  }));
+  const steps = [
+    { action: "Characteristic paths", prompt: "Local state reconstruction from data at τ = 1.15." },
+    { action: "Reconstructed state", prompt: "Each characteristic supplies the invariant evaluated at its foot." },
+    { action: "Reset", prompt: "The invariant difference and sum determine the reconstructed state." },
+  ];
+  let step = 0;
+
+  function draw() {
+    const targetPosition = Number(slider.value);
+    const targetX = x(targetPosition);
+    const reflection = reflectionCoefficient(Number(load.value));
+    target.setAttribute("transform", `translate(${targetX} 29)`);
+    position.textContent = number(targetPosition, 2);
+    slider.setAttribute("aria-valuetext", `Scaled position ${position.textContent}`);
+
+    const [plus, minus] = families.map((family) => {
+      const sourcePosition = targetPosition + family.direction * travel;
+      const footX = x(sourcePosition);
+      const middleX = (targetX + footX) / 2;
+      const value = family.invariant(samplePulse(sourcePosition, knownTime, reflection));
+      family.path.setAttribute("d", `M${targetX} 29 L${middleX} 70.5 L${footX} 112`);
+      family.foot.setAttribute("cx", footX);
+      family.label.setAttribute("x", middleX + family.direction * 10);
+      family.source.textContent = number(sourcePosition, 2);
+      family.value.textContent = number(value, 2);
+      return value;
+    });
+
+    const scaledPressure = plus - minus;
+    const scaledVelocity = plus + minus;
+    pressure.textContent = number(scaledPressure, 2);
+    velocity.textContent = number(scaledVelocity, 2);
+    pressureBar.style.transform = `scaleX(${scaledPressure / barMax})`;
+    velocityBar.style.transform = `scaleX(${scaledVelocity / barMax})`;
+    if (Math.abs(plus) + Math.abs(minus) < Number.EPSILON) {
+      comparison.textContent = "Both paths carry zero perturbation at this target.";
+    } else if (reflection === 0) {
+      comparison.textContent = "The matched outlet returns zero. Both scaled results equal the incoming value.";
+    } else {
+      comparison.textContent = reflection > 0
+        ? "The reflected contribution raises pressure and lowers fluid velocity relative to the matched outlet."
+        : "The reflected contribution lowers pressure and raises fluid velocity relative to the matched outlet.";
+    }
+  }
+
+  function showStep() {
+    action.textContent = steps[step].action;
+    prompt.textContent = steps[step].prompt;
+    paths.toggleAttribute("hidden", step === 0);
+    sources.hidden = step === 0;
+    results.hidden = step < 2;
+    loadControl.hidden = step < 2;
+  }
+
+  action.addEventListener("click", () => {
+    step = (step + 1) % steps.length;
+    if (step === 0) {
+      slider.value = slider.defaultValue;
+      load.selectedIndex = Array.from(load.options).findIndex((option) => option.defaultSelected);
+      draw();
+    }
+    showStep();
+  });
+  slider.addEventListener("input", draw);
+  load.addEventListener("change", draw);
+  draw();
+  showStep();
+  find("trace-fallback").hidden = true;
+  find("trace-interactive").hidden = false;
+}
+
 function wavePath(samples, component) {
   const active = samples.filter(({ pulse }) => pulse[component] !== 0);
   if (!active.length) return "";
@@ -107,10 +210,10 @@ function mount(root) {
   const displacementValue = find("displacement");
   const reflectionValue = find("reflection");
   const charts = find("charts");
-  const plots = [
+  const plots = charts ? [
     makePlot(charts, { title: "Scaled pressure change", property: "pressure" }),
     makePlot(charts, { title: "Scaled fluid velocity", property: "velocity" }),
-  ];
+  ] : [];
   const loadLabels = { "0.5": "−1/3", "1": "0", "2": "+1/3" };
   let time = Number(scrub.value);
   let reflection = 0;
@@ -186,14 +289,15 @@ function mount(root) {
   find("fallback").hidden = true;
   find("controls").hidden = false;
   find("readouts").hidden = false;
-  charts.hidden = false;
+  if (charts) charts.hidden = false;
 }
 
 const mounted = new WeakSet();
 function mountExperiments() {
-  for (const root of document.querySelectorAll("[data-pulse-experiment]")) {
+  for (const root of document.querySelectorAll("[data-pulse-experiment], [data-characteristic-experiment]")) {
     if (mounted.has(root)) continue;
-    mount(root);
+    if (root.hasAttribute("data-characteristic-experiment")) mountCharacteristics(root);
+    else mount(root);
     mounted.add(root);
   }
 }

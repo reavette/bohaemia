@@ -224,3 +224,115 @@
 .pulse-chart-title { font-size: 0.7rem; }
 .pulse-experiment .pulse-fallback { font-size: 0.75rem; margin: 0.25rem 0 0; }
 .pulse-experiment figcaption { font-size: 0.74rem; text-align: start; }
+
+.characteristic-worked {
+  padding: clamp(0.55rem, 2vw, 1rem);
+  text-align: start;
+}
+
+.characteristics-diagram {
+  max-width: 32rem;
+  margin-inline: auto;
+  background: var(--pulse-control);
+  border: 1px solid var(--pulse-line);
+  border-radius: 0.45rem;
+}
+
+.pulse-experiment .characteristics-diagram text { font-size: 15px; }
+.characteristics-diagram .characteristic-grid,
+.characteristics-diagram .characteristic-known {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.characteristic-grid { stroke: var(--pulse-line); }
+.characteristic-known { stroke: var(--pulse-axis); stroke-width: 2; }
+.characteristic-target { fill: var(--pulse-focus); }
+.pulse-experiment .characteristics-diagram .characteristic-target-label {
+  fill: var(--pulse-focus);
+  font-weight: 600;
+}
+
+.characteristic-forward-tone,
+.pulse-experiment .characteristics-diagram text.characteristic-forward-tone { fill: var(--pulse-forward); }
+.characteristic-backward-tone,
+.pulse-experiment .characteristics-diagram text.characteristic-backward-tone { fill: var(--pulse-backward); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .characteristics-diagram [data-trace-paths]:not([hidden]) {
+    animation: characteristic-reveal 240ms ease-out both;
+  }
+}
+
+@keyframes characteristic-reveal {
+  from { clip-path: inset(0 0 100%); }
+  to { clip-path: inset(0); }
+}
+
+.pulse-experiment .characteristic-clock {
+  margin: 0.2rem 0 0;
+  font-size: 0.68rem;
+  text-align: center;
+}
+
+.pulse-experiment .characteristic-prompt {
+  margin: 0.65rem 0 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.characteristic-controls {
+  justify-content: space-between;
+  margin-top: 0.3rem;
+}
+
+.characteristic-step {
+  margin-top: 0.75rem;
+}
+
+.pulse-experiment .characteristic-step h3 {
+  margin: 0 0 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.pulse-experiment .characteristic-step p {
+  margin: 0.45rem 0 0;
+  font-size: 0.72rem;
+}
+
+.pulse-experiment .characteristic-values {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+  gap: 0.4rem;
+  margin: 0;
+  font-size: 0.72rem;
+}
+
+.characteristic-values > div {
+  min-width: 0;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--pulse-line);
+  border-radius: 0.35rem;
+  background: var(--pulse-control);
+}
+
+.pulse-experiment .characteristic-values dd { margin: 0.12rem 0 0; }
+.characteristic-from-vessel dt { color: var(--pulse-forward); }
+.characteristic-from-load dt { color: var(--pulse-backward); }
+
+.pulse-experiment .characteristic-values .characteristic-bar {
+  height: 0.24rem;
+  margin-top: 0.32rem;
+  border-radius: 1rem;
+  background: var(--pulse-line);
+}
+
+.characteristic-bar span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--pulse-focus);
+  transform-origin: left;
+}
