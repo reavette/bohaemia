@@ -1,4 +1,9 @@
 [project]
 site_name = "Bohaemia"
 site_description = "One-dimensional arterial haemodynamics and wave intensity analysis"
-nav = [{ "Arterial pulse waves" = "index.md" }]
+nav = [
+    { "Arterial pulse waves" = "index.md" },
+    { "Pulse in an elastic artery" = "elastic-pulse.md" },
+]
+extra_css = ["assets/pulse.css"]
+extra_javascript = ["assets/pulse.mjs"]

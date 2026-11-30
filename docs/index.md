@@ -9,6 +9,8 @@ initially at rest. At a wave speed of 6 m/s, the pulse takes 50 ms to reach the
 outlet. A fluid particle moves only as the pulse changes the local blood
 velocity. The 50 ms is the travel time of the pressure disturbance.
 
+[Explore the pulse and its reflection](elastic-pulse.md#pulse-experiment).
+
 Wave intensity analysis uses the changes in pressure and blood velocity at a
 fixed location to distinguish forward and backward waves. The first Bohaemia
 reference case will use this uniform tube to check the predicted arrival time
