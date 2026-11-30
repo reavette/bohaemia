@@ -3,8 +3,8 @@
 The three-element Windkessel represents the circulation downstream of a
 terminal vessel by two resistances and one compliance. The proximal
 resistance produces an instantaneous pressure drop. The compliance
-stores volume and sustains distal flow after vessel outflow ceases.
-[Alastruey et al., Arterial Pressure and Flow Wave Analysis](https://pmc.ncbi.nlm.nih.gov/articles/PMC4286649/).
+stores volume and sustains distal flow after vessel outflow ceases
+([Willemet and Alastruey, 2015](references.md#willemet-alastruey-2015)).
 
 ## Outlet equations
 
