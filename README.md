@@ -29,14 +29,14 @@ repository contains them.
 
 ## Releases
 
-When changes land on `main`, Release Please opens or updates a draft release PR
-if there are changes to release. It uses Conventional Commits to update the
-changelog and set the same version in `pyproject.toml`, `uv.lock`, and the
-release manifest. The first release is `0.1.0`.
+When changes land on `main`, Release Please opens or updates a release PR if
+there are changes to release. The PR opens ready for review. Release Please
+uses Conventional Commits to update the changelog and set the same version in
+`pyproject.toml`, `uv.lock`, and the release manifest. The first release is
+`0.1.0`.
 
-On the draft PR, select **Approve workflows to run** to start CI. Review the
-changes and mark the PR ready when its checks pass. Squash-merge it when the
-release is ready. Release Please then creates the `v<version>` tag and the
-GitHub release.
+On the release PR, select **Approve workflows to run** to start CI. Review the
+changes. If the checks pass and the release is ready, squash-merge the PR.
+Release Please then creates the `v<version>` tag and the GitHub release.
 
 Package publication is part of the Rust release milestone.
