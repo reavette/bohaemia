@@ -29,16 +29,14 @@ repository contains them.
 
 ## Releases
 
-To prepare a release, run **Prepare release PR** from `main` in GitHub
-Actions. The workflow needs a repository-scoped `RELEASE_PLEASE_TOKEN` secret
-with write access to contents, issues and pull requests so the draft PR
-triggers CI.
+When changes land on `main`, Release Please opens or updates a draft release PR
+if there are changes to release. It uses Conventional Commits to update the
+changelog and set the same version in `pyproject.toml`, `uv.lock`, and the
+release manifest. The first release is `0.1.0`.
 
-Release Please uses Conventional Commits to propose a changelog and matching
-versions in the Python project, lockfile and release manifest. Review the
-draft on GitHub and squash-merge it once its checks pass and the release is
-ready.
+On the draft PR, select **Approve workflows to run** to start CI. Review the
+changes and mark the PR ready when its checks pass. Squash-merge it when the
+release is ready. Release Please then creates the `v<version>` tag and the
+GitHub release.
 
-This workflow prepares draft PRs only. The publishing workflow will tag the
-merged release as `v<version>` and publish its artefacts once the Rust solver
-is ready for release.
+Package publication is part of the Rust release milestone.
