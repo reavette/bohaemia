@@ -1,16 +1,17 @@
 # Arterial pulse waves
 
-When the left ventricle ejects blood, the pressure at the aortic root rises and
-the wall expands. The disturbance travels along the artery. Its speed depends
-on the stiffness of the wall and the density of the blood.
+Ventricular ejection generates a pressure disturbance at the aortic root. The
+disturbance propagates through the arterial system at a speed that depends on
+blood density and arterial wall stiffness.
 
-The experiment measures distance in tube lengths. It measures time in units
-of a pulse's journey from inlet to outlet. A fluid particle moves a short
-distance as the pressure pulse passes it.
+We examine the propagation and reflection of a small-amplitude pressure pulse
+in a uniform elastic tube. The analytical model describes the pressure waves
+and estimates the first-order displacement of fluid parcels. The experiment
+scales axial position by tube length and time by one-way transit time.
 
 [Explore the pulse experiment →](elastic-pulse.md#pulse-experiment){ .docs-action }
 
-Wave intensity analysis uses the changes in pressure and blood velocity at a
-fixed location to distinguish forward and backward waves. The first Bohaemia
-reference case will use this uniform tube to check the predicted arrival time
-and the pressure wave reflected by the outlet.
+Wave intensity analysis uses concurrent changes in pressure and velocity at a
+fixed location to distinguish forward and backward waves. The uniform tube
+provides an analytical reference for pulse transit time and pressure reflection
+at the outlet.

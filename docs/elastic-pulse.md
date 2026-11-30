@@ -1,8 +1,9 @@
 # A pulse in an elastic artery
 
-Follow a pressure pulse through a straight, elastic tube. The pulse front
-reaches the outlet at scaled time 1. Watch the tube to see how the wave and
-the blood move.
+We consider the propagation and reflection of a small-amplitude pressure pulse
+in a uniform elastic tube. The analytical solution describes an incident wave
+and its reflection from a prescribed terminal impedance, the ratio of pressure
+change to flow change at the outlet.
 
 ## Pulse experiment
 
@@ -14,7 +15,7 @@ the blood move.
       <span class="pulse-particle-key">Blood particles</span>
       <span class="pulse-tracer-key">Fluid tracer</span>
     </div>
-    <svg class="pulse-vessel" viewBox="0 0 640 242" role="img" aria-label="Pressure waves above a tube of scaled length one. Red particles and arrows show blood motion. The white tracer starts at position 0.4. The fixed probe sits at position 0.6.">
+    <svg class="pulse-vessel" viewBox="0 0 640 242" role="img" aria-label="Pressure-wave profiles along a tube of nondimensional length one. Red particles indicate fluid displacement, and arrows indicate axial flow direction. The white tracer starts at position 0.40. The probe is fixed at position 0.60.">
       <defs>
         <linearGradient id="pulse-lumen-fill" x1="0" x2="0" y1="0" y2="100%">
           <stop class="pulse-lumen-edge" offset="0" />
@@ -47,7 +48,7 @@ the blood move.
       <text x="606" y="212" text-anchor="end">1</text>
       <text x="320" y="231" text-anchor="middle">Scaled position x/L</text>
     </svg>
-    <p class="pulse-fallback" data-fallback>At scaled time 0.80, the forward pulse peaks at the probe. The tracer has moved about 0.31% of the tube length.</p>
+    <p class="pulse-fallback" data-fallback>For the matched outlet, the incident pressure attains its peak at the probe at scaled time 0.80. The tracer displacement is approximately 0.31% of the tube length.</p>
     <div class="pulse-controls" data-controls hidden>
       <button type="button" data-play>Play</button>
       <label class="pulse-time">
@@ -69,37 +70,39 @@ the blood move.
     </dl>
   </div>
   <div class="pulse-charts" data-charts hidden></div>
-  <figcaption>Solid and dashed curves show forward and reflected pressure. Red dots move with the blood, and arrows show local flow direction. The figure enlarges fluid displacement 14× and exaggerates wall motion.</figcaption>
+  <figcaption>Solid and dashed curves denote incident and reflected pressure, respectively. Red markers represent fluid parcels. Arrows indicate the direction of local axial velocity. The figure magnifies fluid displacement by a factor of 14 and exaggerates radial wall motion.</figcaption>
 </figure>
 
-The probe is a fixed measurement point 60% of the way from inlet to outlet.
-The two plots show the pressure and fluid velocity at that point over time.
+We nondimensionalise axial position by the tube length <var>L</var> and time by
+the one-way transit time <var>L</var>/<var>c</var><sub>0</sub>. Here
+<var>c</var><sub>0</sub> denotes the reference wave speed. The inlet and outlet
+lie at <var>x</var>/<var>L</var> = 0 and 1, respectively. The incident wavefront
+reaches the outlet at nondimensional time τ = 1. We normalise pressure and
+velocity perturbations by their respective incident-wave peaks. The
+[reference case](#reference-case) specifies the dimensional scales.
 
-The white tracer follows one parcel of blood. It starts 40% of the way along
-the tube. Its readout gives the actual displacement as a percentage of the
-tube length, before the figure scales it up.
+The fixed probe at <var>x</var>/<var>L</var> = 0.60 samples the local pressure
+perturbation and cross-sectional mean axial velocity. The white tracer
+represents a fluid parcel with initial position <var>x</var>/<var>L</var> = 0.40.
+Its readout reports the first-order displacement as a percentage of tube length.
 
-Scaled position runs from 0 at the inlet to 1 at the outlet. One unit of
-scaled time equals the pulse's one-way travel time. The pressure and velocity
-scales are the peak values of the incoming wave. See the
-[reference case](#reference-case) for the physical values.
-
-Outlet impedance, the pressure change per unit change in flow, determines the
-reflected wave. Select a lower load to see a reflected pressure drop. Select a
-higher load to see a reflected pressure rise. With a matched load, the pulse
-leaves without a reflection.
+A terminal impedance below the tube impedance reflects a negative pressure
+perturbation. A higher impedance reflects a positive perturbation. A matched
+impedance yields zero reflection, as given by
+[Eq. (20)](#eq-pressure-reflection).
 
 ## Conservation of mass and momentum
 
-The tube wall moves and does not let blood pass through it. Blood is
-incompressible and has constant density <var>ρ</var> in kg/m³. Position
-<var>x</var> is in meters and time <var>t</var> is in seconds. At each position,
-<var>A</var> is area in m², <var>u</var> is mean velocity in m/s, and
-<var>P</var> is pressure in Pa. Flow <var>Q</var> equals <var>Au</var> in m³/s.
+The one-dimensional model assumes incompressible flow of constant density
+<var>ρ</var> (kg/m³) in a deformable, impermeable tube. The independent variables
+are axial position <var>x</var> (m) and time <var>t</var> (s). The dependent
+variables are cross-sectional area <var>A</var> (m²), cross-sectional mean axial
+velocity <var>u</var> (m/s), and pressure <var>P</var> (Pa). The volumetric flow
+rate <var>Q</var> equals <var>Au</var> (m³/s).
 
-Consider a short slice of the tube. Its volume changes at the rate that
-flow enters minus the rate that flow leaves. Divide this balance by the slice
-length and take the limit as the length tends to zero.
+The net volumetric inflow into an axial control volume equals the rate of
+change of its volume. Divide the balance by the control volume length and
+take the limit as that length tends to zero.
 
 <div class="docs-equation">
   <div class="equation-row" id="eq-mass-conservation">
@@ -116,9 +119,10 @@ length and take the limit as the length tends to zero.
   </div>
 </div>
 
-The same slice gains momentum through inflow and loses it through outflow.
-Assume a flat velocity profile and neglect friction and gravity. The axial
-pressure force per unit length is <var>f</var><sub>P</sub>.
+The axial momentum balance includes the momentum flux through the control
+surfaces and the force due to the axial pressure gradient. We assume a flat
+axial velocity profile and neglect friction and gravity. The axial pressure
+force per unit length is <var>f</var><sub>P</sub>.
 
 <div class="docs-equation">
   <div class="equation-row" id="eq-pressure-force">
@@ -130,7 +134,8 @@ pressure force per unit length is <var>f</var><sub>P</sub>.
   </div>
 </div>
 
-Divide the momentum balance for the slice by density.
+Dividing the axial momentum balance by density gives the conservative
+formulation.
 
 <div class="docs-equation">
   <div class="equation-row" id="eq-momentum-conservation">
@@ -151,8 +156,10 @@ Divide the momentum balance for the slice by density.
   </div>
 </div>
 
-Expand the derivatives and use mass conservation to cancel the terms that
-multiply <var>u</var>. Divide by <var>A</var> to get the velocity equation.
+Expanding the derivatives in [Eq. (3)](#eq-momentum-conservation) gives terms
+proportional to the mass balance in [Eq. (1)](#eq-mass-conservation). Those terms
+vanish. Dividing the resulting balance by <var>A</var> gives the velocity
+equation.
 
 <div class="docs-equation">
   <div class="equation-row" id="eq-velocity-balance">
@@ -170,14 +177,15 @@ multiply <var>u</var>. Divide by <var>A</var> to get the velocity equation.
 
 ## Elastic pressure–area law
 
-The wall law gives the pressure for each cross-sectional area. Let
-<var>A</var><sub>0</sub> and <var>P</var><sub>0</sub> be the reference area and
-pressure. The external pressure is constant. Set the wall viscosity parameter
-Γ to zero and the dimensionless strain-stiffening parameter α to 0.5. These
-are the elastic settings for this reference case. [Reavette et al., equation 5 and Appendix 1](https://doi.org/10.1177/0954411920926094).
+The pressure–area law relates the cross-sectional area to pressure at constant
+external pressure. We denote the reference area and pressure by
+<var>A</var><sub>0</sub> and <var>P</var><sub>0</sub>, respectively. We use the
+elastic limit of the Reavette wall law with wall viscosity parameter Γ = 0 and
+dimensionless strain-stiffening parameter α = 0.5. [Reavette et al., equation 5 and Appendix 1](https://doi.org/10.1177/0954411920926094).
 
-Reavette et al. express the local wave speed in terms of pressure. The speed
-at the reference pressure is <var>c</var><sub>0</sub>.
+The empirical model expresses local wave speed <var>c</var> as an exponential
+function of pressure. At <var>P</var> = <var>P</var><sub>0</sub>, the wave speed
+is <var>c</var><sub>0</sub>.
 
 <div class="docs-equation">
   <div class="equation-row" id="eq-speed-pressure-law">
@@ -196,8 +204,9 @@ at the reference pressure is <var>c</var><sub>0</sub>.
   </div>
 </div>
 
-The wave speed also depends on the slope of the pressure–area law. Rearrange
-that relation to separate the area and pressure differentials.
+The local wave speed depends on the slope of the pressure–area law. Separating
+the area and pressure differentials in [Eq. (6)](#eq-speed-area-relation)
+gives [Eq. (7)](#eq-area-pressure-differentials).
 
 <div class="docs-equation">
   <div class="equation-row" id="eq-speed-area-relation">
@@ -216,7 +225,11 @@ that relation to separate the area and pressure differentials.
   </div>
 </div>
 
-Integrate from the reference state and solve for pressure.
+Substituting [Eq. (5)](#eq-speed-pressure-law) into
+[Eq. (7)](#eq-area-pressure-differentials) gives a separated relation in area
+and pressure. Integrating from the reference state and solving for pressure
+gives [Eq. (9)](#eq-pressure-area-law), with κ defined by
+[Eq. (8)](#eq-wall-law-factor).
 
 <div class="docs-equation">
   <div class="equation-row" id="eq-wall-law-factor">
@@ -236,9 +249,10 @@ Integrate from the reference state and solve for pressure.
   </div>
 </div>
 
-The law requires <var>A</var> &gt; 0 and κ &gt; 0. Its stiffness parameter
-<var>β</var> equals 2ρ<var>c</var><sub>0</sub>²/√<var>A</var><sub>0</sub> in
-Pa/m. Differentiate the wall law to find its slope.
+The admissible domain is <var>A</var> &gt; 0 and κ &gt; 0. The stiffness
+parameter <var>β</var> equals 2ρ<var>c</var><sub>0</sub>²/√<var>A</var><sub>0</sub>
+(Pa/m). Differentiation of [Eq. (9)](#eq-pressure-area-law) yields the local
+slope of the pressure–area relation.
 
 <div class="docs-equation">
   <div class="equation-row" id="eq-wall-law-slope">
@@ -250,13 +264,13 @@ Pa/m. Differentiate the wall law to find its slope.
   </div>
 </div>
 
-## How the wave travels
+## Characteristics and linearisation { #how-the-wave-travels }
 
-Characteristics are paths along which wave information travels. Write the
-mass and velocity equations in terms of <var>A</var> and <var>u</var>. In the
-matrix that multiplies their spatial derivatives, both diagonal entries are
-<var>u</var>. The other entries are <var>A</var> and the wall law slope
-divided by density. Solve the characteristic equation for λ.
+The eigenvalues of the coefficient matrix for the axial derivatives give the
+characteristic speeds. In variables (<var>A</var>, <var>u</var>), both diagonal
+entries equal <var>u</var>. The off-diagonal entries are <var>A</var> and the
+pressure–area slope divided by density. The eigenvalues λ satisfy the following
+characteristic equation.
 
 <div class="docs-equation">
   <div class="equation-row" id="eq-characteristic-equation">
@@ -269,8 +283,9 @@ divided by density. Solve the characteristic equation for λ.
   </div>
 </div>
 
-The two roots give the characteristic speeds. The wall law sets the local
-wave speed <var>c</var> at each area.
+The roots correspond to the two characteristic families. Substituting the
+pressure–area derivative in [Eq. (10)](#eq-wall-law-slope) into
+[Eq. (6)](#eq-speed-area-relation) gives the local wave speed.
 
 <div class="docs-equation">
   <div class="equation-row" id="eq-characteristic-speeds">
@@ -288,9 +303,9 @@ wave speed <var>c</var> at each area.
   </div>
 </div>
 
-For small disturbances about the reference state at rest, write
-<var>p</var> for the pressure change from the reference value. To first
-order, <var>p</var> is proportional to the change in area.
+We linearise about the reference state at rest and denote the pressure
+perturbation by <var>p</var>. To first order, the pressure perturbation is
+proportional to the area perturbation.
 
 <div class="docs-equation">
   <div class="equation-row" id="eq-linear-wall-law">
@@ -303,8 +318,9 @@ order, <var>p</var> is proportional to the change in area.
   </div>
 </div>
 
-Drop products of disturbances in the conservation equations to get the
-linear equations.
+Retaining first-order terms in [Eq. (1)](#eq-mass-conservation) and
+[Eq. (4)](#eq-velocity-balance), and applying the linear wall law, gives the
+linearised system in pressure and velocity.
 
 <div class="docs-equation">
   <div class="equation-row" id="eq-linear-mass-balance">
@@ -327,11 +343,12 @@ linear equations.
   </div>
 </div>
 
-Adding and subtracting these equations in pressure units gives waves that
-travel at +<var>c</var><sub>0</sub> and −<var>c</var><sub>0</sub>.
-
-If <var>p</var><sub>+</sub> and <var>p</var><sub>−</sub> are the forward and
-reflected pressure changes, then
+Multiplying [Eq. (16)](#eq-linear-momentum-balance) by ρ<var>c</var><sub>0</sub>
+and forming its sum and difference with [Eq. (15)](#eq-linear-mass-balance)
+gives modes that propagate at +<var>c</var><sub>0</sub> and
+−<var>c</var><sub>0</sub>. The components <var>p</var><sub>+</sub> and
+<var>p</var><sub>−</sub> denote the incident and reflected pressures,
+respectively. Their superposition gives the local perturbations.
 
 <div class="docs-equation">
   <div class="equation-row" id="eq-wave-pressure">
@@ -352,9 +369,11 @@ reflected pressure changes, then
   </div>
 </div>
 
-## What happens at the outlet
+## Terminal boundary and pressure reflection { #what-happens-at-the-outlet }
 
-The tube impedance <var>Z</var><sub>c</sub> has units Pa·s/m³.
+The characteristic impedance <var>Z</var><sub>c</sub> relates pressure and
+volumetric flow perturbations for a forward-travelling wave. Its units are
+Pa·s/m³.
 
 <div class="docs-equation">
   <div class="equation-row" id="eq-tube-impedance">
@@ -366,10 +385,12 @@ The tube impedance <var>Z</var><sub>c</sub> has units Pa·s/m³.
   </div>
 </div>
 
-At the outlet, the load <var>Z</var><sub>L</sub> sets the pressure change to
-<var>Z</var><sub>L</sub> times the flow change. To first order, the flow change
-is <var>A</var><sub>0</sub><var>u</var>. Substitute the wave expressions and
-solve for the pressure reflection coefficient <var>R</var>.
+The terminal boundary condition equates the pressure perturbation to the
+product of the load impedance <var>Z</var><sub>L</sub> and the volumetric flow
+perturbation. To first order, the latter equals <var>A</var><sub>0</sub><var>u</var>.
+Substituting the pressure and velocity decompositions from
+[Eqs. (17)](#eq-wave-pressure) and [(18)](#eq-wave-velocity) yields the pressure
+reflection coefficient <var>R</var>.
 
 <div class="docs-equation">
   <div class="equation-row" id="eq-pressure-reflection">
@@ -384,21 +405,26 @@ solve for the pressure reflection coefficient <var>R</var>.
   </div>
 </div>
 
-- Lower load, <var>Z</var><sub>L</sub> = 0.5<var>Z</var><sub>c</sub>, gives <var>R</var> = −1/3.
-- Matched load, <var>Z</var><sub>L</sub> = <var>Z</var><sub>c</sub>, gives <var>R</var> = 0.
-- Higher load, <var>Z</var><sub>L</sub> = 2<var>Z</var><sub>c</sub>, gives <var>R</var> = +1/3.
-
-The inlet launches one forward pulse and lets any returning wave leave.
-The model includes one reflection from a constant outlet load.
+For load ratios <var>Z</var><sub>L</sub>/<var>Z</var><sub>c</sub> of 0.5, 1,
+and 2, the model predicts pressure reflection coefficients of −1/3, 0, and
++1/3, respectively. The inlet prescribes a single incident pulse and transmits
+the returning wave without further reflection. The terminal impedance remains
+constant throughout each case.
 
 ## Reference case
 
-- The tube length is 0.30 m. The reference radius is 10 mm, pressure is 10 kPa, and blood density is 1,060 kg/m³.
-- The reference wave speed is 6 m/s. The pulse starts at the inlet at 0 ms and has a 20 ms sine-squared profile with a peak of 600 Pa.
-- The pressure front reaches the outlet at 0.30 m / 6 m/s = 50 ms. Its peak arrives 10 ms later.
-- At the 18 cm probe, the forward front arrives at 30 ms. At a mismatched outlet, the reflected front returns to the probe at 70 ms.
-- The tracer starts at 12 cm. Its first-order displacement is the time integral of velocity at that starting point.
+The uniform tube has length 0.30 m, reference radius 10 mm, and reference
+pressure 10 kPa. The fluid density is 1,060 kg/m³ and the reference wave speed
+is 6 m/s. The incident pressure waveform starts at the inlet at 0 ms. It has
+a sine-squared profile of duration 20 ms and peak amplitude 600 Pa.
 
-The experiment uses the linear equations for wave motion and tracer
-displacement. At the incoming pulse peak, the fluid speed is about 0.016
-times the pulse speed. This ratio sets the scale of the tracer's displacement.
+The analytical transit time <var>L</var>/<var>c</var><sub>0</sub> is 50 ms. The
+pressure peak reaches the outlet 10 ms after the incident wavefront. At the
+probe located 18 cm from the inlet, the incident wavefront arrives at 30 ms.
+For either impedance mismatch, the reflected wavefront reaches the probe at
+70 ms.
+
+The tracer starts 12 cm from the inlet. To first order, its displacement equals
+the time integral of the axial velocity evaluated at its initial position.
+At the incident pressure peak, the ratio of fluid velocity to wave speed is
+approximately 0.016. This ratio sets the scale of the tracer displacement.
