@@ -1,6 +1,7 @@
 import { experiment, particleDisplacement, reflectionCoefficient, samplePulse } from "./pulse-model.mjs";
 
 const plotBounds = { left: 41, right: 307, top: 12, bottom: 101 };
+const characteristicBounds = { left: 44, right: 310, top: 22, bottom: 214 };
 const vessel = { left: 34, width: 572, center: 130, halfHeight: 27, pressureBaseline: 60 };
 const displacementScale = 14;
 const plotX = (time) => plotBounds.left + time / experiment.endTime * (plotBounds.right - plotBounds.left);
@@ -60,6 +61,57 @@ function makePlot(element, { title, property }) {
   };
 }
 
+function makeCharacteristics(panel, inspectOutlet) {
+  const find = (name) => panel.querySelector(`[data-${name}]`);
+  const cursor = find("characteristic-cursor");
+  const incident = find("incident-slice");
+  const reflected = find("reflected-slice");
+  const returnDescription = find("return-description");
+  const outletStage = find("outlet-stage");
+  const outletPlus = find("outlet-plus");
+  const outletMinus = find("outlet-minus");
+  const outletArea = find("outlet-area");
+  const outletVelocity = find("outlet-velocity");
+  const button = find("inspect-outlet");
+  const { left, right, top, bottom } = characteristicBounds;
+  const positionX = (position) => left + position * (right - left);
+
+  function drawSlice(path, start, end, y) {
+    const first = Math.max(0, start);
+    const last = Math.min(1, end);
+    path.setAttribute("d", first < last ? `M${positionX(first)} ${y} H${positionX(last)}` : "");
+  }
+
+  button.addEventListener("click", inspectOutlet);
+  button.hidden = false;
+  return {
+    draw(reflection) {
+      panel.toggleAttribute("data-has-reflection", reflection !== 0);
+      returnDescription.textContent = reflection === 0
+        ? "The dashed line shows the return path. A matched load produces no reflected pulse."
+        : "The dashed line shows the reflected front. Its tail returns to the inlet at τ = 2.40.";
+    },
+    seek(time, reflection) {
+      const y = bottom - time / experiment.endTime * (bottom - top);
+      cursor.setAttribute("d", `M${left} ${y} H${right}`);
+      drawSlice(incident, time - experiment.pulseDuration, time, y);
+      if (reflection === 0) reflected.setAttribute("d", "");
+      else drawSlice(reflected, 2 - time, 2 + experiment.pulseDuration - time, y);
+
+      const atOutlet = time >= 1 && time <= 1 + experiment.pulseDuration;
+      panel.toggleAttribute("data-at-outlet", atOutlet);
+      outletStage.textContent = atOutlet ? "The incident pulse is at the outlet."
+        : time < 1 ? "The incident pulse has yet to reach the outlet."
+          : "The incident pulse has passed the outlet.";
+      const outlet = samplePulse(1, time, reflection);
+      outletPlus.textContent = number(outlet.forward, 2);
+      outletMinus.textContent = number(-outlet.backward, 2);
+      outletArea.textContent = number(outlet.pressure, 2);
+      outletVelocity.textContent = number(outlet.velocity, 2);
+    },
+  };
+}
+
 function wavePath(samples, component) {
   const active = samples.filter(({ pulse }) => pulse[component] !== 0);
   if (!active.length) return "";
@@ -107,10 +159,15 @@ function mount(root) {
   const displacementValue = find("displacement");
   const reflectionValue = find("reflection");
   const charts = find("charts");
-  const plots = [
+  const plots = charts ? [
     makePlot(charts, { title: "Scaled pressure change", property: "pressure" }),
     makePlot(charts, { title: "Scaled fluid velocity", property: "velocity" }),
-  ];
+  ] : [];
+  const characteristicsPanel = find("characteristics");
+  const characteristics = characteristicsPanel && makeCharacteristics(characteristicsPanel, () => {
+    pause();
+    seek(1 + experiment.pulseDuration / 2);
+  });
   const loadLabels = { "0.5": "−1/3", "1": "0", "2": "+1/3" };
   let time = Number(scrub.value);
   let reflection = 0;
@@ -144,12 +201,14 @@ function mount(root) {
     scrub.setAttribute("aria-valuetext", `${displayTime} outlet travel times`);
     const probe = samplePulse(experiment.probe, time, reflection);
     plots.forEach((plot) => plot.seek(time, probe));
+    characteristics?.seek(time, reflection);
   }
 
   function selectLoad() {
     reflection = reflectionCoefficient(Number(load.value));
     reflectionValue.textContent = loadLabels[load.value];
     plots.forEach((plot) => plot.draw(reflection));
+    characteristics?.draw(reflection);
     seek(time);
   }
 
@@ -182,11 +241,12 @@ function mount(root) {
     play.textContent = "Pause";
     frame = requestAnimationFrame(advance);
   });
+  if (root.dataset.initialLoad) load.value = root.dataset.initialLoad;
   selectLoad();
   find("fallback").hidden = true;
   find("controls").hidden = false;
   find("readouts").hidden = false;
-  charts.hidden = false;
+  if (charts) charts.hidden = false;
 }
 
 const mounted = new WeakSet();
