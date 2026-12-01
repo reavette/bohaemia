@@ -49,6 +49,15 @@
   height: auto;
 }
 
+.pulse-film video {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--pulse-line);
+  border-radius: 0.65rem;
+  background: #101113;
+}
+
 .pulse-vessel {
   max-width: 42rem;
   margin-inline: auto;
