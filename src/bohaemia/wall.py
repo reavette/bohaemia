@@ -60,6 +60,14 @@ class ExponentialWaveSpeedWallLaw:
             raise ValueError(msg)
         return log_ratio, kappa_offset
 
+    def _area_from_log_ratio(self, log_ratio: float) -> float:
+        if abs(log_ratio) < 1:
+            area = self.reference_area + self.reference_area * expm1(log_ratio)
+        else:
+            area = exp(log(self.reference_area) + log_ratio)
+        self._area_coordinates(area)
+        return area
+
     def pressure(self, area: float) -> float:
         """Return elastic pressure in Pa for an area in m²."""
         log_ratio, kappa_offset = self._area_coordinates(area)
@@ -87,15 +95,9 @@ class ExponentialWaveSpeedWallLaw:
                 if kappa_offset == -1:
                     raise ValueError(msg)
                 log_ratio *= kappa_offset / exponent
-            if abs(log_ratio) < 1:
-                area = self.reference_area + self.reference_area * expm1(log_ratio)
-            else:
-                area = exp(log(self.reference_area) + log_ratio)
+            return self._area_from_log_ratio(log_ratio)
         except OverflowError as error:
             raise ValueError(msg) from error
-
-        self._area_coordinates(area)
-        return area
 
     def pressure_derivative(self, area: float) -> float:
         """Return the pressure derivative with respect to area in Pa/m²."""
@@ -110,3 +112,25 @@ class ExponentialWaveSpeedWallLaw:
         """Return elastic wave speed in m/s for an area in m²."""
         _, kappa_offset = self._area_coordinates(area)
         return self.reference_wave_speed / sqrt(1 + kappa_offset)
+
+    def characteristic_integral(self, area: float) -> float:
+        """Integrate wave speed divided by area from the reference area in m/s."""
+        log_ratio, kappa_offset = self._area_coordinates(area)
+        scale = 2 / (1 + sqrt(1 + kappa_offset))
+        return self.reference_wave_speed * (scale * log_ratio)
+
+    def area_from_characteristic_integral(self, integral: float) -> float:
+        """Invert the characteristic integral in m/s to recover area in m²."""
+        scaled_integral = integral / self.reference_wave_speed
+        half_alpha_z = self.alpha * scaled_integral / 2
+        if not isfinite(scaled_integral) or not isfinite(half_alpha_z) or half_alpha_z >= 1:
+            msg = 'characteristic integral is outside the admissible wall domain'
+            raise ValueError(msg)
+
+        # The inverse requires sqrt(kappa) = 1 - alpha * z / 2 to stay positive.
+        log_ratio = scaled_integral * (1 - half_alpha_z / 2)
+        try:
+            return self._area_from_log_ratio(log_ratio)
+        except (OverflowError, ValueError) as error:
+            msg = 'characteristic integral is outside the representable area range'
+            raise ValueError(msg) from error
