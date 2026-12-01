@@ -1,8 +1,9 @@
 # Viscoelastic wall law
 
-The Reavette wall law separates the elastic pressure from a term that depends
-on the rate of distension. The dimensionless parameter α controls elastic
-strain-stiffening. The coefficient Γ controls the rate-dependent pressure
+The exponential wave-speed wall model combines a pressure–area relation with
+a Kelvin–Voigt pressure term that depends on the rate of distension. The
+dimensionless parameter α controls strain stiffening. The coefficient Γ
+scales the rate-dependent pressure term
 ([Reavette et al., 2020, Eqs. 3–7](references.md#reavette-2020)).
 
 ## Elastic pressure and wave speed
@@ -45,7 +46,7 @@ from <var>c</var>² = (<var>A</var>/ρ) d<var>P</var><sub>e</sub>/d<var>A</var>.
 </div>
 
 Integrating <var>c</var>/<var>A</var> from diastolic area gives the
-[characteristic integral](characteristics.md#eq-reavette-characteristic-integral).
+[characteristic integral](characteristics.md#eq-wall-characteristic-integral).
 Together with velocity it determines the two elastic Riemann invariants.
 
 ## Kelvin–Voigt pressure

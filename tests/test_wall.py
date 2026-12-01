@@ -3,13 +3,13 @@ from math import e, exp, inf, isfinite, log, nan, pi, sqrt
 
 import pytest
 
-from bohaemia import ReavetteWallLaw, VesselState
+from bohaemia import ExponentialWaveSpeedWallLaw, VesselState
 
 
 @pytest.fixture
-def wall() -> ReavetteWallLaw:
+def wall() -> ExponentialWaveSpeedWallLaw:
     """Return the elastic wall of the uniform tube in the pulse chapter."""
-    return ReavetteWallLaw(
+    return ExponentialWaveSpeedWallLaw(
         reference_area=pi * 0.01**2,
         reference_pressure=10_000,
         reference_wave_speed=6,
@@ -17,7 +17,7 @@ def wall() -> ReavetteWallLaw:
     )
 
 
-def test_reference_pressure_and_speed(wall: ReavetteWallLaw) -> None:
+def test_reference_pressure_and_speed(wall: ExponentialWaveSpeedWallLaw) -> None:
     assert wall.pressure(wall.reference_area) == wall.reference_pressure
     assert wall.area(wall.reference_pressure) == wall.reference_area
     assert wall.wave_speed(wall.reference_area) == wall.reference_wave_speed
@@ -28,7 +28,9 @@ def test_reference_pressure_and_speed(wall: ReavetteWallLaw) -> None:
 
 @pytest.mark.parametrize('alpha', [-0.4, 0.0, 0.5, 1.4])
 @pytest.mark.parametrize('ratio', [0.75, 1.3])
-def test_inverse_derivative_and_speed(wall: ReavetteWallLaw, alpha: float, ratio: float) -> None:
+def test_inverse_derivative_and_speed(
+    wall: ExponentialWaveSpeedWallLaw, alpha: float, ratio: float
+) -> None:
     law = replace(wall, alpha=alpha)
     area = ratio * law.reference_area
     pressure = law.pressure(area)
@@ -49,7 +51,7 @@ def test_inverse_derivative_and_speed(wall: ReavetteWallLaw, alpha: float, ratio
 
 
 @pytest.mark.parametrize('alpha', [0.0, -1e-12, 1e-12, 5e-324])
-def test_logarithmic_limit(wall: ReavetteWallLaw, alpha: float) -> None:
+def test_logarithmic_limit(wall: ExponentialWaveSpeedWallLaw, alpha: float) -> None:
     law = replace(wall, alpha=alpha)
     area = 1.4 * law.reference_area
     logarithmic_pressure = law.reference_pressure + law.density * law.reference_wave_speed**2 * log(
@@ -63,7 +65,7 @@ def test_logarithmic_limit(wall: ReavetteWallLaw, alpha: float) -> None:
 
 @pytest.mark.parametrize(('reference_area', 'area'), [(1e-200, 1e200), (1e200, 1e-200)])
 def test_logarithmic_limit_with_extreme_area_ratios(
-    wall: ReavetteWallLaw,
+    wall: ExponentialWaveSpeedWallLaw,
     reference_area: float,
     area: float,
 ) -> None:
@@ -71,7 +73,7 @@ def test_logarithmic_limit_with_extreme_area_ratios(
     assert law.area(law.pressure(area)) == pytest.approx(area, rel=1e-12, abs=0)
 
 
-def test_derivative_when_the_denominator_overflows(wall: ReavetteWallLaw) -> None:
+def test_derivative_when_the_denominator_overflows(wall: ExponentialWaveSpeedWallLaw) -> None:
     law = replace(wall, reference_area=1e-200, alpha=-0.5)
     area = 1e308
     kappa = 1 - law.alpha * (log(area) - log(law.reference_area))
@@ -79,7 +81,7 @@ def test_derivative_when_the_denominator_overflows(wall: ReavetteWallLaw) -> Non
     assert law.pressure_derivative(area) == pytest.approx(expected, rel=1e-12, abs=0)
 
 
-def test_square_root_law_matches_to_quadratic_order(wall: ReavetteWallLaw) -> None:
+def test_square_root_law_matches_to_quadratic_order(wall: ExponentialWaveSpeedWallLaw) -> None:
     ref_area = wall.reference_area
     pressure_scale = wall.density * wall.reference_wave_speed**2
     beta = 2 * pressure_scale / sqrt(ref_area)
@@ -113,7 +115,7 @@ def test_square_root_law_matches_to_quadratic_order(wall: ReavetteWallLaw) -> No
 @pytest.mark.parametrize('operation', ['pressure', 'pressure_derivative', 'wave_speed'])
 @pytest.mark.parametrize('area', [-1.0, 0.0, inf, nan])
 def test_rejects_nonpositive_or_nonfinite_area(
-    wall: ReavetteWallLaw,
+    wall: ExponentialWaveSpeedWallLaw,
     operation: str,
     area: float,
 ) -> None:
@@ -124,7 +126,7 @@ def test_rejects_nonpositive_or_nonfinite_area(
 @pytest.mark.parametrize('operation', ['pressure', 'pressure_derivative', 'wave_speed'])
 @pytest.mark.parametrize(('alpha', 'boundary'), [(1.0, e), (-1.0, 1 / e)])
 def test_rejects_the_singular_area_boundary(
-    wall: ReavetteWallLaw,
+    wall: ExponentialWaveSpeedWallLaw,
     operation: str,
     alpha: float,
     boundary: float,
@@ -139,7 +141,9 @@ def test_rejects_the_singular_area_boundary(
 
 
 @pytest.mark.parametrize('pressure', [inf, nan, 1e9, -1e9])
-def test_rejects_unrepresentable_inverse(wall: ReavetteWallLaw, pressure: float) -> None:
+def test_rejects_unrepresentable_inverse(
+    wall: ExponentialWaveSpeedWallLaw, pressure: float
+) -> None:
     with pytest.raises(ValueError, match='pressure'):
         wall.area(pressure)
 
@@ -155,12 +159,14 @@ def test_rejects_unrepresentable_inverse(wall: ReavetteWallLaw, pressure: float)
         ('reference_wave_speed', 1e200),
     ],
 )
-def test_rejects_invalid_parameters(wall: ReavetteWallLaw, parameter: str, value: float) -> None:
+def test_rejects_invalid_parameters(
+    wall: ExponentialWaveSpeedWallLaw, parameter: str, value: float
+) -> None:
     with pytest.raises(ValueError, match=parameter):
         replace(wall, **{parameter: value})
 
 
-def test_velocity_comes_from_signed_volumetric_flow(wall: ReavetteWallLaw) -> None:
+def test_velocity_comes_from_signed_volumetric_flow(wall: ExponentialWaveSpeedWallLaw) -> None:
     state = VesselState(area=wall.reference_area, flow=-0.25 * wall.reference_area)
     assert state.velocity == pytest.approx(-0.25)
 

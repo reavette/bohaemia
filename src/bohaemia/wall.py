@@ -1,4 +1,4 @@
-"""Elastic pressure-area relation of Reavette et al. (2020)."""
+"""Exponential wave-speed wall model from Reavette et al. (2020)."""
 
 from dataclasses import dataclass, field
 from math import exp, expm1, isfinite, log, log1p, sqrt
@@ -7,10 +7,11 @@ _LOG1P_MAX_RELATIVE_OFFSET = 0.5
 
 
 @dataclass(frozen=True, slots=True)
-class ReavetteWallLaw:
-    """Elastic wall with reference area, pressure, wave speed and density in SI units.
+class ExponentialWaveSpeedWallLaw:
+    """Zero-viscosity component of the exponential wave-speed wall model.
 
-    Alpha is dimensionless. The elastic law sets the wall viscosity to zero.
+    Reference area, pressure, wave speed and density use SI units.
+    The dimensionless parameter alpha controls strain stiffening.
     Its domain is positive area with ``1 - alpha * log(area / reference_area) > 0``.
     """
 
@@ -55,7 +56,7 @@ class ReavetteWallLaw:
 
         kappa_offset = -self.alpha * log_ratio
         if kappa_offset <= -1 or not isfinite(kappa_offset):
-            msg = 'area must give a finite, positive kappa in the Reavette wall law'
+            msg = 'area must give a finite, positive kappa in the wall model'
             raise ValueError(msg)
         return log_ratio, kappa_offset
 

@@ -56,13 +56,14 @@ gives the total derivative of the corresponding invariant.
 </div>
 
 Each <var>W</var><sub>±</sub> remains constant along its corresponding path
-while the flow remains smooth. For the Reavette law, κ equals
+while the flow remains smooth. For the exponential wave-speed wall model
+at Γ = 0, κ equals
 1 − α ln(<var>A</var>/<var>A</var><sub>0</sub>). The following form of
 [Eq. (3)](#eq-characteristic-integral) applies for <var>A</var> &gt; 0 and κ &gt; 0.
 It also applies at α = 0 ([Reavette et al., 2020, Appendix 1](references.md#reavette-2020)).
 
 <div class="docs-equation">
-  <div class="equation-row" id="eq-reavette-characteristic-integral">
+  <div class="equation-row" id="eq-wall-characteristic-integral">
     <math display="block">
       <mi>Φ</mi><mo stretchy="false">(</mo><mi>A</mi><mo stretchy="false">)</mo><mo>=</mo>
       <mfrac>
@@ -70,7 +71,7 @@ It also applies at α = 0 ([Reavette et al., 2020, Appendix 1](references.md#rea
         <mrow><mn>1</mn><mo>+</mo><msqrt><mi>κ</mi></msqrt></mrow>
       </mfrac>
     </math>
-    <a class="equation-label" href="#eq-reavette-characteristic-integral" aria-label="Equation 4">(4)</a>
+    <a class="equation-label" href="#eq-wall-characteristic-integral" aria-label="Equation 4">(4)</a>
   </div>
 </div>
 
