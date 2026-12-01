@@ -79,9 +79,9 @@ The [elastic pulse experiment](elastic-pulse.md#pulse-experiment) prescribes
 the incoming wave component. The returning wave can therefore leave the
 vessel without further reflection at the inlet.
 
-A ventricular boundary couples inflow to the pressure difference across
-the aortic valve. The ventricular pressure and valve state can
-respond to changes in arterial load. A prescribed waveform fixes volumetric
+The [ventricular boundary](ventricular-inflow.md) couples inflow to the
+pressure difference across the aortic valve. Ventricular pressure and valve
+state can respond to changes in arterial load. A prescribed waveform fixes volumetric
 inflow independently of that load
 ([Mynard and Nithiarasu, 2008, section 1](references.md#mynard-nithiarasu-2008)).
 

@@ -7,6 +7,14 @@ separation in the arteries using diameter and velocity. *Journal of
 Biomechanics*, 43(3), 455–462.
 [DOI 10.1016/j.jbiomech.2009.09.046](https://doi.org/10.1016/j.jbiomech.2009.09.046).
 
+## Kadry et al. (2020) { #kadry-et-al-2020 }
+
+Kadry, K., Pagoulatou, S., Mercier, Q., Rovas, G., Bikia, V., Müller, H.,
+Adamopoulos, D., and Stergiopulos, N. (2020). Biomechanics of diastolic
+dysfunction: a one-dimensional computational modeling approach. *American
+Journal of Physiology – Heart and Circulatory Physiology*, 319(4), H882–H892.
+[DOI 10.1152/ajpheart.00172.2020](https://doi.org/10.1152/ajpheart.00172.2020).
+
 ## Khir et al. (2001) { #khir-et-al-2001 }
 
 Khir, A. W., O'Brien, A., Gibbs, J. S. R., and Parker, K. H. (2001).
@@ -21,6 +29,22 @@ incorporating ventricular pressure, aortic valve and regional coronary flow
 using the locally conservative Galerkin (LCG) method. *Communications in
 Numerical Methods in Engineering*, 24(5), 367–417.
 [DOI 10.1002/cnm.1117](https://doi.org/10.1002/cnm.1117).
+
+## Mynard et al. (2012) { #mynard-et-al-2012 }
+
+Mynard, J. P., Davidson, M. R., Penny, D. J., and Smolich, J. J. (2012).
+A simple, versatile valve model for use in lumped parameter and
+one-dimensional cardiovascular models. *International Journal for Numerical
+Methods in Biomedical Engineering*, 28(6–7), 626–641.
+[DOI 10.1002/cnm.1466](https://doi.org/10.1002/cnm.1466).
+
+## Pagoulatou et al. (2021) { #pagoulatou-et-al-2021 }
+
+Pagoulatou, S., Adamopoulos, D., Rovas, G., Bikia, V., and Stergiopulos, N.
+(2021). The effect of left ventricular contractility on arterial hemodynamics:
+A model-based investigation. *PLOS ONE*, 16(8), e0255561.
+[DOI 10.1371/journal.pone.0255561](https://doi.org/10.1371/journal.pone.0255561) ·
+[S1 model appendix](https://doi.org/10.1371/journal.pone.0255561.s001).
 
 ## Parker and Jones (1990) { #parker-jones-1990 }
 
@@ -37,6 +61,13 @@ diameter–velocity methods in a virtual population of adult subjects.
 *Proceedings of the Institution of Mechanical Engineers, Part H: Journal of
 Engineering in Medicine*, 234(11), 1260–1276.
 [DOI 10.1177/0954411920926094](https://doi.org/10.1177/0954411920926094).
+
+## Stergiopulos et al. (1996) { #stergiopulos-et-al-1996 }
+
+Stergiopulos, N., Meister, J. J., and Westerhof, N. (1996). Determinants
+of stroke volume and systolic and diastolic aortic pressure.
+*American Journal of Physiology*, 270(6), H2050–H2059.
+[DOI 10.1152/ajpheart.1996.270.6.H2050](https://doi.org/10.1152/ajpheart.1996.270.6.H2050).
 
 ## Willemet and Alastruey (2015) { #willemet-alastruey-2015 }
 
