@@ -561,3 +561,44 @@
 @media (max-width: 36rem) {
   .wall-controls .pulse-time > span { display: grid; }
 }
+
+.wi-panel {
+  --wi-fit: #ead0a4;
+  padding: clamp(0.55rem, 2vw, 1rem);
+  text-align: start;
+}
+
+.wi-diagram {
+  background: var(--pulse-control);
+  border: 1px solid var(--pulse-line);
+  border-radius: 0.45rem;
+}
+
+.pulse-experiment .wi-diagram text { font-size: 15px; }
+
+.wi-diagram :is(.wi-grid, .wi-arrival, .wi-pressure-line, .wi-velocity-line, .wi-net-line) {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.wi-grid { stroke: var(--pulse-line); }
+.wi-fit-band { fill: var(--wi-fit); fill-opacity: 0.12; }
+.wi-arrival { stroke: var(--pulse-axis); stroke-dasharray: 2 4; }
+.wi-pressure-line { stroke: var(--pulse-ink); stroke-width: 2.3; }
+.wi-velocity-line { stroke: var(--pulse-focus); stroke-width: 1.6; stroke-dasharray: 5 3; }
+.wi-net-line { stroke: var(--pulse-ink); stroke-width: 1.6; stroke-dasharray: 2 4; }
+
+.wi-pressure-key::before { border-top: 2px solid var(--pulse-ink); }
+.wi-velocity-key::before { border-top: 2px dashed var(--pulse-focus); }
+.wi-net-key::before { border-top: 2px dotted var(--pulse-ink); }
+.wi-fit-key::before {
+  height: 0.32rem;
+  border: 1px solid var(--pulse-axis);
+  background: color-mix(in srgb, var(--wi-fit) 18%, transparent);
+  vertical-align: 0.03rem;
+}
+
+.wi-legend { display: flex; flex-wrap: wrap; gap: 0.15rem 0.7rem; }
+.wi-intensity-legend { margin-top: 0.4rem; }
+.wi-controls { margin-top: 0.65rem; }
+.pulse-experiment .wi-status { margin: 0.65rem 0 0.4rem; font-size: 0.75rem; }

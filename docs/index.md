@@ -71,4 +71,10 @@ changes to distinguish forward and backward wave contributions.
 
     Pressure reflection and flow partition at a lossless junction.
 
+## Wave analysis { .overview-section }
+
+- [Wave intensity](wave-intensity.md)
+
+    Directional wave intensity and local wave-speed estimates from synchronised probe traces.
+
 [References](references.md)

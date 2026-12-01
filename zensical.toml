@@ -13,10 +13,11 @@ nav = [
         { "Windkessel outlet" = "windkessel.md" },
         { "Arterial bifurcations" = "bifurcations.md" },
     ] },
+    { "Wave intensity" = "wave-intensity.md" },
     { "References" = "references.md" },
 ]
 extra_css = ["assets/theme.css", "assets/pulse.css"]
-extra_javascript = ["assets/pulse.mjs", "assets/junction.mjs", "assets/inlet.mjs", "assets/wall.mjs"]
+extra_javascript = ["assets/pulse.mjs", "assets/junction.mjs", "assets/inlet.mjs", "assets/wall.mjs", "assets/wave-intensity.mjs"]
 
 [project.theme]
 features = ["navigation.sections", "navigation.expand"]
