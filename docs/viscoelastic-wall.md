@@ -130,8 +130,10 @@ every α. The quadratic terms coincide at α = 0.5
 ## Diameter-based estimate of α
 
 The empirical estimate uses the full reference lumen diameter
-<var>D</var><sub>d</sub> = 2√(<var>A</var><sub>d</sub>/π). At each reference
-location it sets a fixed material parameter for subsequent distension.
+<var>D</var><sub>d</sub> = 2√(<var>A</var><sub>d</sub>/π)
+([Reavette et al., 2020, Eq. 10](references.md#reavette-2020)).
+At each reference location it sets a fixed material parameter for
+subsequent distension.
 A directly specified α can also be used in [Eq. (1)](#eq-wall-elastic-pressure).
 
 <div class="docs-equation">
@@ -143,11 +145,6 @@ A directly specified α can also be used in [Eq. (1)](#eq-wall-elastic-pressure)
     <a class="equation-label" href="#eq-wall-alpha-estimate" aria-label="Equation 8">(8)</a>
   </div>
 </div>
-
-The published text gives α₁ = 0.4 cm⁻¹. Since the equation divides α₁ by
-diameter, α₁ must have units of length. [Eq. (8)](#eq-wall-alpha-estimate)
-uses 0.4 cm, or 0.004 m
-([Reavette et al., 2020, Eq. 10](references.md#reavette-2020)).
 
 As worked examples, the published inlet areas of 7.21 cm² for the ascending
 aorta and 0.114 cm² for the right radial artery give diameters of 3.030 cm
