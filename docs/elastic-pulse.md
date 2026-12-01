@@ -98,6 +98,9 @@ elastic limit of the Reavette wall law with wall viscosity parameter Γ = 0 and
 dimensionless strain-stiffening parameter α = 0.5
 ([Reavette et al., 2020, Eq. 5 and Appendix 1](references.md#reavette-2020)).
 
+The [viscoelastic wall law](viscoelastic-wall.md) extends this relation
+with a rate-dependent pressure term.
+
 The empirical model expresses local wave speed <var>c</var> as an exponential
 function of pressure. At <var>P</var> = <var>P</var><sub>0</sub>, the wave speed
 is <var>c</var><sub>0</sub>.

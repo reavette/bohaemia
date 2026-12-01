@@ -53,6 +53,10 @@ changes to distinguish forward and backward wave contributions.
 
     Riemann invariants and local state reconstruction in space and time.
 
+- [Viscoelastic wall law](viscoelastic-wall.md)
+
+    Strain-stiffening and rate-dependent pressure under prescribed distension.
+
 ## Boundary conditions { .overview-section }
 
 - [Prescribed inlet flow](inlet-flow.md)
