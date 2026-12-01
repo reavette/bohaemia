@@ -7,13 +7,13 @@ nav = [
         { "Elastic pulse" = "elastic-pulse.md" },
         { "Method of characteristics" = "characteristics.md" },
         { "Viscoelastic wall law" = "viscoelastic-wall.md" },
+        { "Wave intensity" = "wave-intensity.md" },
     ] },
     { "Boundary conditions" = [
         { "Prescribed inlet flow" = "inlet-flow.md" },
         { "Windkessel outlet" = "windkessel.md" },
         { "Arterial bifurcations" = "bifurcations.md" },
     ] },
-    { "Wave intensity" = "wave-intensity.md" },
     { "References" = "references.md" },
 ]
 extra_css = ["assets/theme.css", "assets/pulse.css"]
