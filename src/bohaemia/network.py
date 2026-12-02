@@ -1,0 +1,254 @@
+"""Oriented elastic vessels advanced on a common time grid."""
+
+from dataclasses import dataclass, field
+from math import inf
+from types import MappingProxyType
+from typing import TYPE_CHECKING
+
+from bohaemia.boundaries import TerminalImpedance, prescribed_inlet_state
+from bohaemia.characteristics import VesselEnd
+from bohaemia.solver import (
+    BoundaryFluxes,
+    VesselSnapshot,
+    _advance_vessel,
+    _maximum_signal_speed,
+    _next_time,
+    _require_cfl,
+    _require_time_interval,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator, Mapping, Sequence
+
+    from bohaemia.finite_volume import ConservedPair, ElasticFiniteVolume
+    from bohaemia.state import VesselState
+
+
+@dataclass(frozen=True, slots=True)
+class NetworkVessel:
+    """Discretised vessel oriented from its inlet node to its outlet node."""
+
+    operator: ElasticFiniteVolume
+    inlet: str
+    outlet: str
+
+
+@dataclass(frozen=True, slots=True)
+class NetworkInlet:
+    """Prescribed volumetric inflow in m³/s as a function of time in seconds."""
+
+    flow: Callable[[float], float]
+
+
+@dataclass(frozen=True, slots=True)
+class JunctionEndpoint:
+    """Vessel end, operator and adjacent cell state at a junction."""
+
+    end: VesselEnd
+    operator: ElasticFiniteVolume
+    state: VesselState
+
+
+@dataclass(frozen=True, slots=True)
+class NetworkJunction:
+    """Solve fluxes at one node from a common time and its incident endpoints.
+
+    The callback returns one flux per vessel, keyed by vessel identifier.
+    Each flux follows the orientation of its own vessel.
+    """
+
+    fluxes: Callable[[float, Mapping[str, JunctionEndpoint]], Mapping[str, ConservedPair]]
+
+
+type NetworkNode = NetworkInlet | TerminalImpedance | NetworkJunction
+type _Connection = tuple[str, VesselEnd]
+_MIN_JUNCTION_ENDPOINTS = 2
+
+
+@dataclass(frozen=True, slots=True)
+class NetworkSnapshot:
+    """Cell states of every vessel at the same time in seconds."""
+
+    time: float
+    states: Mapping[str, tuple[VesselState, ...]]
+
+    def __post_init__(self) -> None:
+        """Store the vessel mapping as read-only."""
+        object.__setattr__(self, 'states', MappingProxyType(dict(self.states)))
+
+
+def _endpoints_label(connections: Sequence[_Connection]) -> str:
+    return ', '.join(f'vessel {name!r} {end.value}' for name, end in connections)
+
+
+def _validate_node(name: str, node: NetworkNode, connections: Sequence[_Connection]) -> None:
+    if not connections:
+        msg = f'node {name!r} has no vessel endpoints'
+        raise ValueError(msg)
+    attached = _endpoints_label(connections)
+    if isinstance(node, NetworkJunction):
+        if len(connections) < _MIN_JUNCTION_ENDPOINTS:
+            msg = f'junction {name!r} requires at least two endpoints, got {attached}'
+            raise ValueError(msg)
+        return
+    if isinstance(node, NetworkInlet):
+        required_end = VesselEnd.INLET
+    elif isinstance(node, TerminalImpedance):
+        required_end = VesselEnd.OUTLET
+    else:
+        msg = f'node {name!r} has an unsupported type for {attached}'
+        raise TypeError(msg)
+    if len(connections) != 1 or connections[0][1] is not required_end:
+        msg = (
+            f'{required_end.value} node {name!r} requires one {required_end.value}, got {attached}'
+        )
+        raise ValueError(msg)
+
+
+def _node_fluxes(
+    node: NetworkNode, time: float, endpoints: Mapping[str, JunctionEndpoint]
+) -> Mapping[str, ConservedPair]:
+    if isinstance(node, NetworkJunction):
+        fluxes = dict(node.fluxes(time, endpoints))
+        if fluxes.keys() != endpoints.keys():
+            msg = f'expected fluxes for {sorted(endpoints)}, got {sorted(fluxes)}'
+            raise ValueError(msg)
+        return fluxes
+
+    ((name, endpoint),) = endpoints.items()
+    wall = endpoint.operator.wall
+    if isinstance(node, NetworkInlet):
+        state = prescribed_inlet_state(wall, endpoint.state, flow=node.flow(time))
+    else:
+        state = node.state(wall, endpoint.state)
+    return {name: endpoint.operator.physical_flux(state)}
+
+
+@dataclass(frozen=True, slots=True)
+class ElasticNetworkSolver:
+    """Advance a network with a shared CFL-controlled forward Euler step."""
+
+    vessels: Mapping[str, NetworkVessel]
+    nodes: Mapping[str, NetworkNode]
+    cfl: float = 0.5
+    _connections: Mapping[str, tuple[_Connection, ...]] = field(
+        init=False, repr=False, compare=False
+    )
+
+    def __post_init__(self) -> None:
+        """Validate and index the vessel endpoints by node."""
+        _require_cfl(self.cfl)
+        vessels = dict(self.vessels)
+        nodes = dict(self.nodes)
+        if not vessels:
+            msg = 'the network must contain at least one vessel'
+            raise ValueError(msg)
+
+        connections: dict[str, list[_Connection]] = {name: [] for name in nodes}
+        for name, vessel in vessels.items():
+            if vessel.inlet == vessel.outlet:
+                msg = f'vessel {name!r} has both endpoints on node {vessel.inlet!r}'
+                raise ValueError(msg)
+            for end, node in ((VesselEnd.INLET, vessel.inlet), (VesselEnd.OUTLET, vessel.outlet)):
+                if node not in connections:
+                    msg = f'vessel {name!r} {end.value} refers to unknown node {node!r}'
+                    raise ValueError(msg)
+                connections[node].append((name, end))
+
+        for name, node in nodes.items():
+            _validate_node(name, node, connections[name])
+
+        object.__setattr__(self, 'vessels', MappingProxyType(vessels))
+        object.__setattr__(self, 'nodes', MappingProxyType(nodes))
+        object.__setattr__(
+            self,
+            '_connections',
+            MappingProxyType({name: tuple(ends) for name, ends in connections.items()}),
+        )
+
+    def solve(
+        self,
+        initial_states: Mapping[str, Sequence[VesselState]],
+        *,
+        end_time: float,
+        start_time: float = 0.0,
+    ) -> Iterator[NetworkSnapshot]:
+        """Yield the initial network and each accepted step through the end time."""
+        _require_time_interval(start_time, end_time)
+        if initial_states.keys() != self.vessels.keys():
+            msg = (
+                f'expected initial states for {sorted(self.vessels)}, got {sorted(initial_states)}'
+            )
+            raise ValueError(msg)
+        states = {name: tuple(initial_states[name]) for name in self.vessels}
+        for name, vessel in self.vessels.items():
+            if len(states[name]) != vessel.operator.grid.cell_count:
+                msg = f'vessel {name!r} must have one initial state per grid cell'
+                raise ValueError(msg)
+
+        snapshot = NetworkSnapshot(start_time, states)
+        timestep_limit = self._timestep_limit(snapshot)
+        yield snapshot
+
+        while snapshot.time < end_time:
+            next_time = _next_time(snapshot.time, end_time, timestep_limit)
+            fluxes = self._boundary_fluxes(snapshot)
+            snapshot = self._step(snapshot, next_time, fluxes)
+            timestep_limit = self._timestep_limit(snapshot)
+            yield snapshot
+
+    def _timestep_limit(self, snapshot: NetworkSnapshot) -> float:
+        limit = inf
+        for name, vessel in self.vessels.items():
+            operator = vessel.operator
+            try:
+                speed = _maximum_signal_speed(
+                    operator, VesselSnapshot(snapshot.time, snapshot.states[name])
+                )
+            except ValueError as error:
+                msg = f'vessel {name!r}: {error}'
+                raise ValueError(msg) from error
+            limit = min(limit, self.cfl * operator.grid.cell_width / speed)
+        return limit
+
+    def _boundary_fluxes(self, snapshot: NetworkSnapshot) -> Mapping[str, BoundaryFluxes]:
+        fluxes: dict[_Connection, ConservedPair] = {}
+        for name, node in self.nodes.items():
+            connections = self._connections[name]
+            endpoints = MappingProxyType(
+                {
+                    vessel: JunctionEndpoint(
+                        end,
+                        self.vessels[vessel].operator,
+                        snapshot.states[vessel][0 if end is VesselEnd.INLET else -1],
+                    )
+                    for vessel, end in connections
+                }
+            )
+            try:
+                resolved = _node_fluxes(node, snapshot.time, endpoints)
+            except ValueError as error:
+                attached = _endpoints_label(connections)
+                msg = f'node {name!r} ({attached}) at t={snapshot.time:g}: {error}'
+                raise ValueError(msg) from error
+            for vessel, end in connections:
+                fluxes[vessel, end] = resolved[vessel]
+        return {
+            name: BoundaryFluxes(fluxes[name, VesselEnd.INLET], fluxes[name, VesselEnd.OUTLET])
+            for name in self.vessels
+        }
+
+    def _step(
+        self, snapshot: NetworkSnapshot, next_time: float, fluxes: Mapping[str, BoundaryFluxes]
+    ) -> NetworkSnapshot:
+        updated = {}
+        for name, vessel in self.vessels.items():
+            try:
+                old = VesselSnapshot(snapshot.time, snapshot.states[name])
+                updated[name] = _advance_vessel(
+                    vessel.operator, old, next_time, fluxes[name]
+                ).states
+            except ValueError as error:
+                msg = f'vessel {name!r}: {error}'
+                raise ValueError(msg) from error
+        return NetworkSnapshot(next_time, updated)
