@@ -505,9 +505,9 @@ time step increases the diffusion of the fully discrete scheme. The two
 runs with a maximum step of 0.0781 ms show the effect of spatial resolution
 at the same maximum time step.
 
-The verification test prints the peak times, amplitudes and volume balance
-for every run.
+Running the verification tests in a single process displays the peak times,
+amplitudes and volume balance for every run.
 
 ```sh
-uv run --locked pytest -q -s tests/test_pulse_reference.py
+uv run --locked pytest -n 0 -q -s tests/test_pulse_reference.py
 ```
