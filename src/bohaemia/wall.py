@@ -2,8 +2,46 @@
 
 from dataclasses import dataclass, field
 from math import exp, expm1, isfinite, log, log1p, sqrt
+from sys import float_info
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 _LOG1P_MAX_RELATIVE_OFFSET = 0.5
+_QUADRATURE_RELATIVE_TOLERANCE = 1e-12
+_QUADRATURE_ABSOLUTE_TOLERANCE = 1e-14
+_QUADRATURE_MAX_DEPTH = 32
+
+
+def _integrate_unit_interval(function: Callable[[float], float]) -> float:
+    """Integrate a nonnegative, normalised integrand by adaptive Simpson quadrature."""
+
+    def integrate(
+        left: float, right: float, samples: tuple[float, float, float], depth: int
+    ) -> float:
+        first, centre, last = samples
+        middle = (left + right) / 2
+        span = right - left
+        quarter = function((left + middle) / 2)
+        three_quarters = function((middle + right) / 2)
+        coarse = span / 6 * (first + 4 * centre + last)
+        refined = span / 12 * (first + 4 * quarter + 2 * centre + 4 * three_quarters + last)
+        correction = (refined - coarse) / 15
+        tolerance = _QUADRATURE_RELATIVE_TOLERANCE * refined + _QUADRATURE_ABSOLUTE_TOLERANCE * span
+        if abs(correction) <= tolerance:
+            return refined + correction
+        if depth == 0:
+            msg = 'pressure flux quadrature did not converge'
+            raise ArithmeticError(msg)
+        return integrate(left, middle, (first, quarter, centre), depth - 1) + integrate(
+            middle,
+            right,
+            (centre, three_quarters, last),
+            depth - 1,
+        )
+
+    return integrate(0, 1, (function(0), function(0.5), function(1)), _QUADRATURE_MAX_DEPTH)
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,6 +150,31 @@ class ExponentialWaveSpeedWallLaw:
         """Return elastic wave speed in m/s for an area in m²."""
         _, kappa_offset = self._area_coordinates(area)
         return self.reference_wave_speed / sqrt(1 + kappa_offset)
+
+    def pressure_flux_primitive(self, area: float) -> float:
+        """Integrate squared wave speed from the reference area in m⁴/s²."""
+        log_ratio, kappa_offset = self._area_coordinates(area)
+        speed = self.reference_wave_speed
+        if abs(kappa_offset) <= float_info.epsilon / 2:
+            return (area - self.reference_area) * speed * speed
+
+        # Integrate in log(kappa) to absorb 1/kappa into the change of variable.
+        # Normalising by the larger endpoint keeps the area integrand in [0, 1].
+        log_kappa = log1p(kappa_offset)
+        max_area = max(area, self.reference_area)
+        max_log_ratio = max(0, log_ratio)
+
+        def normalised_area(fraction: float) -> float:
+            if fraction == 0:
+                return self.reference_area / max_area
+            if fraction == 1:
+                return area / max_area
+            log_area_ratio = log_ratio * (expm1(fraction * log_kappa) / kappa_offset)
+            return exp(log_area_ratio - max_log_ratio)
+
+        integral_scale = log_ratio * (log_kappa / kappa_offset)
+        area_integral = max_area * (integral_scale * _integrate_unit_interval(normalised_area))
+        return area_integral * speed * speed
 
     def characteristic_integral(self, area: float) -> float:
         """Integrate wave speed divided by area from the reference area in m/s."""
