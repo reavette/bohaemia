@@ -310,8 +310,8 @@ activation decay probes the timing of pressure relaxation. Changing
 A separate design can adjust the imposed filling conditions between
 cases to match stroke volume. Pagoulatou and colleagues illustrate
 this by comparing two systolic relations and adjusting preload.
-This comparison tests differences in the emitted pressure wave at
-matched stroke volume
+The [coupled waveform benchmark](cardiac-benchmark.md) compares the
+emitted pressure waves at matched net cardiac output
 ([Pagoulatou et al., 2021, Table 1](references.md#pagoulatou-et-al-2021)).
 
 A closed circulation is needed to study how a chamber change

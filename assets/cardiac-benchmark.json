@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "source": "https://doi.org/10.1371/journal.pone.0255561",
+  "heart_rate_bpm": 70,
+  "activation": {
+    "rise_fraction": 0.303,
+    "decay_fraction": 0.508,
+    "rise_exponent": 1.32,
+    "decay_exponent": 21.9
+  },
+  "ventricle": {
+    "passive_pressure_scale_mmhg": 2.3,
+    "passive_stiffness_per_ml": 0.013
+  },
+  "valves": {
+    "minimum_area_m2": 0,
+    "mitral_maximum_area_m2": 0.0005,
+    "aortic_maximum_area_m2": 0.00035,
+    "effective_length_m": 0.01,
+    "opening_rate_per_pa_s": 0.12,
+    "closing_rate_per_pa_s": 0.12
+  },
+  "arteries": {
+    "systemic_resistance_mmhg_s_per_ml": 1.22,
+    "characteristic_impedance_mmhg_s_per_ml": 0.04,
+    "arterial_compliance_ml_per_mmhg": 0.62,
+    "outlet_compliance_ml_per_mmhg": 0.26,
+    "distal_pressure_pa": 0,
+    "reference_pressure_pa": 10000,
+    "reference_wave_speed_m_per_s": 6,
+    "density_kg_per_m3": 1060,
+    "wall_alpha": 0.5,
+    "wall_gamma_pa_s_per_m": 0,
+    "cells": 8
+  },
+  "protocol": {
+    "cfl": [0.6, 0.3, 0.15],
+    "initial_beats": 10,
+    "refinement_beats": 5,
+    "sample_intervals": 160,
+    "ejection_threshold_ml_per_s": 1
+  },
+  "periodicity_limits": {
+    "lv_volume_ml": 0.01,
+    "capacitor_pressure_pa": 1,
+    "aortic_opening": 0.001,
+    "mitral_opening": 0.001,
+    "aortic_valve_flow_ml_per_s": 0.1,
+    "mitral_valve_flow_ml_per_s": 0.1
+  },
+  "refinement_limits": {
+    "lv_volume_rms_ml": 0.15,
+    "lv_pressure_rms_mmhg": 0.2,
+    "aortic_flow_rms_ml_per_s": 2,
+    "stroke_volume_ml": 0.1,
+    "net_aortic_volume_ml": 0.2,
+    "ejection_duration_ms": 1
+  },
+  "cases": {
+    "normal": {
+      "atrial_pressure_pa": 1173,
+      "end_systolic_elastance_mmhg_per_ml": 3,
+      "systolic_volume_intercept_ml": -2,
+      "published": {
+        "end_diastolic_volume_ml": 97,
+        "end_diastolic_pressure_mmhg": 8.2,
+        "stroke_volume_ml": 65,
+        "ejection_duration_estimated_from_figure_3c_ms": 300,
+        "peak_lv_pressure_mmhg": 113.6,
+        "peak_lv_pressure_after_ejection_ms": 140,
+        "peak_aortic_flow_ml_per_s": 453,
+        "peak_aortic_flow_after_ejection_ms": 60,
+        "peak_forward_pressure_after_ejection_ms": 120
+      }
+    },
+    "reduced_contractility": {
+      "atrial_pressure_pa": 1541,
+      "end_systolic_elastance_mmhg_per_ml": 1,
+      "systolic_volume_intercept_ml": -60,
+      "published": {
+        "end_diastolic_volume_ml": 120,
+        "end_diastolic_pressure_mmhg": 11,
+        "stroke_volume_ml": 65,
+        "ejection_duration_estimated_from_figure_3c_ms": 270,
+        "peak_lv_pressure_mmhg": 119.7,
+        "peak_lv_pressure_after_ejection_ms": 230,
+        "peak_aortic_flow_ml_per_s": 359,
+        "peak_aortic_flow_after_ejection_ms": 70,
+        "peak_forward_pressure_after_ejection_ms": 230
+      }
+    }
+  }
+}

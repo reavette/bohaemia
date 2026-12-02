@@ -11,3 +11,4 @@ __pycache__/
 /site/
 /.cache/
 /docs/assets/pulse-reference.json
+/docs/assets/cardiac-benchmark*.json
