@@ -14,8 +14,8 @@ class VesselState:
 
     def __post_init__(self) -> None:
         """Require a positive area and finite flow."""
-        require_finite(self.area, 'area', positive=True)
-        require_finite(self.flow, 'flow')
+        require_finite(area=self.area, positive=True)
+        require_finite(flow=self.flow)
 
     @property
     def velocity(self) -> float:

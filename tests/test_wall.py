@@ -145,7 +145,6 @@ def test_rejects_unrepresentable_inverse(
         ('density', inf),
         ('reference_pressure', nan),
         ('alpha', inf),
-        ('reference_wave_speed', 1e200),
     ],
 )
 def test_rejects_invalid_parameters(
@@ -153,6 +152,11 @@ def test_rejects_invalid_parameters(
 ) -> None:
     with pytest.raises(ValueError, match=parameter):
         replace(wall, **{parameter: value})
+
+
+def test_rejects_unrepresentable_pressure_scale(wall: ExponentialWaveSpeedWallLaw) -> None:
+    with pytest.raises(ValueError, match='pressure_scale must be finite and positive'):
+        replace(wall, reference_wave_speed=1e200)
 
 
 def test_velocity_comes_from_signed_volumetric_flow(wall: ExponentialWaveSpeedWallLaw) -> None:

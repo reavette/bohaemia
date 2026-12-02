@@ -34,7 +34,7 @@ class ElasticCharacteristics:
 
     def __post_init__(self) -> None:
         """Require a finite reference velocity."""
-        require_finite(self.reference_velocity, 'reference_velocity')
+        require_finite(reference_velocity=self.reference_velocity)
 
     def speeds(self, state: VesselState) -> CharacteristicPair:
         """Return the C+ and C- propagation speeds u + c and u - c."""

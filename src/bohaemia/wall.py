@@ -64,20 +64,19 @@ class ExponentialWaveSpeedWallLaw:
 
     def __post_init__(self) -> None:
         """Validate the reference state and compute the pressure scale."""
-        for name, value in (
-            ('reference_area', self.reference_area),
-            ('reference_wave_speed', self.reference_wave_speed),
-            ('density', self.density),
-        ):
-            require_finite(value, name, positive=True)
-        require_finite(self.reference_pressure, 'reference_pressure')
-        require_finite(self.alpha, 'alpha')
+        require_finite(
+            reference_area=self.reference_area,
+            reference_wave_speed=self.reference_wave_speed,
+            density=self.density,
+            positive=True,
+        )
+        require_finite(reference_pressure=self.reference_pressure, alpha=self.alpha)
         pressure_scale = self.density * self.reference_wave_speed * self.reference_wave_speed
-        require_finite(pressure_scale, 'density times reference_wave_speed squared', positive=True)
+        require_finite(pressure_scale=pressure_scale, positive=True)
         object.__setattr__(self, '_pressure_scale', pressure_scale)
 
     def _area_coordinates(self, area: float) -> tuple[float, float]:
-        require_finite(area, 'area', positive=True)
+        require_finite(area=area, positive=True)
 
         ratio = area / self.reference_area
         if abs(ratio - 1) <= _LOG1P_MAX_RELATIVE_OFFSET:
@@ -111,7 +110,7 @@ class ExponentialWaveSpeedWallLaw:
 
     def area(self, pressure: float) -> float:
         """Return the area in m² for an elastic pressure in Pa."""
-        require_finite(pressure, 'pressure')
+        require_finite(pressure=pressure)
 
         scaled_pressure = (pressure - self.reference_pressure) / self._pressure_scale
         exponent = -self.alpha * scaled_pressure

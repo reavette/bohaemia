@@ -29,7 +29,7 @@ class UniformGrid:
 
     def __post_init__(self) -> None:
         """Require at least one cell with a representable positive width."""
-        require_finite(self.length, 'length', positive=True)
+        require_finite(length=self.length, positive=True)
         if isinstance(self.cell_count, bool) or not isinstance(self.cell_count, int):
             msg = 'cell_count must be an integer'
             raise TypeError(msg)
@@ -96,8 +96,12 @@ class ElasticFiniteVolume:
         if len(states) != self.grid.cell_count:
             msg = 'states must contain one entry per grid cell'
             raise ValueError(msg)
-        for component in (*inlet_flux, *outlet_flux):
-            require_finite(component, 'boundary fluxes')
+        require_finite(
+            inlet_area_flux=inlet_flux.area,
+            inlet_momentum_flux=inlet_flux.flow,
+            outlet_area_flux=outlet_flux.area,
+            outlet_momentum_flux=outlet_flux.flow,
+        )
 
         physical_fluxes = ((state, self.physical_flux(state)) for state in states)
         faces = [inlet_flux]

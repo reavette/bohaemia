@@ -3,10 +3,10 @@
 from math import isfinite
 
 
-def require_finite(value: float, name: str, *, positive: bool = False) -> None:
-    """Require a finite value and optionally require it to be strictly positive."""
-    if isfinite(value) and (not positive or value > 0):
-        return
-    requirement = 'finite and positive' if positive else 'finite'
-    msg = f'{name} must be {requirement}'
-    raise ValueError(msg)
+def require_finite(*, positive: bool = False, **values: float) -> None:
+    """Validate named values for finiteness and, optionally, strict positivity."""
+    for name, value in values.items():
+        if not isfinite(value) or (positive and value <= 0):
+            requirement = 'finite and positive' if positive else 'finite'
+            msg = f'{name} must be {requirement}'
+            raise ValueError(msg)

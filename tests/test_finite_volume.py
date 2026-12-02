@@ -150,7 +150,9 @@ def test_rejects_invalid_states_or_boundary_fluxes(wall: ExponentialWaveSpeedWal
     zero = ConservedPair(0, 0)
     with pytest.raises(ValueError, match='one entry per grid cell'):
         operator.residual((), inlet_flux=zero, outlet_flux=zero)
-    with pytest.raises(ValueError, match='boundary fluxes must be finite'):
+    with pytest.raises(ValueError, match='inlet_area_flux must be finite'):
         operator.residual((state,), inlet_flux=ConservedPair(inf, 0), outlet_flux=zero)
+    with pytest.raises(ValueError, match='outlet_momentum_flux must be finite'):
+        operator.residual((state,), inlet_flux=zero, outlet_flux=ConservedPair(0, inf))
     with pytest.raises(ValueError, match='kappa'):
         operator.residual((outside_wall_domain,), inlet_flux=zero, outlet_flux=zero)
