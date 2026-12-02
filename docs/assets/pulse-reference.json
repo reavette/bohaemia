@@ -2,14 +2,44 @@
   "tube": {
     "length": 0.3,
     "radius": 0.01,
+    "referencePressure": 10000,
     "waveSpeed": 6,
     "density": 1060,
-    "peakPressure": 600
+    "peakPressure": 600,
+    "alpha": 0.5,
+    "gamma": 0
   },
   "experiment": {
     "probe": 0.6,
     "tracer": 0.4,
     "pulseDuration": 0.4,
     "endTime": 2.4
+  },
+  "verification": {
+    "peakSearchHalfWidthInPulseDurations": 0.75,
+    "analytical": {
+      "outletTransitSeconds": 0.05,
+      "probeTransitSeconds": 0.03,
+      "probeReturnSeconds": 0.07,
+      "loads": [
+        {"impedanceRatio": 0.5, "reflectedPeakPa": -200},
+        {"impedanceRatio": 1.0, "reflectedPeakPa": 0},
+        {"impedanceRatio": 2.0, "reflectedPeakPa": 200}
+      ]
+    },
+    "tolerances": {
+      "peakTimeSeconds": 0.0015,
+      "incidentProbePeakPa": 60,
+      "reflectedProbePeakPa": 40,
+      "matchedReflectionPa": 5,
+      "volumeBalanceCubicMetres": 1e-15
+    },
+    "refinement": {
+      "impedanceRatio": 2.0,
+      "spatialCellCounts": [40, 80, 160, 320],
+      "spatialCfl": 0.5,
+      "temporalCellCount": 80,
+      "temporalCflNumbers": [0.5, 0.25, 0.125]
+    }
   }
 }
