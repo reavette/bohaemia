@@ -16,6 +16,7 @@ from bohaemia.network import (
 from bohaemia.solver import BoundaryFluxes, ElasticVesselSolver, VesselSnapshot
 from bohaemia.state import VesselState
 from bohaemia.wall import ExponentialWaveSpeedWallLaw
+from bohaemia.windkessel import WindkesselOutlet
 
 __all__ = [
     'BoundaryFluxes',
@@ -38,6 +39,7 @@ __all__ = [
     'VesselEnd',
     'VesselSnapshot',
     'VesselState',
+    'WindkesselOutlet',
     'lossless_junction_fluxes',
     'lossless_junction_states',
     'prescribed_inlet_state',
