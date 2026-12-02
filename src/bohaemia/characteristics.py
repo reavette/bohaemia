@@ -1,13 +1,21 @@
 """Characteristic relations for inviscid flow in a uniform elastic vessel."""
 
 from dataclasses import dataclass
-from math import isfinite
-from typing import TYPE_CHECKING, Literal, NamedTuple
+from enum import Enum
+from typing import TYPE_CHECKING, NamedTuple
 
+from bohaemia._validation import require_finite
 from bohaemia.state import VesselState
 
 if TYPE_CHECKING:
     from bohaemia.wall import ExponentialWaveSpeedWallLaw
+
+
+class VesselEnd(Enum):
+    """Inlet and outlet of a vessel oriented in positive x."""
+
+    INLET = 'inlet'
+    OUTLET = 'outlet'
 
 
 class CharacteristicPair(NamedTuple):
@@ -26,9 +34,7 @@ class ElasticCharacteristics:
 
     def __post_init__(self) -> None:
         """Require a finite reference velocity."""
-        if not isfinite(self.reference_velocity):
-            msg = 'reference_velocity must be finite'
-            raise ValueError(msg)
+        require_finite(self.reference_velocity, 'reference_velocity')
 
     def speeds(self, state: VesselState) -> CharacteristicPair:
         """Return the C+ and C- propagation speeds u + c and u - c."""
@@ -50,17 +56,16 @@ class ElasticCharacteristics:
         velocity = self.reference_velocity + (plus_half + minus_half)
         return VesselState(area=area, flow=area * velocity)
 
-    def interior_invariant(self, state: VesselState, *, end: Literal['inlet', 'outlet']) -> float:
+    def interior_invariant(self, state: VesselState, *, end: VesselEnd) -> float:
         """Return the invariant that reaches a subcritical end from the vessel interior."""
+        if not isinstance(end, VesselEnd):
+            msg = 'end must be a VesselEnd'
+            raise TypeError(msg)
+
         speeds = self.speeds(state)
         if speeds.plus <= 0 or speeds.minus >= 0:
             msg = 'interior invariant selection requires subcritical flow'
             raise ValueError(msg)
 
         invariants = self.invariants(state)
-        if end == 'inlet':
-            return invariants.minus
-        if end == 'outlet':
-            return invariants.plus
-        msg = "end must be 'inlet' or 'outlet'"
-        raise ValueError(msg)
+        return invariants.minus if end is VesselEnd.INLET else invariants.plus
