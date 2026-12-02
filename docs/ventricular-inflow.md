@@ -66,6 +66,54 @@ Passive stiffness changes the relaxed pressure at a given volume.
 These mechanisms can be varied separately in a model
 ([Kadry et al., 2020](references.md#kadry-et-al-2020)).
 
+### Fixed-volume chamber verification
+
+The Python model evaluates pressure and the local pressure–volume slope
+at any specified time and volume. `DoubleHillActivation` repeats the beat
+with period <var>T</var>. For continuity across the beat boundary, the
+implementation subtracts the end-of-beat value of the falling Hill factor
+from that factor before multiplication and normalisation. The corrected
+product starts and ends at zero and reaches one at its normalised peak.
+
+The baseline uses the high-contractility chamber parameters of
+Pagoulatou et al. and the human activation shape factors of Stergiopulos
+et al. The heart rate is 70 beats per minute and the fixed reference volume
+is 97 mL. The example converts the published values to SI.
+([Pagoulatou et al., 2021, Table 1](references.md#pagoulatou-et-al-2021) ·
+[Stergiopulos et al., 1996, Table 1](references.md#stergiopulos-et-al-1996)).
+
+```python
+from bohaemia.heart import DoubleHillActivation, LeftVentricle
+
+period = 60 / 70
+pa_per_mmhg = 133.322
+m3_per_ml = 1e-6
+
+activation = DoubleHillActivation(
+    period=period,
+    rise_time=0.303 * period,
+    decay_time=0.508 * period,
+    rise_exponent=1.32,
+    decay_exponent=21.9,
+)
+ventricle = LeftVentricle(
+    activation=activation,
+    end_systolic_elastance=3.0 * pa_per_mmhg / m3_per_ml,
+    dead_volume=-2.0 * m3_per_ml,
+    passive_pressure_scale=2.3 * pa_per_mmhg,
+    passive_stiffness=0.013 / m3_per_ml,
+)
+reference_volume = 97 * m3_per_ml
+diastolic_pressure = ventricle.pressure(0.0, reference_volume)
+peak_pressure = ventricle.pressure(activation.peak_time, reference_volume)
+```
+
+At fixed volume the chamber starts at approximately 8.12 mmHg, reaches
+297 mmHg at peak activation near 0.367 s and returns to the initial
+pressure. Holding volume fixed tests the constitutive law under
+isovolumic conditions. Increasing the activation decay time delays
+relaxation and preserves the passive pressure–volume curve.
+
 ## Volume balance and valves
 
 Positive mitral flow <var>Q</var><sub>m</sub> enters the chamber.
