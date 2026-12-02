@@ -3,17 +3,23 @@ from math import exp, expm1, fsum, inf, pi, sin
 
 import pytest
 
-from bohaemia import (
-    ElasticCharacteristics,
-    ElasticFiniteVolume,
-    ElasticNetworkSolver,
-    ExponentialWaveSpeedWallLaw,
+from bohaemia.boundary_conditions import (
     NetworkInlet,
-    NetworkVessel,
+    WindkesselOutlet,
+)
+from bohaemia.discretisation import (
+    ElasticFiniteVolume,
     UniformGrid,
+)
+from bohaemia.network import (
+    ElasticNetworkSolver,
+    NetworkVessel,
+)
+from bohaemia.vessel import (
+    ElasticCharacteristics,
+    ExponentialWaveSpeedWallLaw,
     VesselEnd,
     VesselState,
-    WindkesselOutlet,
 )
 
 

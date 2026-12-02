@@ -4,19 +4,25 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from bohaemia import (
+from bohaemia.boundary_conditions import (
     CharacteristicBoundaries,
-    ConservedPair,
-    ElasticFiniteVolume,
-    ElasticNetworkSolver,
-    ElasticVesselSolver,
-    ExponentialWaveSpeedWallLaw,
     JunctionEndpoint,
     NetworkInlet,
     NetworkJunction,
-    NetworkVessel,
     TerminalImpedance,
+)
+from bohaemia.discretisation import (
+    ConservedPair,
+    ElasticFiniteVolume,
+    ElasticVesselSolver,
     UniformGrid,
+)
+from bohaemia.network import (
+    ElasticNetworkSolver,
+    NetworkVessel,
+)
+from bohaemia.vessel import (
+    ExponentialWaveSpeedWallLaw,
     VesselEnd,
     VesselState,
 )

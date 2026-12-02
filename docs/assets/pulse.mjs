@@ -1,5 +1,4 @@
 import { experiment, particleDisplacement, reflectionCoefficient, samplePulse } from "./pulse-model.mjs";
-import "./windkessel.mjs";
 
 const plotBounds = { left: 41, right: 307, top: 12, bottom: 101 };
 const vessel = { left: 34, width: 572, center: 130, halfHeight: 27, pressureBaseline: 60 };

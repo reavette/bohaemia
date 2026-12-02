@@ -3,20 +3,26 @@ from math import exp, inf, pi
 
 import pytest
 
-from bohaemia import (
+from bohaemia.boundary_conditions import (
+    NetworkInlet,
+    TerminalImpedance,
+)
+from bohaemia.discretisation import (
     BoundaryFluxes,
     ConservedPair,
     ElasticFiniteVolume,
-    ElasticNetworkSolver,
     ElasticVesselSolver,
-    ExponentialWaveSpeedWallLaw,
-    FluidFriction,
-    NetworkInlet,
-    NetworkVessel,
     TaperedElasticFiniteVolume,
-    TerminalImpedance,
     UniformGrid,
     VesselSnapshot,
+)
+from bohaemia.network import (
+    ElasticNetworkSolver,
+    NetworkVessel,
+)
+from bohaemia.vessel import (
+    ExponentialWaveSpeedWallLaw,
+    FluidFriction,
     VesselState,
 )
 

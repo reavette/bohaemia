@@ -1,6 +1,6 @@
-# Bohaemia
+# BoHaemia
 
-Bohaemia is a research project on one-dimensional blood flow in compliant
+BoHaemia is a research project on one-dimensional blood flow in compliant
 arteries and wave intensity analysis. Development starts with the governing
 equations and a Python reference solver. The verified cases will provide the
 basis for a Rust library and command-line solver.
@@ -17,9 +17,8 @@ task check
 ```
 
 Run `task lint` for Ruff, `task typecheck` for ty and `task test` for
-pytest. Use `task format` to apply formatting. Run `task docs:build` to render
-the site with strict validation. Run `task docs:serve` to preview the site at
-[localhost:8001](http://localhost:8001).
+pytest. Use `task format` to apply formatting. Run `task docs:build` to render the site with strict validation.
+Run `task docs:serve` to preview the site at [localhost:8001](http://localhost:8001).
 
 `task check` includes branch coverage reporting and `task audit`. The audit
 checks the locked runtime and development dependencies against a live advisory
@@ -27,6 +26,27 @@ service and needs network access.
 
 Install `actionlint` on your path to check GitHub Actions workflows when the
 repository contains them.
+
+### Python package layout
+
+- `bohaemia.vessel` contains vessel state, wall laws, fluid friction and characteristic relations.
+- `bohaemia.discretisation` contains grids, finite-volume fluxes and time integration for a single vessel.
+- `bohaemia.boundary_conditions` contains prescribed inflow, terminal loads and junctions.
+- `bohaemia.network` assembles vessels and boundary nodes and advances them on a shared time grid.
+
+Import public names from their owning modules. The inlet callable takes time
+in seconds and returns signed volumetric flow in m³/s.
+
+```python
+from bohaemia.boundary_conditions import NetworkInlet
+
+
+def inlet_flow(time: float) -> float:
+    return 2e-5 if 0 <= time < 0.05 else 0.0
+
+
+inlet = NetworkInlet(flow=inlet_flow)
+```
 
 ### Documentation media
 

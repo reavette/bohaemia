@@ -1,4 +1,4 @@
-"""Exponential wave-speed wall model from Reavette et al. (2020)."""
+"""Exponential wave-speed wall law from Reavette et al. (2020)."""
 
 from dataclasses import dataclass, field
 from math import exp, expm1, isfinite, log, log1p, sqrt

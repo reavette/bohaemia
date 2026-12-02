@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from math import exp, pi
 
 from bohaemia._validation import require_finite
-from bohaemia.state import VesselState
+from bohaemia.vessel.state import VesselState
 
 
 @dataclass(frozen=True, slots=True)

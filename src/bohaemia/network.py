@@ -6,25 +6,29 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from bohaemia._validation import require_finite
-from bohaemia.boundaries import TerminalImpedance, prescribed_inlet_state
-from bohaemia.characteristics import VesselEnd
-from bohaemia.solver import (
-    BoundaryFluxes,
-    VesselSnapshot,
-    _advance_vessel,
-    _maximum_signal_speed,
-    _next_time,
-    _require_cfl,
-    _require_time_interval,
+from bohaemia.boundary_conditions import (
+    JunctionEndpoint,
+    NetworkInlet,
+    NetworkJunction,
+    TerminalImpedance,
+    WindkesselOutlet,
+    prescribed_inlet_state,
 )
-from bohaemia.windkessel import WindkesselOutlet
+from bohaemia.discretisation import BoundaryFluxes
+from bohaemia.discretisation._stepping import (
+    advance_cells,
+    maximum_signal_speed,
+    next_time,
+    require_cfl,
+    require_time_interval,
+)
+from bohaemia.vessel import VesselEnd
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator, Mapping, Sequence
+    from collections.abc import Iterator, Mapping, Sequence
 
-    from bohaemia.finite_volume import ConservedPair, ElasticFiniteVolume, ElasticOperator
-    from bohaemia.friction import FluidFriction
-    from bohaemia.state import VesselState
+    from bohaemia.discretisation.finite_volume import ConservedPair, ElasticOperator
+    from bohaemia.vessel import FluidFriction, VesselState
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,33 +39,6 @@ class NetworkVessel:
     inlet: str
     outlet: str
     friction: FluidFriction | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class NetworkInlet:
-    """Prescribed volumetric inflow in m³/s as a function of time in seconds."""
-
-    flow: Callable[[float], float]
-
-
-@dataclass(frozen=True, slots=True)
-class JunctionEndpoint:
-    """End, local wall operator and adjacent cell state projected to the boundary."""
-
-    end: VesselEnd
-    operator: ElasticFiniteVolume
-    state: VesselState
-
-
-@dataclass(frozen=True, slots=True)
-class NetworkJunction:
-    """Solve fluxes at one node from a common time and its incident endpoints.
-
-    The callback returns one flux per vessel, keyed by vessel identifier.
-    Each flux follows the orientation of its own vessel.
-    """
-
-    fluxes: Callable[[float, Mapping[str, JunctionEndpoint]], Mapping[str, ConservedPair]]
 
 
 type NetworkNode = NetworkInlet | TerminalImpedance | WindkesselOutlet | NetworkJunction
@@ -147,7 +124,7 @@ class ElasticNetworkSolver:
 
     def __post_init__(self) -> None:
         """Validate and index the vessel endpoints by node."""
-        _require_cfl(self.cfl)
+        require_cfl(self.cfl)
         vessels = dict(self.vessels)
         nodes = dict(self.nodes)
         if not vessels:
@@ -189,7 +166,7 @@ class ElasticNetworkSolver:
         Capacitor pressures in Pa default to the corresponding distal pressures. A supplied
         mapping must contain one value for each Windkessel node, keyed by node name.
         """
-        _require_time_interval(start_time, end_time)
+        require_time_interval(start_time, end_time)
         if initial_states.keys() != self.vessels.keys():
             msg = (
                 f'expected initial states for {sorted(self.vessels)}, got {sorted(initial_states)}'
@@ -207,8 +184,8 @@ class ElasticNetworkSolver:
         yield snapshot
 
         while snapshot.time < end_time:
-            next_time = _next_time(snapshot.time, end_time, timestep_limit)
-            snapshot = self._step(snapshot, next_time)
+            step_time = next_time(snapshot.time, end_time, timestep_limit)
+            snapshot = self._step(snapshot, step_time)
             timestep_limit = self._timestep_limit(snapshot)
             yield snapshot
 
@@ -239,9 +216,7 @@ class ElasticNetworkSolver:
         for name, vessel in self.vessels.items():
             operator = vessel.operator
             try:
-                speed = _maximum_signal_speed(
-                    operator, VesselSnapshot(snapshot.time, snapshot.states[name])
-                )
+                speed = maximum_signal_speed(operator, snapshot.states[name], snapshot.time)
             except ValueError as error:
                 msg = f'vessel {name!r}: {error}'
                 raise ValueError(msg) from error
@@ -295,10 +270,13 @@ class ElasticNetworkSolver:
         updated = {}
         for name, vessel in self.vessels.items():
             try:
-                old = VesselSnapshot(snapshot.time, snapshot.states[name])
-                updated[name] = _advance_vessel(
-                    vessel.operator, old, next_time, fluxes[name], friction=vessel.friction
-                ).states
+                updated[name] = advance_cells(
+                    vessel.operator,
+                    snapshot.states[name],
+                    fluxes[name],
+                    time_interval=(snapshot.time, next_time),
+                    friction=vessel.friction,
+                )
             except ValueError as error:
                 msg = f'vessel {name!r}: {error}'
                 raise ValueError(msg) from error

@@ -8,21 +8,23 @@ from typing import NamedTuple
 
 import pytest
 
-from bohaemia import (
+from bohaemia.boundary_conditions import TerminalImpedance
+from bohaemia.discretisation import (
     BoundaryFluxes,
-    CharacteristicPair,
-    ElasticCharacteristics,
     ElasticFiniteVolume,
     ElasticVesselSolver,
-    ExponentialWaveSpeedWallLaw,
-    TerminalImpedance,
     UniformGrid,
-    VesselEnd,
     VesselSnapshot,
+)
+from bohaemia.vessel import (
+    CharacteristicPair,
+    ElasticCharacteristics,
+    ExponentialWaveSpeedWallLaw,
+    VesselEnd,
     VesselState,
 )
 
-REFERENCE_FILE = Path(__file__).resolve().parents[1] / 'assets/pulse-reference.json'
+REFERENCE_FILE = Path(__file__).resolve().parents[1] / 'docs/assets/pulse-reference.json'
 REFERENCE = json.loads(REFERENCE_FILE.read_text(encoding='utf-8'))
 TUBE = REFERENCE['tube']
 EXPERIMENT = REFERENCE['experiment']
@@ -80,15 +82,17 @@ def _solve_pulse(cells: int, cfl: float, load_ratio: float) -> PulseResult:
     weight = probe_index - left_index
     probe_incident: list[Peak] = []
     probe_reflected: list[Peak] = []
-    boundary_samples: list[tuple[Peak, BoundaryFluxes]] = []
-    volume_samples: list[tuple[float, float]] = []
+    outlet_incident: list[Peak] = []
 
     def split(area: float, flow: float) -> tuple[float, float]:
         pressure = wall.pressure(area) - wall.reference_pressure
         scaled_flow = matched.impedance * flow
         return (pressure + scaled_flow) / 2, (pressure - scaled_flow) / 2
 
+    net_inflow = 0.0
+
     def boundaries(snapshot: VesselSnapshot) -> BoundaryFluxes:
+        nonlocal net_inflow
         phase = snapshot.time / PULSE_DURATION
         incoming = 0.0
         if 0 < phase < 1:
@@ -99,16 +103,22 @@ def _solve_pulse(cells: int, cfl: float, load_ratio: float) -> PulseResult:
         inlet_state = characteristics.state_from_invariants(CharacteristicPair(incoming, outgoing))
         outlet_state = outlet.state(wall, snapshot.states[-1])
         forward, _ = split(outlet_state.area, outlet_state.flow)
-        fluxes = BoundaryFluxes(
+        outlet_incident.append(Peak(snapshot.time, forward))
+        net_inflow = inlet_state.flow - outlet_state.flow
+        return BoundaryFluxes(
             operator.physical_flux(inlet_state), operator.physical_flux(outlet_state)
         )
-        boundary_samples.append((Peak(snapshot.time, forward), fluxes))
-        return fluxes
 
+    initial_volume = grid.length * wall.reference_area
+    integrated_inflow = max_volume_error = max_step = previous_time = 0.0
     end_time = EXPERIMENT['endTime'] * TRANSIT_TIME
     for snapshot in solver.solve(initial, end_time=end_time, boundary_fluxes=boundaries):
+        step = snapshot.time - previous_time
+        max_step = max(max_step, step)
+        integrated_inflow += step * net_inflow
         volume = grid.cell_width * fsum(state.area for state in snapshot.states)
-        volume_samples.append((snapshot.time, volume))
+        max_volume_error = max(max_volume_error, abs(volume - initial_volume - integrated_inflow))
+        previous_time = snapshot.time
 
         left, right = snapshot.states[left_index : left_index + 2]
         area = left.area + weight * (right.area - left.area)
@@ -117,24 +127,10 @@ def _solve_pulse(cells: int, cfl: float, load_ratio: float) -> PulseResult:
         probe_incident.append(Peak(snapshot.time, forward))
         probe_reflected.append(Peak(snapshot.time, backward))
 
-    initial_volume = grid.length * wall.reference_area
-    integrated_inflow = max_step = 0.0
-    max_volume_error = abs(volume_samples[0][1] - initial_volume)
-    for ((start, _), (end, volume)), (outlet_peak, fluxes) in zip(
-        pairwise(volume_samples),
-        boundary_samples,
-        strict=True,
-    ):
-        assert outlet_peak.time == start
-        step = end - start
-        max_step = max(max_step, step)
-        integrated_inflow += step * (fluxes.inlet.area - fluxes.outlet.area)
-        max_volume_error = max(max_volume_error, abs(volume - initial_volume - integrated_inflow))
-
     return PulseResult(
         _peak(probe_incident, EXPECTED['probeTransitSeconds']),
         _peak(probe_reflected, EXPECTED['probeReturnSeconds']),
-        _peak([sample for sample, _ in boundary_samples], EXPECTED['outletTransitSeconds']),
+        _peak(outlet_incident, EXPECTED['outletTransitSeconds']),
         max_step,
         max_volume_error,
     )

@@ -2,7 +2,7 @@ from math import pi
 
 import pytest
 
-from bohaemia import ExponentialWaveSpeedWallLaw
+from bohaemia.vessel import ExponentialWaveSpeedWallLaw
 
 
 @pytest.fixture

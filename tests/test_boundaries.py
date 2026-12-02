@@ -4,18 +4,22 @@ from math import fsum, inf, nan
 
 import pytest
 
-from bohaemia import (
+from bohaemia.boundary_conditions import (
     CharacteristicBoundaries,
-    CharacteristicPair,
-    ElasticCharacteristics,
+    TerminalImpedance,
+    prescribed_inlet_state,
+)
+from bohaemia.discretisation import (
     ElasticFiniteVolume,
     ElasticVesselSolver,
-    ExponentialWaveSpeedWallLaw,
-    TerminalImpedance,
     UniformGrid,
+)
+from bohaemia.vessel import (
+    CharacteristicPair,
+    ElasticCharacteristics,
+    ExponentialWaveSpeedWallLaw,
     VesselEnd,
     VesselState,
-    prescribed_inlet_state,
 )
 
 
