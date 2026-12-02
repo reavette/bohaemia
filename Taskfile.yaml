@@ -46,7 +46,7 @@ tasks:
   test:
     desc: Run the Python tests
     cmds:
-      - uv run --locked pytest
+      - uv run --locked pytest {{.CLI_ARGS}}
 
   test:coverage:
     desc: Run the Python tests and report branch coverage

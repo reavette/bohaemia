@@ -1,12 +1,68 @@
 from dataclasses import replace
-from math import e, exp, inf, isfinite, log, nan, sqrt
+from math import e, exp, inf, isfinite, log, nan, pi, sqrt
 
 import pytest
 
 from bohaemia.vessel import (
     ExponentialWaveSpeedWallLaw,
     VesselState,
+    estimate_strain_stiffening,
 )
+
+
+@pytest.mark.parametrize(
+    ('reference_area', 'expected_alpha'),
+    [(7.21e-4, 0.6320192617), (0.114e-4, 1.5499110495)],
+    ids=['ascending-aorta', 'right-radial'],
+)
+def test_strain_stiffening_from_published_inlet_areas(
+    reference_area: float, expected_alpha: float
+) -> None:
+    diameter = 2 * sqrt(reference_area / pi)
+    assert estimate_strain_stiffening(diameter) == pytest.approx(expected_alpha, rel=1e-9)
+
+
+@pytest.mark.parametrize('diameter', [0, -0.01, inf, nan])
+def test_rejects_invalid_reference_diameter(diameter: float) -> None:
+    with pytest.raises(ValueError, match='reference_diameter must be finite and positive'):
+        estimate_strain_stiffening(diameter)
+
+
+def test_rejects_unrepresentable_alpha() -> None:
+    with pytest.raises(ValueError, match='alpha must be finite'):
+        estimate_strain_stiffening(5e-324)
+
+
+def test_pressure_diameter_curves_diverge_at_matched_reference_state(
+    wall: ExponentialWaveSpeedWallLaw,
+) -> None:
+    aorta_area, radial_area = 7.21e-4, 0.114e-4
+    aorta = replace(
+        wall, reference_area=aorta_area, alpha=estimate_strain_stiffening(2 * sqrt(aorta_area / pi))
+    )
+    radial = replace(
+        wall,
+        reference_area=radial_area,
+        alpha=estimate_strain_stiffening(2 * sqrt(radial_area / pi)),
+    )
+
+    pressure_scale = wall.density * wall.reference_wave_speed**2
+    for law in (aorta, radial):
+        assert law.pressure(law.reference_area) == wall.reference_pressure
+        assert law.wave_speed(law.reference_area) == wall.reference_wave_speed
+        assert 2 * law.reference_area * law.pressure_derivative(
+            law.reference_area
+        ) == pytest.approx(2 * pressure_scale)
+
+    def scaled_pressure(law: ExponentialWaveSpeedWallLaw, diameter_ratio: float) -> float:
+        area = law.reference_area * diameter_ratio**2
+        return (law.pressure(area) - wall.reference_pressure) / pressure_scale
+
+    small_gap = scaled_pressure(radial, 1.05) - scaled_pressure(aorta, 1.05)
+    aorta_peak, radial_peak = scaled_pressure(aorta, 1.18), scaled_pressure(radial, 1.18)
+    assert 0 < small_gap < radial_peak - aorta_peak
+    assert aorta_peak == pytest.approx(0.3713988274, rel=1e-9)
+    assert radial_peak == pytest.approx(0.4643010193, rel=1e-9)
 
 
 def test_reference_pressure_and_speed(wall: ExponentialWaveSpeedWallLaw) -> None:
