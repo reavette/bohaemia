@@ -41,9 +41,10 @@ class WindkesselOutlet:
         """Return the decay time R₂C in seconds."""
         return self.distal_resistance * self.compliance
 
-    def _pressure_coefficients(
-        self, capacitor_pressure: float, timestep: float
+    def pressure_coefficients(
+        self, capacitor_pressure: float, *, timestep: float
     ) -> tuple[float, float]:
+        """Return the pressure offset and flow coefficient for the updated capacitor."""
         require_finite(capacitor_pressure=capacitor_pressure)
         require_finite(timestep=timestep, positive=True)
         decay_exponent = -timestep / self.time_constant
@@ -58,7 +59,7 @@ class WindkesselOutlet:
     def advance_pressure(self, *, capacitor_pressure: float, flow: float, timestep: float) -> float:
         """Advance capacitor pressure exactly for constant inflow in m³/s over the step."""
         require_finite(outlet_flow=flow)
-        offset, resistance = self._pressure_coefficients(capacitor_pressure, timestep)
+        offset, resistance = self.pressure_coefficients(capacitor_pressure, timestep=timestep)
         pressure = offset + resistance * flow
         require_finite(capacitor_pressure=pressure)
         return pressure
@@ -76,7 +77,7 @@ class WindkesselOutlet:
         Hold the outgoing characteristic and the solved outlet flow constant over the
         step. Evaluate the proximal pressure drop against the updated capacitor pressure.
         """
-        offset, resistance = self._pressure_coefficients(capacitor_pressure, timestep)
+        offset, resistance = self.pressure_coefficients(capacitor_pressure, timestep=timestep)
         impedance = TerminalImpedance(self.proximal_resistance + resistance, offset)
         state = impedance.state(wall, interior)
         pressure = offset + resistance * state.flow

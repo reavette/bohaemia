@@ -188,6 +188,51 @@ The rate of change during closure is <var>K</var><sub>c</sub>ζΔ<var>P</var>
 for a negative drop. Both rate coefficients use Pa⁻¹·s⁻¹. A fully
 sealed valve has zero flow.
 
+### Verification against a lumped arterial load
+
+`LumpedLeftHeart` couples a `LeftVentricle` and two valves to a
+[three-element Windkessel](windkessel.md#outlet-equations). The prescribed
+atrial pressure supplies mitral filling. Aortic flow enters the Windkessel
+and determines its proximal pressure drop and compliance pressure. The
+mitral drop is atrial minus ventricular pressure, and the aortic drop is
+ventricular minus load inlet pressure.
+
+The solver holds atrial and ventricular pressure at their values at the
+start of each step. The Windkessel gives an affine relation between the
+end-of-step load inlet pressure and aortic flow. For the dynamic valve,
+the solver evaluates the pressure drop at the previous flow and advances
+the opening fraction analytically at that drop. It then uses the updated
+area to solve the signed inertial flow equation by backward Euler. The
+same step flows advance chamber volume in [Eq. (4)](#eq-lv-volume) and
+charge the Windkessel. The coupled update is first-order in time.
+
+The verification uses the fixed-volume chapter’s chamber parameters, with
+an initial volume of 97 mL and initial capacitor pressure of 10,000 Pa.
+Both valves start sealed at zero flow. The filling pressure is 1,600 Pa
+and the distal pressure is 0 Pa, all relative to a common datum. The load
+has proximal resistance 5.3 × 10<sup>6</sup> Pa·s/m³, distal resistance
+1.57 × 10<sup>8</sup> Pa·s/m³ and compliance 6.6 × 10<sup>−9</sup> m³/Pa.
+The ideal valve resistances are both 3 × 10<sup>6</sup> Pa·s/m³. The dynamic
+valves use sealed areas of zero, maximum mitral and aortic areas of
+5.0 and 3.5 cm², effective lengths of 0.01 m, density 1,060 kg/m³ and
+opening and closure coefficients of 0.12 Pa⁻¹·s⁻¹.
+
+The ideal valves give constant volume whenever both valves are closed.
+At a 2 ms timestep, the net mitral and aortic volumes agree within
+0.01 mL in both models by beat 20. The dynamic valve transfers about
+80.67 mL per beat at that point and the ideal valve about 73.56 mL.
+
+Opening and closure times for the dynamic valves are measured at the
+upward and downward crossings of ζ = 0.5. On the 0.25 ms reference
+grid, the first-beat aortic crossings are approximately 70.54 and
+404.75 ms and the mitral crossings are 511.22 and 777.18 ms. The timing
+errors decrease at 4, 2 and 1 ms timesteps, with all crossings within
+2 ms of the reference at the finest of those three steps.
+
+```sh
+task test -- -n 0 -q -s tests/test_lumped_heart.py
+```
+
 ## Aortic characteristic coupling
 
 The [returning characteristic](inlet-flow.md#eq-inlet-area) supplies

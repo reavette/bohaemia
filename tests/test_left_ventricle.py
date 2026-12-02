@@ -1,30 +1,15 @@
 from dataclasses import replace
 from math import exp, inf, nan
+from typing import TYPE_CHECKING
 
 import pytest
 
-from bohaemia.heart import DoubleHillActivation, LeftVentricle
+if TYPE_CHECKING:
+    from bohaemia.heart import LeftVentricle
 
 PA_PER_MMHG = 133.322
 M3_PER_ML = 1e-6
 PERIOD = 60 / 70
-
-
-@pytest.fixture
-def chamber() -> LeftVentricle:
-    return LeftVentricle(
-        activation=DoubleHillActivation(
-            period=PERIOD,
-            rise_time=0.303 * PERIOD,
-            decay_time=0.508 * PERIOD,
-            rise_exponent=1.32,
-            decay_exponent=21.9,
-        ),
-        end_systolic_elastance=3 * PA_PER_MMHG / M3_PER_ML,
-        dead_volume=-2 * M3_PER_ML,
-        passive_pressure_scale=2.3 * PA_PER_MMHG,
-        passive_stiffness=0.013 / M3_PER_ML,
-    )
 
 
 @pytest.mark.parametrize('volume_ml', [97.0, 120.0])
