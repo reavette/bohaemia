@@ -18,6 +18,7 @@ nav = [
         { "Arterial bifurcations" = "bifurcations.md" },
         { "Cardiac waveform benchmark" = "cardiac-benchmark.md" },
     ] },
+    { "Network cases" = "network-cases.md" },
     { "References" = "references.md" },
 ]
 extra_css = ["assets/theme.css", "assets/pulse.css"]

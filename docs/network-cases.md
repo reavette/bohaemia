@@ -1,0 +1,116 @@
+# Network case files
+
+Version 1 defines a one-dimensional arterial network and its initial state in
+UTF-8 JSON. The file is the numerical input to the Python solver and the
+contract for the future Rust reader. Two examples are available as
+[prescribed flow](assets/prescribed-flow-case.json) and
+[ventricular inflow](assets/ventricular-inlet-case.json). The ventricular
+example starts a single beat from the normal case’s cold state in the
+[cardiac waveform benchmark](cardiac-benchmark.md).
+
+```sh
+task case:run -- examples/prescribed-flow.json
+task case:run -- examples/ventricular-inlet.json
+```
+
+In Python, `bohaemia.case.load_case(path)` returns a `NetworkCase` with the
+solver, initial snapshot, final time and named probes. Calling `case.solve()`
+yields the initial snapshot followed by each accepted step. The Task entry
+point runs the case to its final time and reports the number of steps.
+
+## Units and time
+
+All dimensional values use SI. Pressure is gauge pressure in Pa relative to a
+single, fixed external pressure. Use the same datum for wall reference
+pressures, vessel initial pressures, atrial and ventricular pressures,
+terminal pressures and Windkessel states. Flow is positive along the
+specified vessel orientation, from inlet to outlet. Cardiac flows are
+positive from the atrium to the ventricle and from the ventricle to the aorta.
+
+| Root field | Contents |
+| --- | --- |
+| `schema_version` | Integer `1`. |
+| `density_kg_per_m3` | Common positive fluid density for vessels and dynamic valves. |
+| `simulation` | `start_time_s`, `end_time_s` and `cfl`. The end time is at or after the start time and 0 < CFL ≤ 1. |
+| `vessels` | Object keyed by vessel identifier. |
+| `nodes` | Object keyed by node identifier. |
+| `probes` | Object keyed by probe name. It can be empty. |
+
+Object member order has no meaning. The Python solver reads named objects
+in identifier order. Case fields shown below are required unless marked
+optional. Unsupported versions, unrecognised fields, duplicate JSON keys
+and non-finite values raise `CaseFormatError`. The error includes the
+file path and, where available, the location of the invalid field.
+
+## Vessels and initial states
+
+A vessel supplies its `inlet` and `outlet` node identifiers, `length_m`,
+positive integer `cells`, `wall` and `initial` state. The finite-volume grid
+has equal cell widths. All vessels use the [exponential wave-speed wall
+law](viscoelastic-wall.md) with these parameters.
+
+| Field in `wall` | Meaning |
+| --- | --- |
+| `reference_area_m2` | Lumen area at the reference pressure. |
+| `reference_pressure_pa` | Gauge pressure at the reference area. |
+| `reference_wave_speed_m_per_s` | Elastic wave speed at the reference area. |
+| `alpha` | Dimensionless strain-stiffening coefficient. |
+| `gamma_pa_s_per_m` | Wall viscosity coefficient Γ. Use zero for an elastic wall. |
+
+For a uniform vessel, `wall` applies along its full length. An optional
+`outlet_wall` supplies the same five fields at the outlet for a tapered
+vessel. Each field then varies linearly from its value in `wall` at the inlet
+to its value in `outlet_wall`. The solver evaluates these fields at cell
+centres and faces. The optional `friction` object supplies
+`dynamic_viscosity_pa_s` and the dimensionless `profile_exponent`.
+
+The `initial` field takes one of two forms.
+
+- An object with `pressure_pa` and `flow_m3_per_s` applies constant flow and
+  pressure along the vessel. The initial area follows by inverting the
+  local wall law at each cell centre.
+- An array of objects with `area_m2` and `flow_m3_per_s` specifies one state
+  per cell, ordered from inlet to outlet. This representation preserves a
+  spatially varying state for a restart or a cross-language comparison.
+
+## Boundary nodes
+
+The node’s `kind` determines its fields and where it can connect.
+
+| `kind` | Connections | Additional fields |
+| --- | --- | --- |
+| `prescribed_flow` | One inlet | `flow_m3_per_s` |
+| `ventricular_inlet` | One inlet | `atrial_pressure_pa`, `ventricle`, `mitral_valve`, `aortic_valve`, `initial` |
+| `lossless_junction` | At least two vessel ends | None |
+| `terminal_impedance` | One outlet | `impedance_pa_s_per_m3`, `reference_pressure_pa`, `reference_flow_m3_per_s` |
+| `windkessel` | One outlet | `proximal_resistance_pa_s_per_m3`, `distal_resistance_pa_s_per_m3`, `compliance_m3_per_pa`, `distal_pressure_pa`, `initial_capacitor_pressure_pa` |
+
+Prescribed inlet flow and atrial pressure each accept a number for a
+constant, or an array of `[time, value]` pairs with strictly increasing
+times in seconds. Between knots the solver interpolates linearly. Before
+the first knot or after the last knot it holds the nearest endpoint value.
+The knots use the same physical clock as `start_time_s` and `end_time_s`.
+
+### Ventricular inlet
+
+The `ventricle` object supplies `end_systolic_elastance_pa_per_m3`,
+`systolic_volume_intercept_m3`, `passive_pressure_scale_pa` and
+`passive_stiffness_per_m3`. Its `activation` object supplies `period_s`,
+`rise_time_s`, `decay_time_s`, `rise_exponent` and `decay_exponent` for the
+[normalised double-Hill activation](ventricular-inflow.md). The activation
+phase is time modulo `period_s`.
+
+Each valve is an object with a `kind` and its parameters. An `ideal` valve
+uses `resistance_pa_s_per_m3`. A `mynard` valve uses `minimum_area_m2`,
+`maximum_area_m2`, `effective_length_m`, `opening_rate_per_pa_s` and
+`closing_rate_per_pa_s`. The dynamic model uses zero opening and closing
+pressure thresholds. The ventricular `initial` object supplies `volume_m3`
+and separate `mitral` and `aortic` state objects. Each state specifies
+`opening` between zero and one and `flow_m3_per_s`.
+
+## Probe locations
+
+Each probe supplies a `vessel` identifier and `position_m` measured from
+that vessel’s inlet. A position of zero selects the inlet and a position
+equal to the vessel length selects the outlet. The case records these
+locations for subsequent sampling and analysis.
