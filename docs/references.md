@@ -90,6 +90,13 @@ of stroke volume and systolic and diastolic aortic pressure.
 *American Journal of Physiology*, 270(6), H2050–H2059.
 [DOI 10.1152/ajpheart.1996.270.6.H2050](https://doi.org/10.1152/ajpheart.1996.270.6.H2050).
 
+## Wang et al. (2015) { #wang-et-al-2015 }
+
+Wang, X., Fullana, J.-M., and Lagrée, P.-Y. (2015). Verification and comparison
+of four numerical schemes for a 1D viscoelastic blood flow model. *Computer
+Methods in Biomechanics and Biomedical Engineering*, 18(15), 1704–1725.
+[DOI 10.1080/10255842.2014.948428](https://doi.org/10.1080/10255842.2014.948428).
+
 ## Willemet and Alastruey (2015) { #willemet-alastruey-2015 }
 
 Willemet, M., and Alastruey, J. (2015). Arterial pressure and flow wave
