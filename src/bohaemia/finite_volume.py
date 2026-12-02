@@ -105,6 +105,11 @@ class ElasticFiniteVolume:
     grid: UniformGrid
     wall: ExponentialWaveSpeedWallLaw
 
+    @property
+    def density(self) -> float:
+        """Return the fluid density in kg/m³."""
+        return self.wall.density
+
     def physical_flux(self, state: VesselState) -> ConservedPair:
         """Return the area flux Q and momentum flux Q²/A plus the pressure primitive."""
         return _physical_flux(state, self.wall.pressure_flux_primitive(state.area))
@@ -185,6 +190,11 @@ class TaperedElasticFiniteVolume:
         object.__setattr__(self, 'grid', grid)
         object.__setattr__(self, 'cell_walls', cells)
         object.__setattr__(self, '_face_operators', faces)
+
+    @property
+    def density(self) -> float:
+        """Return the fluid density in kg/m³, common to the entire profile."""
+        return self.cell_walls[0].density
 
     def _reconstruct(self, index: int, state: VesselState) -> tuple[VesselState, VesselState]:
         wall = self.cell_walls[index]

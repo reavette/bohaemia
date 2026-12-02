@@ -8,6 +8,7 @@ nav = [
         { "Method of characteristics" = "characteristics.md" },
         { "Viscoelastic wall law" = "viscoelastic-wall.md" },
         { "Vessel taper" = "vessel-taper.md" },
+        { "Fluid friction" = "fluid-friction.md" },
         { "Wave intensity" = "wave-intensity.md" },
     ] },
     { "Boundary conditions" = [

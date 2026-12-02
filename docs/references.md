@@ -1,5 +1,13 @@
 # References
 
+## Abdullateef et al. (2021) { #abdullateef-et-al-2021 }
+
+Abdullateef, S., Mariscal-Harana, J., and Khir, A. W. (2021). Impact of tapering
+of arterial vessels on blood pressure, pulse wave velocity, and wave intensity
+analysis using one-dimensional computational model. *International Journal for
+Numerical Methods in Biomedical Engineering*, 37(11), e3312.
+[DOI 10.1002/cnm.3312](https://doi.org/10.1002/cnm.3312).
+
 ## Delestre et al. (2016) { #delestre-et-al-2016 }
 
 Delestre, O., Ghigo, A. R., Fullana, J.-M., and Lagrée, P.-Y. (2016).

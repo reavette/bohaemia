@@ -23,16 +23,18 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Mapping, Sequence
 
     from bohaemia.finite_volume import ConservedPair, ElasticFiniteVolume, ElasticOperator
+    from bohaemia.friction import FluidFriction
     from bohaemia.state import VesselState
 
 
 @dataclass(frozen=True, slots=True)
 class NetworkVessel:
-    """Discretised vessel oriented from its inlet node to its outlet node."""
+    """Discretised vessel oriented from inlet to outlet, with optional distributed friction."""
 
     operator: ElasticOperator
     inlet: str
     outlet: str
+    friction: FluidFriction | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -134,7 +136,7 @@ def _node_fluxes(
 
 @dataclass(frozen=True, slots=True)
 class ElasticNetworkSolver:
-    """Advance a network with a shared CFL-controlled forward Euler step."""
+    """Advance a network on a shared CFL-controlled time grid."""
 
     vessels: Mapping[str, NetworkVessel]
     nodes: Mapping[str, NetworkNode]
@@ -295,7 +297,7 @@ class ElasticNetworkSolver:
             try:
                 old = VesselSnapshot(snapshot.time, snapshot.states[name])
                 updated[name] = _advance_vessel(
-                    vessel.operator, old, next_time, fluxes[name]
+                    vessel.operator, old, next_time, fluxes[name], friction=vessel.friction
                 ).states
             except ValueError as error:
                 msg = f'vessel {name!r}: {error}'
