@@ -55,13 +55,20 @@ tasks:
 
   docs:build:
     desc: Build the documentation site and fail on validation warnings
+    deps: [docs:stage-assets]
     cmds:
       - uv run --locked zensical build --strict
 
   docs:serve:
     desc: Preview the documentation site locally
+    deps: [docs:stage-assets]
     cmds:
       - uv run --locked zensical serve --dev-addr localhost:8001
+
+  docs:stage-assets:
+    internal: true
+    cmds:
+      - cp assets/pulse-reference.json docs/assets/pulse-reference.json
 
   docs:render:pulse:
     desc: Render the elastic pulse film and its poster
