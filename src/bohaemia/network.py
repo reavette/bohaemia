@@ -11,6 +11,8 @@ from bohaemia.boundary_conditions import (
     NetworkInlet,
     NetworkJunction,
     TerminalImpedance,
+    VentricularInlet,
+    VentricularInletState,
     WindkesselOutlet,
     prescribed_inlet_state,
 )
@@ -41,24 +43,30 @@ class NetworkVessel:
     friction: FluidFriction | None = None
 
 
-type NetworkNode = NetworkInlet | TerminalImpedance | WindkesselOutlet | NetworkJunction
+type NetworkNode = (
+    NetworkInlet | VentricularInlet | TerminalImpedance | WindkesselOutlet | NetworkJunction
+)
 type _Connection = tuple[str, VesselEnd]
 _MIN_JUNCTION_ENDPOINTS = 2
 
 
 @dataclass(frozen=True, slots=True)
 class NetworkSnapshot:
-    """Vessel and Windkessel capacitor states at the same time in seconds."""
+    """Vessel, Windkessel and ventricular states at the same time in seconds."""
 
     time: float
     states: Mapping[str, tuple[VesselState, ...]]
     capacitor_pressures: Mapping[str, float] = field(default_factory=dict)
+    ventricular_states: Mapping[str, VentricularInletState] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        """Store both state mappings as read-only."""
+        """Store the state mappings as read-only."""
         object.__setattr__(self, 'states', MappingProxyType(dict(self.states)))
         object.__setattr__(
             self, 'capacitor_pressures', MappingProxyType(dict(self.capacitor_pressures))
+        )
+        object.__setattr__(
+            self, 'ventricular_states', MappingProxyType(dict(self.ventricular_states))
         )
 
 
@@ -76,7 +84,7 @@ def _validate_node(name: str, node: NetworkNode, connections: Sequence[_Connecti
             msg = f'junction {name!r} requires at least two endpoints, got {attached}'
             raise ValueError(msg)
         return
-    if isinstance(node, NetworkInlet):
+    if isinstance(node, (NetworkInlet, VentricularInlet)):
         required_end = VesselEnd.INLET
     elif isinstance(node, (TerminalImpedance, WindkesselOutlet)):
         required_end = VesselEnd.OUTLET
@@ -160,11 +168,13 @@ class ElasticNetworkSolver:
         end_time: float,
         start_time: float = 0.0,
         initial_capacitor_pressures: Mapping[str, float] | None = None,
+        initial_ventricular_states: Mapping[str, VentricularInletState] | None = None,
     ) -> Iterator[NetworkSnapshot]:
         """Yield the initial network and each accepted step through the end time.
 
         Capacitor pressures in Pa default to the corresponding distal pressures. A supplied
         mapping must contain one value for each Windkessel node, keyed by node name.
+        Initialise each ventricular inlet by node name with its volume and valve states.
         """
         require_time_interval(start_time, end_time)
         if initial_states.keys() != self.vessels.keys():
@@ -179,7 +189,17 @@ class ElasticNetworkSolver:
                 raise ValueError(msg)
 
         pressures = self._initial_capacitor_pressures(initial_capacitor_pressures)
-        snapshot = NetworkSnapshot(start_time, states, pressures)
+        ventricle_nodes = {
+            name for name, node in self.nodes.items() if isinstance(node, VentricularInlet)
+        }
+        ventricles = dict(initial_ventricular_states or {})
+        if ventricles.keys() != ventricle_nodes:
+            msg = (
+                f'expected initial ventricular states for {sorted(ventricle_nodes)}, '
+                f'got {sorted(ventricles)}'
+            )
+            raise ValueError(msg)
+        snapshot = NetworkSnapshot(start_time, states, pressures, ventricles)
         timestep_limit = self._timestep_limit(snapshot)
         yield snapshot
 
@@ -225,9 +245,10 @@ class ElasticNetworkSolver:
 
     def _step_boundaries(
         self, snapshot: NetworkSnapshot, timestep: float
-    ) -> tuple[dict[str, BoundaryFluxes], dict[str, float]]:
+    ) -> tuple[dict[str, BoundaryFluxes], dict[str, float], dict[str, VentricularInletState]]:
         fluxes: dict[_Connection, ConservedPair] = {}
         capacitor_pressures = {}
+        ventricular_states = {}
         for name, node in self.nodes.items():
             connections = self._connections[name]
             try:
@@ -251,6 +272,15 @@ class ElasticNetworkSolver:
                         timestep=timestep,
                     )
                     resolved = {vessel: endpoint.operator.physical_flux(state)}
+                elif isinstance(node, VentricularInlet):
+                    ((vessel, endpoint),) = endpoints.items()
+                    state, ventricular_states[name] = node.step(
+                        endpoint,
+                        snapshot.ventricular_states[name],
+                        time=snapshot.time,
+                        timestep=timestep,
+                    )
+                    resolved = {vessel: endpoint.operator.physical_flux(state)}
                 else:
                     resolved = _node_fluxes(node, snapshot.time, endpoints)
             except ValueError as error:
@@ -263,10 +293,12 @@ class ElasticNetworkSolver:
             name: BoundaryFluxes(fluxes[name, VesselEnd.INLET], fluxes[name, VesselEnd.OUTLET])
             for name in self.vessels
         }
-        return boundary_fluxes, capacitor_pressures
+        return boundary_fluxes, capacitor_pressures, ventricular_states
 
     def _step(self, snapshot: NetworkSnapshot, next_time: float) -> NetworkSnapshot:
-        fluxes, capacitor_pressures = self._step_boundaries(snapshot, next_time - snapshot.time)
+        fluxes, capacitor_pressures, ventricular_states = self._step_boundaries(
+            snapshot, next_time - snapshot.time
+        )
         updated = {}
         for name, vessel in self.vessels.items():
             try:
@@ -280,4 +312,4 @@ class ElasticNetworkSolver:
             except ValueError as error:
                 msg = f'vessel {name!r}: {error}'
                 raise ValueError(msg) from error
-        return NetworkSnapshot(next_time, updated, capacitor_pressures)
+        return NetworkSnapshot(next_time, updated, capacitor_pressures, ventricular_states)
