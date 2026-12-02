@@ -22,7 +22,7 @@ from bohaemia.windkessel import WindkesselOutlet
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Mapping, Sequence
 
-    from bohaemia.finite_volume import ConservedPair, ElasticFiniteVolume
+    from bohaemia.finite_volume import ConservedPair, ElasticFiniteVolume, ElasticOperator
     from bohaemia.state import VesselState
 
 
@@ -30,7 +30,7 @@ if TYPE_CHECKING:
 class NetworkVessel:
     """Discretised vessel oriented from its inlet node to its outlet node."""
 
-    operator: ElasticFiniteVolume
+    operator: ElasticOperator
     inlet: str
     outlet: str
 
@@ -44,7 +44,7 @@ class NetworkInlet:
 
 @dataclass(frozen=True, slots=True)
 class JunctionEndpoint:
-    """Vessel end, operator and adjacent cell state at a junction."""
+    """End, local wall operator and adjacent cell state projected to the boundary."""
 
     end: VesselEnd
     operator: ElasticFiniteVolume
@@ -253,17 +253,18 @@ class ElasticNetworkSolver:
         capacitor_pressures = {}
         for name, node in self.nodes.items():
             connections = self._connections[name]
-            endpoints = MappingProxyType(
-                {
-                    vessel: JunctionEndpoint(
-                        end,
-                        self.vessels[vessel].operator,
-                        snapshot.states[vessel][0 if end is VesselEnd.INLET else -1],
-                    )
-                    for vessel, end in connections
-                }
-            )
             try:
+                endpoints = MappingProxyType(
+                    {
+                        vessel: JunctionEndpoint(
+                            end,
+                            *self.vessels[vessel].operator.endpoint(
+                                end, snapshot.states[vessel][0 if end is VesselEnd.INLET else -1]
+                            ),
+                        )
+                        for vessel, end in connections
+                    }
+                )
                 if isinstance(node, WindkesselOutlet):
                     ((vessel, endpoint),) = endpoints.items()
                     state, capacitor_pressures[name] = node.step(

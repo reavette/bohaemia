@@ -1,5 +1,5 @@
 [project]
-site_name = "Bohaemia"
+site_name = "BoHaemia"
 site_description = "One-dimensional arterial haemodynamics and wave intensity analysis"
 nav = [
     { "Overview" = "index.md" },
@@ -7,6 +7,7 @@ nav = [
         { "Elastic pulse" = "elastic-pulse.md" },
         { "Method of characteristics" = "characteristics.md" },
         { "Viscoelastic wall law" = "viscoelastic-wall.md" },
+        { "Vessel taper" = "vessel-taper.md" },
         { "Wave intensity" = "wave-intensity.md" },
     ] },
     { "Boundary conditions" = [
