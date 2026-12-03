@@ -1,9 +1,10 @@
 """Record synchronised probes, boundary states and volume balances."""
 
+from bisect import bisect_right
 from collections import deque
 from dataclasses import dataclass, field
 from itertools import pairwise
-from math import floor, fsum, isfinite, pi, sqrt
+from math import fsum, isfinite, pi, sqrt
 from typing import TYPE_CHECKING, Literal, TypedDict
 
 from pydantic import model_validator
@@ -147,7 +148,8 @@ class _CellProbe:
     def at(cls, probe: Probe, vessel: NetworkVessel) -> _CellProbe:
         operator = vessel.operator
         grid = operator.grid
-        index = min(floor(probe.position_m / grid.cell_width), grid.cell_count - 1)
+        width = grid.cell_width
+        index = bisect_right(range(grid.cell_count), probe.position_m, key=lambda i: i * width) - 1
         wall = (
             operator.wall
             if isinstance(operator, ElasticFiniteVolume)

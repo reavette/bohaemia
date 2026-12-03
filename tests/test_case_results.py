@@ -2,7 +2,7 @@ import sys
 from bisect import bisect_right
 from dataclasses import replace
 from itertools import pairwise
-from math import floor, pi
+from math import pi
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -23,7 +23,10 @@ EXAMPLES = Path(__file__).resolve().parents[1] / 'examples'
 
 def test_probe_clock_and_viscoelastic_pressure_use_the_accepted_steps() -> None:
     case = load_case(EXAMPLES / 'prescribed-flow.json')
-    position = 0.03
+    operator = case.solver.vessels['proximal'].operator
+    assert isinstance(operator, TaperedElasticFiniteVolume)
+    index = 11
+    position = operator.grid.face_positions[index]
     case = replace(case, probes={**case.probes, 'proximal_interior': Probe('proximal', position)})
     steps: list[NetworkStep] = []
     snapshots = list(case.solve(on_step=steps.append))
@@ -37,9 +40,6 @@ def test_probe_clock_and_viscoelastic_pressure_use_the_accepted_steps() -> None:
     assert len({round(b.time - a.time, 9) for a, b in pairwise(snapshots)}) > 1
     assert any(time not in {s.time for s in snapshots} for time in result.time_s[1:-1])
 
-    operator = case.solver.vessels['proximal'].operator
-    assert isinstance(operator, TaperedElasticFiniteVolume)
-    index = floor(position / operator.grid.cell_width)
     wall = operator.cell_walls[index]
     starts = [step.before.time for step in steps]
     for i, time in enumerate(result.time_s):
