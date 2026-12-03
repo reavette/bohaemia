@@ -4,12 +4,12 @@ from math import inf, isfinite
 from typing import TYPE_CHECKING
 
 from bohaemia._validation import require_finite
-from bohaemia.vessel import VesselEnd, VesselState
+from bohaemia.vessel import SquareRootWallLaw, VesselEnd, VesselState
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from bohaemia.vessel import ExponentialWaveSpeedWallLaw
+    from bohaemia.vessel import ExponentialWaveSpeedWallLaw, WallLaw
 
 _BISECTION_STEPS = 80
 SUBCRITICAL_SHIFT_LIMIT = 6.0
@@ -22,8 +22,7 @@ def _bisect_boundary_residual(
 ) -> VesselState | None:
     """Find a zero of the increasing residual on the admissible branch."""
     direction = -1 if initial_residual > 0 else 1
-    # At |x| = 6 with positive sqrt(kappa), the midpoint has |u| > 2*speed
-    # and c < 2*speed. The connected subcritical branch must end before |x| = 6.
+    # Both wall laws reach a sonic point or the edge of their domain before |x| = 6.
     lower, upper = 0.0, SUBCRITICAL_SHIFT_LIMIT
     best_state, best_error = interior, abs(initial_residual)
     bracketed = False
@@ -48,9 +47,7 @@ def _bisect_boundary_residual(
     return best_state if bracketed else None
 
 
-def subcritical_speed(
-    wall: ExponentialWaveSpeedWallLaw, interior: VesselState, end: VesselEnd
-) -> float:
+def subcritical_speed(wall: WallLaw, interior: VesselState, end: VesselEnd) -> float:
     speed = wall.wave_speed(interior.area)
     require_finite(wave_speed=speed, positive=True)
     if not abs(interior.velocity) < speed:
@@ -59,14 +56,9 @@ def subcritical_speed(
     return speed
 
 
-def branch_states(
-    wall: ExponentialWaveSpeedWallLaw, interior: VesselState, end: VesselEnd, speed: float
-) -> Callable[[float], VesselState | None]:
-    # At fixed outgoing invariant, an increment x in Phi/speed changes u/speed by +/- x.
-    velocity = interior.velocity
-    mach = velocity / speed
-    velocity_sign = 1 if end is VesselEnd.INLET else -1
-    integral = wall.characteristic_integral(interior.area)
+def _exponential_branch(
+    wall: ExponentialWaveSpeedWallLaw, speed: float, mach: float, velocity_sign: int
+) -> Callable[[float], bool]:
     sqrt_kappa = wall.reference_wave_speed / speed
     kappa_scale = (wall.alpha / 2 / sqrt_kappa) / sqrt_kappa
     require_finite(kappa_scale=kappa_scale)
@@ -75,16 +67,40 @@ def branch_states(
     def mach_on_branch(shift: float) -> float:
         return (mach + velocity_sign * shift) * (1 - kappa_scale * shift)
 
+    def connected(shift: float) -> bool:
+        if 1 - kappa_scale * shift <= 0 or not abs(mach_on_branch(shift)) < 1:
+            return False
+        # The Mach number is quadratic in x. Its turning point can separate two subcritical regions.
+        return not (
+            min(0, shift) < turning_point < max(0, shift)
+            and abs(mach_on_branch(turning_point)) >= 1
+        )
+
+    return connected
+
+
+def _square_root_branch(mach: float, velocity_sign: int) -> Callable[[float], bool]:
+    # With Phi = 4(c - c0), the subcritical interval is bounded by linear inequalities.
+    return lambda shift: abs(mach + velocity_sign * shift) < 1 + shift / 4
+
+
+def branch_states(
+    wall: WallLaw, interior: VesselState, end: VesselEnd, speed: float
+) -> Callable[[float], VesselState | None]:
+    velocity = interior.velocity
+    mach = velocity / speed
+    velocity_sign = 1 if end is VesselEnd.INLET else -1
+    integral = wall.characteristic_integral(interior.area)
+    connected = (
+        _square_root_branch(mach, velocity_sign)
+        if isinstance(wall, SquareRootWallLaw)
+        else _exponential_branch(wall, speed, mach, velocity_sign)
+    )
+
     def state_at_shift(shift: float) -> VesselState | None:
         if shift == 0:
             return interior
-        if 1 - kappa_scale * shift <= 0 or not abs(mach_on_branch(shift)) < 1:
-            return None
-        # The Mach number is quadratic in x. Its turning point can separate two subcritical regions.
-        if (
-            min(0, shift) < turning_point < max(0, shift)
-            and abs(mach_on_branch(turning_point)) >= 1
-        ):
+        if not connected(shift):
             return None
         try:
             area = wall.area_from_characteristic_integral(integral + speed * shift)
@@ -96,7 +112,7 @@ def branch_states(
 
 
 def solve_boundary_state(
-    wall: ExponentialWaveSpeedWallLaw,
+    wall: WallLaw,
     interior: VesselState,
     end: VesselEnd,
     residual: Callable[[VesselState], float],

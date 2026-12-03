@@ -8,7 +8,7 @@ from bohaemia._validation import require_finite
 from bohaemia.vessel.state import VesselState
 
 if TYPE_CHECKING:
-    from bohaemia.vessel.wall import ExponentialWaveSpeedWallLaw
+    from bohaemia.vessel.wall import WallLaw
 
 
 class VesselEnd(Enum):
@@ -29,7 +29,7 @@ class CharacteristicPair(NamedTuple):
 class ElasticCharacteristics:
     """Characteristic relations for a wall law and a reference velocity in m/s."""
 
-    wall: ExponentialWaveSpeedWallLaw
+    wall: WallLaw
     reference_velocity: float = 0.0
 
     def __post_init__(self) -> None:

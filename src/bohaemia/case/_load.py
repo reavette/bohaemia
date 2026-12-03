@@ -23,6 +23,7 @@ from bohaemia.case._schema import (
     JunctionInput,
     PrescribedInput,
     PressureInitial,
+    SquareRootWallInput,
     VentricularInput,
     WindkesselInput,
 )
@@ -30,7 +31,12 @@ from bohaemia.discretisation import ElasticFiniteVolume, TaperedElasticFiniteVol
 from bohaemia.discretisation._stepping import maximum_signal_speed, require_time_interval
 from bohaemia.heart import DoubleHillActivation, IdealValve, LeftVentricle, MynardValve, ValveState
 from bohaemia.network import ElasticNetworkSolver, NetworkSnapshot, NetworkVessel
-from bohaemia.vessel import ExponentialWaveSpeedWallLaw, FluidFriction, VesselState
+from bohaemia.vessel import (
+    ExponentialWaveSpeedWallLaw,
+    FluidFriction,
+    SquareRootWallLaw,
+    VesselState,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Mapping
@@ -47,6 +53,7 @@ if TYPE_CHECKING:
     )
     from bohaemia.discretisation.finite_volume import ElasticOperator
     from bohaemia.network import NetworkNode, NetworkStep
+    from bohaemia.vessel import WallLaw
 
 _SCHEMA_VERSION = 1
 
@@ -103,32 +110,40 @@ def _signal(value: Signal) -> Callable[[float], float]:
     return interpolate
 
 
-def _wall(value: WallInput, density: float, location: str) -> ExponentialWaveSpeedWallLaw:
+def _wall(value: WallInput, density: float, location: str) -> WallLaw:
     with validation_context(location):
-        return ExponentialWaveSpeedWallLaw(
+        reference = (
             value.reference_area_m2,
             value.reference_pressure_pa,
             value.reference_wave_speed_m_per_s,
             density,
-            value.alpha,
-            value.gamma_pa_s_per_m,
         )
+        if isinstance(value, SquareRootWallInput):
+            return SquareRootWallLaw(*reference)
+        return ExponentialWaveSpeedWallLaw(*reference, value.alpha, value.gamma_pa_s_per_m)
 
 
-def _taper(
-    grid: UniformGrid, inlet: ExponentialWaveSpeedWallLaw, outlet: ExponentialWaveSpeedWallLaw
-) -> TaperedElasticFiniteVolume:
-    def wall_at(position: float) -> ExponentialWaveSpeedWallLaw:
+def _taper(grid: UniformGrid, inlet: WallLaw, outlet: WallLaw) -> TaperedElasticFiniteVolume:
+    if type(inlet) is not type(outlet):
+        msg = 'wall and outlet_wall must use the same constitutive law'
+        raise ValueError(msg)
+
+    def wall_at(position: float) -> WallLaw:
         fraction = position / grid.length
         complement = 1 - fraction
-        return ExponentialWaveSpeedWallLaw(
+        reference = (
             complement * inlet.reference_area + fraction * outlet.reference_area,
             complement * inlet.reference_pressure + fraction * outlet.reference_pressure,
             complement * inlet.reference_wave_speed + fraction * outlet.reference_wave_speed,
             inlet.density,
-            complement * inlet.alpha + fraction * outlet.alpha,
-            complement * inlet.gamma + fraction * outlet.gamma,
         )
+        if isinstance(inlet, ExponentialWaveSpeedWallLaw) and isinstance(
+            outlet, ExponentialWaveSpeedWallLaw
+        ):
+            alpha = complement * inlet.alpha + fraction * outlet.alpha
+            gamma = complement * inlet.gamma + fraction * outlet.gamma
+            return ExponentialWaveSpeedWallLaw(*reference, alpha, gamma)
+        return SquareRootWallLaw(*reference)
 
     return TaperedElasticFiniteVolume(grid, wall_at)
 

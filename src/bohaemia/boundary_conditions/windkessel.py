@@ -9,7 +9,7 @@ from bohaemia.boundary_conditions.impedance import TerminalImpedance
 
 if TYPE_CHECKING:
     from bohaemia.vessel.state import VesselState
-    from bohaemia.vessel.wall import ExponentialWaveSpeedWallLaw
+    from bohaemia.vessel.wall import WallLaw
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,7 +66,7 @@ class WindkesselOutlet:
 
     def step(
         self,
-        wall: ExponentialWaveSpeedWallLaw,
+        wall: WallLaw,
         interior: VesselState,
         *,
         capacitor_pressure: float,

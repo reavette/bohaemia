@@ -17,7 +17,7 @@ from bohaemia.vessel import VesselEnd
 if TYPE_CHECKING:
     from bohaemia.case import NetworkCase, Probe
     from bohaemia.network import NetworkSnapshot, NetworkStep, NetworkVessel
-    from bohaemia.vessel import ExponentialWaveSpeedWallLaw
+    from bohaemia.vessel import WallLaw
 
 
 class ProbeSample(StrictDocument):
@@ -141,7 +141,7 @@ def _record_crossing(events: _ValveEvents, start: float, dt: float, old: float, 
 class _CellProbe:
     probe: Probe
     index: int
-    wall: ExponentialWaveSpeedWallLaw
+    wall: WallLaw
     end: VesselEnd | None
 
     @classmethod
