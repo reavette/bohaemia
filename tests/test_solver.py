@@ -21,7 +21,7 @@ def test_rest_is_preserved_and_last_step_reaches_end_time(
     wall: ExponentialWaveSpeedWallLaw,
 ) -> None:
     operator = ElasticFiniteVolume(UniformGrid(0.3, 4), wall)
-    solver = ElasticVesselSolver(operator)
+    solver = ElasticVesselSolver(operator, accuracy_order=1)
     rest = VesselState(area=1.1 * wall.reference_area, flow=0)
     initial = (rest,) * operator.grid.cell_count
     flux = operator.physical_flux(rest)
@@ -50,7 +50,7 @@ def test_evolving_solution_respects_cfl_and_conserves_volume(
 ) -> None:
     grid = UniformGrid(0.3, 4)
     operator = ElasticFiniteVolume(grid, wall)
-    solver = ElasticVesselSolver(operator, cfl=0.9)
+    solver = ElasticVesselSolver(operator, cfl=0.9, accuracy_order=1)
     initial = tuple(
         VesselState(area=wall.reference_area * (0.98 + 0.01 * index), flow=2e-5 * index)
         for index in range(grid.cell_count)
@@ -83,7 +83,7 @@ def test_evolving_solution_respects_cfl_and_conserves_volume(
 
 
 def test_one_cell_forward_euler_update(wall: ExponentialWaveSpeedWallLaw) -> None:
-    solver = ElasticVesselSolver(ElasticFiniteVolume(UniformGrid(0.3, 1), wall))
+    solver = ElasticVesselSolver(ElasticFiniteVolume(UniformGrid(0.3, 1), wall), accuracy_order=1)
     initial = VesselState(wall.reference_area, 2e-5)
     boundary = BoundaryFluxes(ConservedPair(1e-4, 5e-4), ConservedPair(4e-5, 1e-4))
     end = 0.004
@@ -100,7 +100,7 @@ def test_one_cell_forward_euler_update(wall: ExponentialWaveSpeedWallLaw) -> Non
 def test_rejects_invalid_cfl(wall: ExponentialWaveSpeedWallLaw, cfl: float) -> None:
     operator = ElasticFiniteVolume(UniformGrid(0.3, 1), wall)
     with pytest.raises(ValueError, match='cfl'):
-        ElasticVesselSolver(operator, cfl=cfl)
+        ElasticVesselSolver(operator, cfl=cfl, accuracy_order=1)
 
 
 def unexpected_boundary(_: VesselSnapshot) -> BoundaryFluxes:
@@ -108,7 +108,7 @@ def unexpected_boundary(_: VesselSnapshot) -> BoundaryFluxes:
 
 
 def test_zero_duration_yields_only_the_start(wall: ExponentialWaveSpeedWallLaw) -> None:
-    solver = ElasticVesselSolver(ElasticFiniteVolume(UniformGrid(0.3, 1), wall))
+    solver = ElasticVesselSolver(ElasticFiniteVolume(UniformGrid(0.3, 1), wall), accuracy_order=1)
     states = (VesselState(wall.reference_area, 0),)
     snapshots = list(
         solver.solve(states, start_time=2, end_time=2, boundary_fluxes=unexpected_boundary)
@@ -120,7 +120,7 @@ def test_zero_duration_yields_only_the_start(wall: ExponentialWaveSpeedWallLaw) 
 def test_rejects_invalid_time_interval(
     wall: ExponentialWaveSpeedWallLaw, start: float, end: float
 ) -> None:
-    solver = ElasticVesselSolver(ElasticFiniteVolume(UniformGrid(0.3, 1), wall))
+    solver = ElasticVesselSolver(ElasticFiniteVolume(UniformGrid(0.3, 1), wall), accuracy_order=1)
     states = (VesselState(wall.reference_area, 0),)
     run = solver.solve(states, start_time=start, end_time=end, boundary_fluxes=unexpected_boundary)
     with pytest.raises(ValueError, match=r'(start|end)_time'):
@@ -128,14 +128,14 @@ def test_rejects_invalid_time_interval(
 
 
 def test_rejects_incorrect_initial_cell_count(wall: ExponentialWaveSpeedWallLaw) -> None:
-    solver = ElasticVesselSolver(ElasticFiniteVolume(UniformGrid(0.3, 1), wall))
+    solver = ElasticVesselSolver(ElasticFiniteVolume(UniformGrid(0.3, 1), wall), accuracy_order=1)
     run = solver.solve((), end_time=1, boundary_fluxes=unexpected_boundary)
     with pytest.raises(ValueError, match='one entry per grid cell'):
         next(run)
 
 
 def test_rejects_initial_state_outside_wall_domain(wall: ExponentialWaveSpeedWallLaw) -> None:
-    solver = ElasticVesselSolver(ElasticFiniteVolume(UniformGrid(0.3, 1), wall))
+    solver = ElasticVesselSolver(ElasticFiniteVolume(UniformGrid(0.3, 1), wall), accuracy_order=1)
     states = (VesselState(10 * wall.reference_area, 0),)
     run = solver.solve(states, end_time=0, boundary_fluxes=unexpected_boundary)
     with pytest.raises(ValueError, match=r'cell 0 at t=0: .*kappa'):
@@ -143,7 +143,7 @@ def test_rejects_initial_state_outside_wall_domain(wall: ExponentialWaveSpeedWal
 
 
 def test_detects_timestep_that_cannot_advance_time(wall: ExponentialWaveSpeedWallLaw) -> None:
-    solver = ElasticVesselSolver(ElasticFiniteVolume(UniformGrid(0.3, 1), wall))
+    solver = ElasticVesselSolver(ElasticFiniteVolume(UniformGrid(0.3, 1), wall), accuracy_order=1)
     states = (VesselState(wall.reference_area, 0),)
     start = 1e16
     run = solver.solve(
@@ -173,7 +173,7 @@ def test_rejects_invalid_update_before_yielding_it(
     fluxes: BoundaryFluxes,
     error: str,
 ) -> None:
-    solver = ElasticVesselSolver(ElasticFiniteVolume(UniformGrid(0.3, 1), wall))
+    solver = ElasticVesselSolver(ElasticFiniteVolume(UniformGrid(0.3, 1), wall), accuracy_order=1)
     initial = [VesselState(wall.reference_area, 0)]
     run = solver.solve(initial, end_time=0.004, boundary_fluxes=lambda _: fluxes)
     first = next(run)

@@ -29,6 +29,8 @@ from bohaemia.case._schema import (
     WindkesselInput,
 )
 from bohaemia.discretisation import ElasticFiniteVolume, TaperedElasticFiniteVolume, UniformGrid
+from bohaemia.discretisation._quadratic import THIRD_ORDER, constant_pressure_areas
+from bohaemia.discretisation._runge_kutta import TimeKnots
 from bohaemia.discretisation._stepping import maximum_signal_speed, require_time_interval
 from bohaemia.heart import DoubleHillActivation, IdealValve, LeftVentricle, MynardValve, ValveState
 from bohaemia.network import ElasticNetworkSolver, NetworkSnapshot, NetworkVessel
@@ -40,7 +42,7 @@ from bohaemia.vessel import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator, Mapping
+    from collections.abc import Callable, Iterator, Mapping, Sequence
 
     from bohaemia.case._schema import (
         CellInitial,
@@ -80,6 +82,7 @@ class NetworkCase:
         self,
         *,
         on_step: Callable[[NetworkStep], None] | None = None,
+        time_stops: Sequence[float] = (),
     ) -> Iterator[NetworkSnapshot]:
         """Yield the initial snapshot and each accepted solver step."""
         return self.solver.solve(
@@ -89,6 +92,7 @@ class NetworkCase:
             initial_capacitor_pressures=self.initial.capacitor_pressures,
             initial_ventricular_states=self.initial.ventricular_states,
             on_step=on_step,
+            time_stops=time_stops,
         )
 
 
@@ -112,6 +116,14 @@ def _signal(value: Signal) -> Callable[[float], float]:
         return (1 - weight) * values[left] + weight * values[right]
 
     return interpolate
+
+
+def _knots(value: Signal) -> TimeKnots | None:
+    if isinstance(value, PeriodicSignal):
+        return TimeKnots(tuple(time for time, _ in value.knots[:-1]), value.period_s)
+    if isinstance(value, list):
+        return TimeKnots(tuple(time for time, _ in value))
+    return None
 
 
 def _wall(value: WallInput, density: float, location: str) -> WallLaw:
@@ -157,6 +169,8 @@ def _vessel(
     density: float,
     start: float,
     location: str,
+    *,
+    quadratic: bool,
 ) -> tuple[NetworkVessel, tuple[VesselState, ...]]:
     wall = _wall(value.wall, density, f'{location}.wall')
     with validation_context(location):
@@ -174,7 +188,7 @@ def _vessel(
         )
         vessel = NetworkVessel(operator, value.inlet, value.outlet, drag)
     with validation_context(f'{location}.initial'):
-        initial = _initial_cells(value.initial, operator)
+        initial = _initial_cells(value.initial, operator, quadratic=quadratic)
         maximum_signal_speed(operator, initial, start)
     return vessel, initial
 
@@ -182,8 +196,13 @@ def _vessel(
 def _initial_cells(
     value: PressureInitial | list[CellInitial],
     operator: ElasticOperator,
+    *,
+    quadratic: bool,
 ) -> tuple[VesselState, ...]:
     if isinstance(value, PressureInitial):
+        if quadratic and isinstance(operator, TaperedElasticFiniteVolume):
+            areas = constant_pressure_areas(operator, value.pressure_pa)
+            return tuple(VesselState(area, value.flow_m3_per_s) for area in areas)
         walls = (
             operator.cell_walls
             if isinstance(operator, TaperedElasticFiniteVolume)
@@ -239,6 +258,7 @@ def _root(
         _valve(value.mitral_valve, density),
         _valve(value.aortic_valve, density),
         _signal(value.atrial_pressure_pa),
+        _knots(value.atrial_pressure_pa),
     )
     state = value.initial
     return inlet, VentricularInletState(
@@ -253,7 +273,7 @@ def _node(
 ) -> tuple[NetworkNode, float | VentricularInletState | None]:
     match value:
         case PrescribedInput():
-            return NetworkInlet(_signal(value.flow_m3_per_s)), None
+            return NetworkInlet(_signal(value.flow_m3_per_s), _knots(value.flow_m3_per_s)), None
         case VentricularInput():
             return _root(value, density)
         case JunctionInput():
@@ -293,7 +313,13 @@ def _assemble(case: CaseInput) -> NetworkCase:
 
     vessels, initial = {}, {}
     for name, value in sorted(case.vessels.items()):
-        vessels[name], initial[name] = _vessel(value, density, start, f'$.vessels.{name}')
+        vessels[name], initial[name] = _vessel(
+            value,
+            density,
+            start,
+            f'$.vessels.{name}',
+            quadratic=controls.accuracy_order == THIRD_ORDER,
+        )
     nodes, capacitors, ventricles = {}, {}, {}
     for name, value in sorted(case.nodes.items()):
         with validation_context(f'$.nodes.{name}'):
@@ -303,7 +329,10 @@ def _assemble(case: CaseInput) -> NetworkCase:
             ventricles[name] = state
         elif state is not None:
             capacitors[name] = state
-    solver = ElasticNetworkSolver(vessels, nodes, cfl=controls.cfl)
+    with validation_context('$.simulation'):
+        solver = ElasticNetworkSolver(
+            vessels, nodes, cfl=controls.cfl, accuracy_order=controls.accuracy_order
+        )
     probes = {
         name: _probe(value, vessels, f'$.probes.{name}')
         for name, value in sorted(case.probes.items())

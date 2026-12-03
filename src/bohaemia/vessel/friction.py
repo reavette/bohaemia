@@ -25,7 +25,8 @@ class FluidFriction:
             msg = 'dynamic_viscosity must be non-negative'
             raise ValueError(msg)
 
-    def _decay_rate(self, state: VesselState, density: float) -> float:
+    def decay_rate(self, state: VesselState, density: float) -> float:
+        """Return the local decay rate in inverse seconds."""
         require_finite(density=density, positive=True)
         return (
             (self.dynamic_viscosity / density) * (self.profile_exponent + 2) * (2 * pi) / state.area
@@ -33,7 +34,7 @@ class FluidFriction:
 
     def momentum_source(self, state: VesselState, *, density: float) -> float:
         """Return the signed source for volumetric flow in m³/s², with density in kg/m³."""
-        rate = self._decay_rate(state, density)
+        rate = self.decay_rate(state, density)
         source = -state.flow * rate if state.flow else 0.0
         require_finite(momentum_source=source)
         return source
@@ -41,5 +42,5 @@ class FluidFriction:
     def advance(self, state: VesselState, *, density: float, timestep: float) -> VesselState:
         """Integrate the friction source exactly at fixed area over a step in seconds."""
         require_finite(timestep=timestep, positive=True)
-        attenuation = exp(-timestep * self._decay_rate(state, density))
+        attenuation = exp(-timestep * self.decay_rate(state, density))
         return VesselState(state.area, state.flow * attenuation)

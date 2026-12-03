@@ -56,7 +56,7 @@ tasks:
   benchmark:cardiac:
     desc: Regenerate the coupled cardiac and arterial benchmark traces
     cmds:
-      - uv run --locked python -m tools.cardiac_benchmark
+      - uv run --locked python -m tools.cardiac_benchmark {{.CLI_ARGS}}
 
   benchmark:adan56:
     desc: Build an ADAN56 case, extract reference traces or compare ADAN56 runs

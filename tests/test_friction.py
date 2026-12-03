@@ -63,10 +63,11 @@ def test_isolated_velocity_decay_in_both_solvers(
     def inlet(time: float) -> float:
         return area * velocity * exp(-decay_rate * time)
 
-    vessel = ElasticVesselSolver(operator, friction=friction)
+    vessel = ElasticVesselSolver(operator, friction=friction, accuracy_order=1)
     network = ElasticNetworkSolver(
         {'tube': NetworkVessel(operator, 'in', 'out', friction=friction)},
         {'in': NetworkInlet(inlet), 'out': TerminalImpedance(0, wall.reference_pressure)},
+        accuracy_order=1,
     )
     single = vessel.solve(initial, end_time=end_time, boundary_fluxes=equal_fluxes)
     coupled = network.solve({'tube': initial}, end_time=end_time)
@@ -93,10 +94,12 @@ def test_friction_uses_updated_area_in_each_tapered_cell(wall: ExponentialWaveSp
         return BoundaryFluxes(ConservedPair(1.5e-4, 0), ConservedPair(0.5e-4, 0))
 
     inviscid = list(
-        ElasticVesselSolver(operator).solve(initial, end_time=end_time, boundary_fluxes=fluxes)
+        ElasticVesselSolver(operator, accuracy_order=1).solve(
+            initial, end_time=end_time, boundary_fluxes=fluxes
+        )
     )
     viscous = list(
-        ElasticVesselSolver(operator, friction=friction).solve(
+        ElasticVesselSolver(operator, friction=friction, accuracy_order=1).solve(
             initial, end_time=end_time, boundary_fluxes=fluxes
         )
     )

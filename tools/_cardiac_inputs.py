@@ -139,6 +139,8 @@ class Refinement(StrictDocument):
     metrics: dict[str, float]
     periodic_residuals: dict[str, float]
     errors_against_finest: dict[str, float]
+    conservation: dict[str, float] | None = None
+    wall_time_s: float | None = None
 
 
 class CardiacReference(StrictDocument):

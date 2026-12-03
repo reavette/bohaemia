@@ -29,6 +29,8 @@ class CharacteristicBoundaries:
         outlet_operator, outlet_interior = self.operator.endpoint(
             VesselEnd.OUTLET, snapshot.states[-1]
         )
+        if snapshot.face_states is not None:
+            inlet_interior, outlet_interior = snapshot.face_states
         inlet = prescribed_inlet_state(
             inlet_operator.wall, inlet_interior, flow=self.inlet_flow(snapshot.time)
         )

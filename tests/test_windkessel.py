@@ -68,6 +68,7 @@ def test_coupled_outlet_conserves_vessel_and_compliance_volume(
     solver = ElasticNetworkSolver(
         {'tube': NetworkVessel(operator, 'inlet', 'terminal')},
         {'inlet': NetworkInlet(inlet), 'terminal': outlet},
+        accuracy_order=1,
     )
     initial = {'tube': (VesselState(wall.reference_area, 0),) * operator.grid.cell_count}
     resting = list(solver.solve(initial, start_time=0.1, end_time=0.117))
@@ -136,6 +137,7 @@ def test_rejects_invalid_initial_capacitor_pressures(
     solver = ElasticNetworkSolver(
         {'tube': NetworkVessel(operator, 'inlet', 'terminal')},
         {'inlet': NetworkInlet(lambda _: 0), 'terminal': WindkesselOutlet(1e7, 5e7, 2e-9, 10_000)},
+        accuracy_order=1,
     )
     initial = {'tube': (VesselState(wall.reference_area, 0),)}
     trajectory = solver.solve(initial, end_time=0, initial_capacitor_pressures=pressures)

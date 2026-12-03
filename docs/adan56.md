@@ -59,19 +59,62 @@ fine-grid arterial volume balance leaves a residual of about
 [verification fixture](assets/adan56-verification.json) records the errors,
 peak timing, conservation and all 12 fine-grid traces for Rust parity.
 
+## Third-order comparison
+
+For the third-order comparison, all vessels used at least three cells.
+The first-order control used the same cell counts and input as the
+third-order 10 mm case. Both ran eight beats at CFL 0.8 and recorded the
+waveforms every 5 ms. Third order reduced pressure and flow RMS error
+at all 12 probes. The largest RMS error fell from 193.1 to 21.1 Pa in
+pressure and from 4.48 to 0.75 mL/s in flow. The 20 mm third-order run
+gave corresponding maxima of 25.1 Pa and 0.92 mL/s.
+
+Refining the third-order grid from 20 to 10 mm changed the final-beat
+waveforms by up to 17.9 Pa and 0.75 mL/s RMS. On the 10 mm grid, lowering
+CFL from 0.8 to 0.4 changed the final beat by at most 0.0033 Pa and
+0.000091 mL/s RMS. The last two beats differed by at most 10.6 Pa and
+0.040 mL/s RMS in the third-order runs, within the periodicity limits
+used above.
+
 ## Reproducing the runs
 
-The [fine-grid case](assets/adan56-case.json) runs through the standard case
-entry point. The [FVM reference](assets/adan56-fvm-reference.json) contains
-the source pressure and flow traces used for comparison.
+The [fine-grid case](assets/adan56-case.json) uses the first-order solver
+and runs through the standard case entry point. The
+[FVM reference](assets/adan56-fvm-reference.json) contains the source
+pressure and flow traces used for comparison. Boileau et al. used a
+third-order finite-volume method in space and time for ADAN56
+([§3.4 and Table I](references.md#boileau-et-al-2015)).
 
 ```sh
-task benchmark:adan56 -- case build/adan56-coarse.json --maximum-cell-width-m 0.02
+task benchmark:adan56 -- case build/adan56-coarse.json --maximum-cell-width-m 0.02 --accuracy-order 1
 task case:run -- examples/adan56.json --output build/adan56-fine-results.json --sample-intervals 1280
 task case:run -- build/adan56-coarse.json --output build/adan56-coarse-results.json --sample-intervals 1280
-task benchmark:adan56 -- case build/adan56-lower-cfl.json --maximum-cell-width-m 0.02 --cfl 0.4 --duration-s 1
+task benchmark:adan56 -- case build/adan56-lower-cfl.json --maximum-cell-width-m 0.02 --cfl 0.4 --duration-s 1 --accuracy-order 1
 task case:run -- build/adan56-lower-cfl.json --output build/adan56-lower-cfl-results.json --sample-intervals 160
 task benchmark:adan56 -- compare build/adan56-coarse-results.json build/adan56-fine-results.json build/adan56-lower-cfl-results.json build/adan56-verification.json
+```
+
+The benchmark generator defaults to BoHaemia’s
+[third-order integrator](network-cases.md#integration-order). It uses at
+least three cells per computational segment for the quadratic
+reconstruction. The original verification fixture contains the
+first-order runs.
+
+```sh
+task benchmark:adan56 -- case build/adan56-third-order.json
+task case:run -- build/adan56-third-order.json --output build/adan56-third-order-results.json --sample-intervals 1600
+```
+
+For a refinement comparison, use 20 and 10 mm maximum cell widths at
+CFL 0.8, repeat the 10 mm case at CFL 0.4, and duplicate the 10 mm case at
+CFL 0.8 with `simulation.accuracy_order` set to `1`. Each case runs eight
+beats with 1,600 output intervals. The shared cell counts in the last case
+control for the finer subdivision of short vessels used by third order.
+The comparison reports the final beat at all 12 probes together with
+cycle-to-cycle, spatial and timestep differences.
+
+```sh
+task benchmark:adan56 -- compare-orders build/adan56-order-comparison/coarse-results.json build/adan56-order-comparison/fine-results.json build/adan56-order-comparison/fine-low-results.json build/adan56-order-comparison/first-results.json build/adan56-order-comparison/comparison.json
 ```
 
 The `reference` subcommand regenerates the FVM fixture from

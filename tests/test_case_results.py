@@ -23,6 +23,7 @@ EXAMPLES = Path(__file__).resolve().parents[1] / 'examples'
 
 def test_probe_clock_and_viscoelastic_pressure_use_the_accepted_steps() -> None:
     case = load_case(EXAMPLES / 'prescribed-flow.json')
+    case = replace(case, solver=replace(case.solver, accuracy_order=1))
     operator = case.solver.vessels['proximal'].operator
     assert isinstance(operator, TaperedElasticFiniteVolume)
     index = 11
@@ -74,6 +75,7 @@ def test_probe_clock_and_viscoelastic_pressure_use_the_accepted_steps() -> None:
 
 def test_cardiac_and_outlet_samples_share_root_flux_and_clock() -> None:
     case = load_case(EXAMPLES / 'ventricular-inlet.json')
+    case = replace(case, solver=replace(case.solver, accuracy_order=1))
     result = record_case(case, sample_intervals=89)
     root, outlet = case.solver.nodes['root'], case.solver.nodes['outlet']
     assert isinstance(root, VentricularInlet)

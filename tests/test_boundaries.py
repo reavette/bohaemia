@@ -103,7 +103,9 @@ def test_solver_uses_characteristic_boundary_flux_callback(
     states = (VesselState(wall.reference_area, 0),) * grid.cell_count
     end_time = 0.02
     snapshots = list(
-        ElasticVesselSolver(operator).solve(states, end_time=end_time, boundary_fluxes=boundaries)
+        ElasticVesselSolver(operator, accuracy_order=1).solve(
+            states, end_time=end_time, boundary_fluxes=boundaries
+        )
     )
 
     assert snapshots[-1].time == end_time

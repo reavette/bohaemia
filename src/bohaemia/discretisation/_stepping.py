@@ -1,6 +1,6 @@
 """Time-step operations shared by the single-vessel and network solvers."""
 
-from math import nextafter
+from math import fsum, nextafter
 from typing import TYPE_CHECKING
 
 from bohaemia._validation import require_finite
@@ -8,7 +8,9 @@ from bohaemia.discretisation._wall_viscosity import advance_wall_viscosity
 from bohaemia.vessel import VesselState
 
 if TYPE_CHECKING:
-    from bohaemia.discretisation.finite_volume import BoundaryFluxes, ElasticOperator
+    from collections.abc import Sequence
+
+    from bohaemia.discretisation.finite_volume import BoundaryFluxes, ConservedPair, ElasticOperator
     from bohaemia.vessel import FluidFriction
 
 
@@ -86,3 +88,16 @@ def advance_cells(
             msg = f'cell {index} at t={end_time:g}: {error}'
             raise ValueError(msg) from error
     return advance_wall_viscosity(operator, tuple(updated), timestep)
+
+
+def predict_cells(
+    states: tuple[VesselState, ...], rates: Sequence[tuple[float, tuple[ConservedPair, ...]]]
+) -> tuple[VesselState, ...]:
+    """Apply a weighted sum of stage derivatives to the original cell averages."""
+    return tuple(
+        VesselState(
+            state.area + fsum(scale * values[i].area for scale, values in rates),
+            state.flow + fsum(scale * values[i].flow for scale, values in rates),
+        )
+        for i, state in enumerate(states)
+    )
