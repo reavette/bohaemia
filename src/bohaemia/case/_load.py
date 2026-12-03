@@ -46,7 +46,7 @@ if TYPE_CHECKING:
         WallInput,
     )
     from bohaemia.discretisation.finite_volume import ElasticOperator
-    from bohaemia.network import NetworkNode
+    from bohaemia.network import NetworkNode, NetworkStep
 
 _SCHEMA_VERSION = 1
 
@@ -68,7 +68,11 @@ class NetworkCase:
     end_time: float
     probes: Mapping[str, Probe]
 
-    def solve(self) -> Iterator[NetworkSnapshot]:
+    def solve(
+        self,
+        *,
+        on_step: Callable[[NetworkStep], None] | None = None,
+    ) -> Iterator[NetworkSnapshot]:
         """Yield the initial snapshot and each accepted solver step."""
         return self.solver.solve(
             self.initial.states,
@@ -76,6 +80,7 @@ class NetworkCase:
             end_time=self.end_time,
             initial_capacitor_pressures=self.initial.capacitor_pressures,
             initial_ventricular_states=self.initial.ventricular_states,
+            on_step=on_step,
         )
 
 
