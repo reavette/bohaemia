@@ -3,7 +3,7 @@ hide:
   - toc
 ---
 
-# BoHaemia
+# BoHaemia { #arterial-haemodynamics }
 
 BoHaemia models pressure and flow in compliant arterial networks and supports
 analysis of forward and backward waves.

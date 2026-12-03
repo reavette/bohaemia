@@ -212,12 +212,7 @@ the viscous run and a matched elastic control.
   </div>
 </div>
 
-The verification tube is 0.3 m long with a reference radius of 0.01 m,
-reference wave speed of 6 m/s and density of 1060 kg/m³. At Γ = 2 × 10<sup>4</sup>
-Pa·s/m, the predicted amplitude ratio at 0.09 s is 0.192 and the phase shift
-relative to the elastic control is −0.246 rad. The errors decrease from
-32 to 64 to 128 cells. The finest-grid tolerances are 0.02 for the amplitude
-ratio and 0.02 rad for the phase shift, at both α = 0.5 and α = 1.5.
+The verification tube is described in the [harmonic attenuation and phase check](verification-cases.md#wall-viscosity).
 
 ## Pressure–diameter experiment
 
