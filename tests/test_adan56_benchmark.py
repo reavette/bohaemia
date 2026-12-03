@@ -6,13 +6,30 @@ import pytest
 
 from bohaemia.boundary_conditions import NetworkInlet, WindkesselOutlet
 from bohaemia.case import load_case
+from bohaemia.case._json import read_document
 from bohaemia.case.results import record_case
-from tools.adan56_benchmark import PROBES, SOURCE, SOURCE_DOI
+from tools.adan56_benchmark import PROBES, SOURCE, SOURCE_DOI, _recipe_case, _Recipes
 
 EXAMPLE = Path(__file__).resolve().parents[1] / 'examples' / 'adan56.json'
 SEGMENTS = 77
 OUTLETS = 31
 VOLUME_TOLERANCE_M3 = 1e-14
+
+
+def test_adan56_recipes_keep_the_original_case_and_the_order_control_mesh() -> None:
+    recipes = read_document(_Recipes, SOURCE / 'recipes.json')
+    assert _recipe_case(recipes.verification.fine) == json.loads(EXAMPLE.read_bytes())
+    fine = _recipe_case(recipes.order_comparison.fine)
+    control = _recipe_case(recipes.order_comparison.first_order)
+    assert fine['vessels'] == control['vessels']
+    assert fine['nodes'] == control['nodes']
+    assert fine['probes'] == control['probes']
+    assert control['simulation'] == {
+        'start_time_s': 0,
+        'end_time_s': 8,
+        'cfl': 0.8,
+        'accuracy_order': 1,
+    }
 
 
 def test_adan56_case_repeats_published_inflow_and_conserves_volume() -> None:
