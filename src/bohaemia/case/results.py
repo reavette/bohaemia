@@ -12,7 +12,7 @@ from pydantic import model_validator
 from bohaemia.boundary_conditions import NetworkJunction, VentricularInlet, WindkesselOutlet
 from bohaemia.case._json import StrictDocument
 from bohaemia.discretisation import ElasticFiniteVolume
-from bohaemia.discretisation._quadratic import THIRD_ORDER, sample_cell
+from bohaemia.discretisation._quadratic import THIRD_ORDER
 from bohaemia.heart.valves import IdealValve, valve_stage
 from bohaemia.vessel import VesselEnd
 
@@ -223,7 +223,12 @@ class _SampleTime:
                 )
         before = self.before.states[location.probe.vessel]
         if location.offset is not None:
-            state = sample_cell(before, location.index, location.offset)
+            state = solver.reconstructed_probe_state(
+                location.probe.vessel,
+                before,
+                (location.index, location.offset),
+                location.wall,
+            )
             pressure = location.wall.pressure(state.area) + solver.viscous_pressure(
                 location.probe.vessel, before, location.probe.position_m
             )

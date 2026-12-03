@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from itertools import pairwise
-from math import sqrt
+from math import sqrt, ulp
 from typing import TYPE_CHECKING, NamedTuple
 
 from bohaemia.discretisation.finite_volume import (
@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 _GAUSS = sqrt(3) / 6
 QUADRATIC_MIN_CELLS = 3
 THIRD_ORDER = 3
+_EQUILIBRIUM_ITERATIONS = 8
 
 
 def gauss_positions(centre: float, width: float) -> tuple[float, float]:
@@ -37,33 +38,29 @@ class ReconstructedCell(NamedTuple):
 
 
 def _evaluate(
-    stencil: tuple[VesselState, VesselState, VesselState], position: float
+    stencil: tuple[VesselState, VesselState, VesselState],
+    position: float,
+    area_means: tuple[float, float, float] | None = None,
+    equilibrium_area: float = 0.0,
 ) -> VesselState:
     # The basis 1, x, x² - 1/12 makes the constant coefficient the middle cell average.
     left, middle, right = stencil
+    lo, mean, hi = (left.area, middle.area, right.area) if area_means is None else area_means
     slope = position / 2
     curvature = (position * position - 1 / 12) / 2
     return VesselState(
-        middle.area
-        + slope * (right.area - left.area)
-        + curvature * ((left.area - middle.area) + (right.area - middle.area)),
+        equilibrium_area + (mean + slope * (hi - lo) + curvature * ((lo - mean) + (hi - mean))),
         middle.flow
         + slope * (right.flow - left.flow)
         + curvature * ((left.flow - middle.flow) + (right.flow - middle.flow)),
     )
 
 
-def _stencil(
-    states: tuple[VesselState, ...], index: int
-) -> tuple[tuple[VesselState, VesselState, VesselState], int]:
-    middle = min(max(index, 1), len(states) - 2)
-    return (states[middle - 1], states[middle], states[middle + 1]), index - middle
-
-
-def sample_cell(states: tuple[VesselState, ...], index: int, position: float) -> VesselState:
-    """Evaluate a cell polynomial at a position relative to its centre in cell widths."""
-    stencil, offset = _stencil(states, index)
-    return _evaluate(stencil, offset + position)
+class _Equilibrium(NamedTuple):
+    pressure: float
+    perturbations: tuple[float, ...]
+    faces: tuple[float, ...]
+    gauss: tuple[tuple[float, float], ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +68,27 @@ class _TaperCell:
     faces: tuple[WallLaw, WallLaw]
     centre: WallLaw
     gauss: tuple[WallLaw, WallLaw]
+
+    def gauss_areas(self, pressure: float) -> tuple[float, float]:
+        left, right = self.gauss
+        return left.area(pressure), right.area(pressure)
+
+    def equilibrium_pressure(self, area: float) -> float:
+        """Invert the same cell-average quadrature used for initial pressure."""
+        pressure = self.centre.pressure(area)
+        left, right = self.gauss
+        for _ in range(_EQUILIBRIUM_ITERATIONS):
+            lo, hi = self.gauss_areas(pressure)
+            difference = area - (lo / 2 + hi / 2)
+            if abs(difference) <= 4 * ulp(area):
+                return pressure
+            derivative = 0.5 / left.pressure_derivative(lo) + 0.5 / right.pressure_derivative(hi)
+            updated = pressure + difference / derivative
+            if updated == pressure:
+                return pressure
+            pressure = updated
+        msg = 'constant-pressure cell average did not converge'
+        raise ValueError(msg)
 
     def source_integral(self, states: tuple[VesselState, VesselState]) -> float:
         # Differentiate the pressure-flux primitive in x at fixed pressure.
@@ -121,21 +139,67 @@ class QuadraticFiniteVolume:
 
     def reconstruct(self, states: tuple[VesselState, ...]) -> tuple[ReconstructedCell, ...]:
         """Recover each cell's quadratic from three adjacent cell averages."""
+        equilibrium = self._equilibrium(states)
         cells = []
         for index in range(len(states)):
-            stencil, offset = _stencil(states, index)
             try:
+                middle = min(max(index, 1), len(states) - 2)
+                stencil = states[middle - 1], states[middle], states[middle + 1]
+                offset = index - middle
+                area_means = None
+                left = right = lo = hi = 0.0
+                if equilibrium is not None:
+                    area_means = _perturbations(equilibrium, middle)
+                    left, right = equilibrium.faces[index], equilibrium.faces[index + 1]
+                    lo, hi = equilibrium.gauss[index]
                 cells.append(
                     ReconstructedCell(
-                        _evaluate(stencil, offset - 0.5),
-                        _evaluate(stencil, offset + 0.5),
-                        (_evaluate(stencil, offset - _GAUSS), _evaluate(stencil, offset + _GAUSS)),
+                        _evaluate(stencil, offset - 0.5, area_means, left),
+                        _evaluate(stencil, offset + 0.5, area_means, right),
+                        (
+                            _evaluate(stencil, offset - _GAUSS, area_means, lo),
+                            _evaluate(stencil, offset + _GAUSS, area_means, hi),
+                        ),
                     )
                 )
             except ValueError as error:
                 msg = f'cell {index} quadratic reconstruction: {error}'
                 raise ValueError(msg) from error
         return tuple(cells)
+
+    def _equilibrium(self, states: tuple[VesselState, ...]) -> _Equilibrium | None:
+        if not self.taper:
+            return None
+        # A single pressure defines the smooth stationary background across the vessel.
+        # Reconstruct only the difference between the conserved state and this background.
+        try:
+            pressure = self.taper[0].equilibrium_pressure(states[0].area)
+            gauss = tuple(cell.gauss_areas(pressure) for cell in self.taper)
+            faces = tuple(face.wall.area(pressure) for face in self.faces)
+            perturbations = tuple(
+                state.area - (left / 2 + right / 2)
+                for state, (left, right) in zip(states, gauss, strict=True)
+            )
+        except ArithmeticError, ValueError:
+            # A single constant-pressure profile need not lie in every wall's domain.
+            return None
+        return _Equilibrium(pressure, perturbations, faces, gauss)
+
+    def sample(
+        self, states: tuple[VesselState, ...], index: int, position: float, wall: WallLaw
+    ) -> VesselState:
+        """Evaluate the same reconstruction at a probe in cell-relative coordinates."""
+        middle = min(max(index, 1), len(states) - 2)
+        stencil = states[middle - 1], states[middle], states[middle + 1]
+        offset = index - middle + position
+        equilibrium = self._equilibrium(states)
+        if equilibrium is None:
+            return _evaluate(stencil, offset)
+        try:
+            area = wall.area(equilibrium.pressure)
+        except ArithmeticError, ValueError:
+            return _evaluate(stencil, offset)
+        return _evaluate(stencil, offset, _perturbations(equilibrium, middle), area)
 
     def endpoint(
         self, end: VesselEnd, cells: tuple[ReconstructedCell, ...]
@@ -180,6 +244,11 @@ class QuadraticFiniteVolume:
                 )
             )
         return tuple(residuals)
+
+
+def _perturbations(equilibrium: _Equilibrium, middle: int) -> tuple[float, float, float]:
+    values = equilibrium.perturbations
+    return values[middle - 1], values[middle], values[middle + 1]
 
 
 def _gauss_walls(operator: TaperedElasticFiniteVolume, centre: float) -> tuple[WallLaw, WallLaw]:
