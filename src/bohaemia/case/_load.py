@@ -21,6 +21,7 @@ from bohaemia.case._schema import (
     IdealValveInput,
     ImpedanceInput,
     JunctionInput,
+    PeriodicSignal,
     PrescribedInput,
     PressureInitial,
     SquareRootWallInput,
@@ -92,6 +93,9 @@ class NetworkCase:
 
 
 def _signal(value: Signal) -> Callable[[float], float]:
+    if isinstance(value, PeriodicSignal):
+        waveform = _signal(value.knots)
+        return lambda time: waveform(time % value.period_s)
     if not isinstance(value, list):
         constant = float(value)
         return lambda _: constant

@@ -1,0 +1,2319 @@
+{
+  "schema_version": 1,
+  "density_kg_per_m3": 1040.0,
+  "simulation": {
+    "start_time_s": 0,
+    "end_time_s": 8.0,
+    "cfl": 0.8
+  },
+  "nodes": {
+    "0": {
+      "kind": "prescribed_flow",
+      "flow_m3_per_s": {
+        "period_s": 1.0,
+        "knots": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.02193,
+            0.0
+          ],
+          [
+            0.041305,
+            0.000105089
+          ],
+          [
+            0.06068,
+            0.00027323
+          ],
+          [
+            0.080055,
+            0.00040459199999999995
+          ],
+          [
+            0.09943,
+            0.000535952
+          ],
+          [
+            0.118805,
+            0.000567479
+          ],
+          [
+            0.128492,
+            0.000572734
+          ],
+          [
+            0.13818,
+            0.000567479
+          ],
+          [
+            0.157555,
+            0.000535952
+          ],
+          [
+            0.17693,
+            0.000488663
+          ],
+          [
+            0.196305,
+            0.00045188199999999997
+          ],
+          [
+            0.244742,
+            0.00031526600000000003
+          ],
+          [
+            0.322242,
+            0.000178651
+          ],
+          [
+            0.351305,
+            0.000136615
+          ],
+          [
+            0.390055,
+            0.0
+          ],
+          [
+            0.415117,
+            -0.000162888
+          ],
+          [
+            0.437555,
+            -2.10178e-05
+          ],
+          [
+            0.48693,
+            0.0
+          ],
+          [
+            0.515992,
+            5.2544399999999995e-06
+          ],
+          [
+            0.583805,
+            0.0
+          ],
+          [
+            1.0,
+            0.0
+          ]
+        ]
+      }
+    },
+    "1": {
+      "kind": "lossless_junction"
+    },
+    "2": {
+      "kind": "lossless_junction"
+    },
+    "3": {
+      "kind": "lossless_junction"
+    },
+    "4": {
+      "kind": "lossless_junction"
+    },
+    "5": {
+      "kind": "lossless_junction"
+    },
+    "6": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 1810426462.5,
+      "distal_resistance_pa_s_per_m3": 7241705849.900001,
+      "compliance_m3_per_pa": 3.1286590040000004e-11,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000.0
+    },
+    "7": {
+      "kind": "lossless_junction"
+    },
+    "8": {
+      "kind": "lossless_junction"
+    },
+    "9": {
+      "kind": "lossless_junction"
+    },
+    "10": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 1153880920.0,
+      "distal_resistance_pa_s_per_m3": 4615523680.2,
+      "compliance_m3_per_pa": 4.9088315400000005e-11,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000.0
+    },
+    "11": {
+      "kind": "lossless_junction"
+    },
+    "12": {
+      "kind": "lossless_junction"
+    },
+    "13": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 1174863776.7,
+      "distal_resistance_pa_s_per_m3": 4699455106.8,
+      "compliance_m3_per_pa": 4.821160687e-11,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000.0
+    },
+    "14": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 4781305280.3,
+      "distal_resistance_pa_s_per_m3": 19125221121.3,
+      "compliance_m3_per_pa": 1.1846570590000001e-11,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000.0
+    },
+    "15": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 939080951.9000001,
+      "distal_resistance_pa_s_per_m3": 3756323807.7000003,
+      "compliance_m3_per_pa": 6.031649393e-11,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000.0
+    },
+    "16": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 576015963.3000001,
+      "distal_resistance_pa_s_per_m3": 2304063853.4,
+      "compliance_m3_per_pa": 9.833420276000001e-11,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000.0
+    },
+    "17": {
+      "kind": "lossless_junction"
+    },
+    "18": {
+      "kind": "lossless_junction"
+    },
+    "19": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 942390426.4999999,
+      "distal_resistance_pa_s_per_m3": 3769561705.9999995,
+      "compliance_m3_per_pa": 6.010467524e-11,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000.0
+    },
+    "20": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 577939870.8,
+      "distal_resistance_pa_s_per_m3": 2311759483.1,
+      "compliance_m3_per_pa": 9.800685746000002e-11,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000.0
+    },
+    "21": {
+      "kind": "lossless_junction"
+    },
+    "22": {
+      "kind": "lossless_junction"
+    },
+    "23": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 1924300300.3999999,
+      "distal_resistance_pa_s_per_m3": 7697201201.799999,
+      "compliance_m3_per_pa": 2.9435151320000006e-11,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000.0
+    },
+    "24": {
+      "kind": "lossless_junction"
+    },
+    "25": {
+      "kind": "lossless_junction"
+    },
+    "26": {
+      "kind": "lossless_junction"
+    },
+    "27": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 1133218047.3,
+      "distal_resistance_pa_s_per_m3": 4532872189.2,
+      "compliance_m3_per_pa": 4.9983381990000006e-11,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000.0
+    },
+    "28": {
+      "kind": "lossless_junction"
+    },
+    "29": {
+      "kind": "lossless_junction"
+    },
+    "30": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 1197626267.1000001,
+      "distal_resistance_pa_s_per_m3": 4790505068.3,
+      "compliance_m3_per_pa": 4.729528075e-11,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000.0
+    },
+    "31": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 4798622229.2,
+      "distal_resistance_pa_s_per_m3": 19194488916.9,
+      "compliance_m3_per_pa": 1.180381948e-11,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000.0
+    },
+    "32": {
+      "kind": "lossless_junction"
+    },
+    "33": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 24912692207.8,
+      "distal_resistance_pa_s_per_m3": 99650768831.3,
+      "compliance_m3_per_pa": 2.27362302e-12,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000.0
+    },
+    "34": {
+      "kind": "lossless_junction"
+    },
+    "35": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 25558317606.7,
+      "distal_resistance_pa_s_per_m3": 102233270426.7,
+      "compliance_m3_per_pa": 2.2161893200000002e-12,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000.0
+    },
+    "36": {
+      "kind": "lossless_junction"
+    },
+    "37": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 23243370855.3,
+      "distal_resistance_pa_s_per_m3": 92973483421.3,
+      "compliance_m3_per_pa": 2.43691291e-12,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000.0
+    },
+    "38": {
+      "kind": "lossless_junction"
+    },
+    "39": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 23442544272.399998,
+      "distal_resistance_pa_s_per_m3": 93770177089.7,
+      "compliance_m3_per_pa": 2.4162083200000003e-12,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000.0
+    },
+    "40": {
+      "kind": "lossless_junction"
+    },
+    "41": {
+      "kind": "lossless_junction"
+    },
+    "42": {
+      "kind": "lossless_junction"
+    },
+    "43": {
+      "kind": "lossless_junction"
+    },
+    "44": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 334855096.2,
+      "distal_resistance_pa_s_per_m3": 1339420384.8,
+      "compliance_m3_per_pa": 1.6915397489000003e-10,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000.0
+    },
+    "45": {
+      "kind": "lossless_junction"
+    },
+    "46": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 34339350287.199997,
+      "distal_resistance_pa_s_per_m3": 137357401149.0,
+      "compliance_m3_per_pa": 1.64947997e-12,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000.0
+    },
+    "47": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 473332350.9,
+      "distal_resistance_pa_s_per_m3": 1893329403.6,
+      "compliance_m3_per_pa": 1.1966659457000002e-10,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000.0
+    },
+    "48": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 218192533.0,
+      "distal_resistance_pa_s_per_m3": 872770131.9,
+      "compliance_m3_per_pa": 2.5959674129e-10,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000.0
+    },
+    "49": {
+      "kind": "lossless_junction"
+    },
+    "50": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 226281607.50000003,
+      "distal_resistance_pa_s_per_m3": 905126430.1999999,
+      "compliance_m3_per_pa": 2.5031672325e-10,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000.0
+    },
+    "51": {
+      "kind": "lossless_junction"
+    },
+    "52": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 227041378.79999998,
+      "distal_resistance_pa_s_per_m3": 908165515.3,
+      "compliance_m3_per_pa": 2.4947906336000005e-10,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000.0
+    },
+    "53": {
+      "kind": "lossless_junction"
+    },
+    "54": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 2391290071.9,
+      "distal_resistance_pa_s_per_m3": 9565160287.5,
+      "compliance_m3_per_pa": 2.3686825450000002e-11,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000.0
+    },
+    "55": {
+      "kind": "lossless_junction"
+    },
+    "56": {
+      "kind": "lossless_junction"
+    },
+    "57": {
+      "kind": "lossless_junction"
+    },
+    "58": {
+      "kind": "lossless_junction"
+    },
+    "59": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 414555626.7,
+      "distal_resistance_pa_s_per_m3": 1658222507.0,
+      "compliance_m3_per_pa": 1.3663322092e-10,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000.0
+    },
+    "60": {
+      "kind": "lossless_junction"
+    },
+    "61": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 342687217.5,
+      "distal_resistance_pa_s_per_m3": 1370748870.1,
+      "compliance_m3_per_pa": 1.6528795833e-10,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000.0
+    },
+    "62": {
+      "kind": "lossless_junction"
+    },
+    "63": {
+      "kind": "lossless_junction"
+    },
+    "64": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 2452511040.7,
+      "distal_resistance_pa_s_per_m3": 9810044163.0,
+      "compliance_m3_per_pa": 2.3095541510000004e-11,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000.0
+    },
+    "65": {
+      "kind": "lossless_junction"
+    },
+    "66": {
+      "kind": "lossless_junction"
+    },
+    "67": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 2115636908.3000002,
+      "distal_resistance_pa_s_per_m3": 8462547633.200001,
+      "compliance_m3_per_pa": 2.6773058420000002e-11,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000.0
+    },
+    "68": {
+      "kind": "lossless_junction"
+    },
+    "69": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 415797178.2,
+      "distal_resistance_pa_s_per_m3": 1663188712.7000003,
+      "compliance_m3_per_pa": 1.3622524035000002e-10,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000.0
+    },
+    "70": {
+      "kind": "lossless_junction"
+    },
+    "71": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 342869623.5,
+      "distal_resistance_pa_s_per_m3": 1371478494.0,
+      "compliance_m3_per_pa": 1.6520000000000003e-10,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000.0
+    },
+    "72": {
+      "kind": "lossless_junction"
+    },
+    "73": {
+      "kind": "lossless_junction"
+    },
+    "74": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 2453282529.0,
+      "distal_resistance_pa_s_per_m3": 9813130116.1,
+      "compliance_m3_per_pa": 2.3088278610000002e-11,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000.0
+    },
+    "75": {
+      "kind": "lossless_junction"
+    },
+    "76": {
+      "kind": "lossless_junction"
+    },
+    "77": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 2116559027.0,
+      "distal_resistance_pa_s_per_m3": 8466236107.9,
+      "compliance_m3_per_pa": 2.6761394230000002e-11,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000.0
+    }
+  },
+  "vessels": {
+    "aortic_arch_I": {
+      "inlet": "0",
+      "outlet": "1",
+      "length_m": 0.074413765495,
+      "cells": 9,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.0007992290250548773,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.000027766334335
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.0005270514857951162,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.072888592006827
+      }
+    },
+    "brachiocephalic_trunk": {
+      "inlet": "1",
+      "outlet": "2",
+      "length_m": 0.047351277755,
+      "cells": 5,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.00014221108741172721,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.366500961690208
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.00011916085561256916,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.430438875037725
+      }
+    },
+    "aortic_arch_II": {
+      "inlet": "1",
+      "outlet": "3",
+      "length_m": 0.009603836388,
+      "cells": 1,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.0005270514857951162,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.072888592006827
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.000496037604076005,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.0831798622798665
+      }
+    },
+    "subclavian_R_I": {
+      "inlet": "2",
+      "outlet": "4",
+      "length_m": 0.015740629027,
+      "cells": 3,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 7.529515776038907e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.635528266092997
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 5.4821526435526386e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.808692339547644
+      }
+    },
+    "common_carotid_R": {
+      "inlet": "2",
+      "outlet": "5",
+      "length_m": 0.081219358067,
+      "cells": 9,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 6.292894665713978e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.730558021806976
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 3.475818068437802e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.091943230321919
+      }
+    },
+    "vertebral_R": {
+      "inlet": "4",
+      "outlet": "6",
+      "length_m": 0.204453188261,
+      "cells": 21,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 5.601289970210148e-06,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 6.2766953345536844
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "subclavian_R_II": {
+      "inlet": "4",
+      "outlet": "7",
+      "length_m": 0.041118782084,
+      "cells": 5,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 5.4821526435526386e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.808692339547644
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 1.6633479605289173e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.589976798367783
+      }
+    },
+    "axillary_R": {
+      "inlet": "7",
+      "outlet": "8",
+      "length_m": 0.12000204811,
+      "cells": 13,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 1.6633479605289173e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.589976798367783
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 1.3552607654507961e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.727873749752968
+      }
+    },
+    "brachial_R": {
+      "inlet": "8",
+      "outlet": "9",
+      "length_m": 0.223108204635,
+      "cells": 23,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 1.3552607654507961e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.727873749752968
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 1.050099710371551e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.895354816449805
+      }
+    },
+    "radial_R": {
+      "inlet": "9",
+      "outlet": "10",
+      "length_m": 0.300885766109,
+      "cells": 31,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 5.965520024419201e-06,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 6.24085757666803
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "ulnar_R_I": {
+      "inlet": "9",
+      "outlet": "11",
+      "length_m": 0.029756240753999998,
+      "cells": 3,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 6.228094338406237e-06,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 6.2160255634114705
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "common_interosseous_R": {
+      "inlet": "11",
+      "outlet": "12",
+      "length_m": 0.016266065799,
+      "cells": 3,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 2.8892630732461145e-06,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 6.617104437507001
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "ulnar_R_II": {
+      "inlet": "11",
+      "outlet": "13",
+      "length_m": 0.239261629581,
+      "cells": 25,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 6.228094338406237e-06,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 6.2160255634114705
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "posterior_interosseous_R": {
+      "inlet": "12",
+      "outlet": "14",
+      "length_m": 0.230561368515,
+      "cells": 25,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 1.4356324444668492e-06,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 6.9045272740347565
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "external_carotid_R": {
+      "inlet": "5",
+      "outlet": "15",
+      "length_m": 0.06089687742,
+      "cells": 7,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 1.612376663015927e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.611069147194818
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "internal_carotid_R": {
+      "inlet": "5",
+      "outlet": "16",
+      "length_m": 0.132109962786,
+      "cells": 15,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 2.402478489148926e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.339396659339696
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "common_carotid_L": {
+      "inlet": "3",
+      "outlet": "17",
+      "length_m": 0.121319039241,
+      "cells": 13,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 6.292894665713978e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.730558021806976
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 3.475818068437802e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.091943230321919
+      }
+    },
+    "aortic_arch_III": {
+      "inlet": "3",
+      "outlet": "18",
+      "length_m": 0.006978531332,
+      "cells": 1,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.000496037604076005,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.0831798622798665
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.0004740915934406466,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.0908690992356505
+      }
+    },
+    "external_carotid_L": {
+      "inlet": "17",
+      "outlet": "19",
+      "length_m": 0.060897059943,
+      "cells": 7,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 1.612376663015927e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.611069147194818
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "internal_carotid_L": {
+      "inlet": "17",
+      "outlet": "20",
+      "length_m": 0.132110383494,
+      "cells": 15,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 2.402478489148926e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.339396659339696
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "subclavian_L_I": {
+      "inlet": "18",
+      "outlet": "21",
+      "length_m": 0.049384125272,
+      "cells": 5,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 7.529515776038907e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.635528266092997
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 3.804234447969557e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.033327343618715
+      }
+    },
+    "aortic_arch_IV": {
+      "inlet": "18",
+      "outlet": "22",
+      "length_m": 0.043057670133,
+      "cells": 5,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.0004740915934406466,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.0908690992356505
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.000349667116326178,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.144187757017715
+      }
+    },
+    "vertebral_L": {
+      "inlet": "21",
+      "outlet": "23",
+      "length_m": 0.20415380874699998,
+      "cells": 21,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 5.601289970210148e-06,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 6.2766953345536844
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "subclavian_L_II": {
+      "inlet": "21",
+      "outlet": "24",
+      "length_m": 0.041118785899,
+      "cells": 5,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 3.804234447969557e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.033327343618715
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 1.6633479605289173e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.589976798367783
+      }
+    },
+    "axillary_L": {
+      "inlet": "24",
+      "outlet": "25",
+      "length_m": 0.120002137018,
+      "cells": 13,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 1.6633479605289173e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.589976798367783
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 1.3552607654507961e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.727873749752968
+      }
+    },
+    "brachial_L": {
+      "inlet": "25",
+      "outlet": "26",
+      "length_m": 0.2231087827,
+      "cells": 23,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 1.3552607654507961e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.727873749752968
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 1.050099710371551e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.895354816449805
+      }
+    },
+    "radial_L": {
+      "inlet": "26",
+      "outlet": "27",
+      "length_m": 0.310884406105,
+      "cells": 33,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 5.965520024419201e-06,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 6.24085757666803
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "ulnar_L_I": {
+      "inlet": "26",
+      "outlet": "28",
+      "length_m": 0.029755789889000003,
+      "cells": 3,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 6.228094338406237e-06,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 6.2160255634114705
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "common_interosseous_L": {
+      "inlet": "28",
+      "outlet": "29",
+      "length_m": 0.016266062673,
+      "cells": 3,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 2.8892630732461145e-06,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 6.617104437507001
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "ulnar_L_II": {
+      "inlet": "28",
+      "outlet": "30",
+      "length_m": 0.239262158888,
+      "cells": 25,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 6.228094338406237e-06,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 6.2160255634114705
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "posterior_interosseous_L": {
+      "inlet": "29",
+      "outlet": "31",
+      "length_m": 0.230562469653,
+      "cells": 25,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 1.4356324444668492e-06,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 6.9045272740347565
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "thoracic_aorta_I": {
+      "inlet": "22",
+      "outlet": "32",
+      "length_m": 0.009897081257,
+      "cells": 1,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.000349667116326178,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.144187757017715
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.00033743361280455053,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.15076393319758
+      }
+    },
+    "posterior_intercostal_T6_R": {
+      "inlet": "32",
+      "outlet": "33",
+      "length_m": 0.196881098828,
+      "cells": 21,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 6.157521601035997e-06,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 6.222621056728785
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "thoracic_aorta_II": {
+      "inlet": "32",
+      "outlet": "34",
+      "length_m": 0.007880384409,
+      "cells": 1,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.00033743361280455053,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.15076393319758
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.00032784866320282013,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.156161654332484
+      }
+    },
+    "posterior_intercostal_T6_L": {
+      "inlet": "34",
+      "outlet": "35",
+      "length_m": 0.17803021996399998,
+      "cells": 19,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 6.157521601035997e-06,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 6.222621056728785
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "thoracic_aorta_III": {
+      "inlet": "34",
+      "outlet": "36",
+      "length_m": 0.015555917597,
+      "cells": 3,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.00032784866320282013,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.156161654332484
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.00030933329983486057,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.16728218806574
+      }
+    },
+    "posterior_intercostal_T7_R": {
+      "inlet": "36",
+      "outlet": "37",
+      "length_m": 0.20156034468200001,
+      "cells": 21,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 7.547676350249477e-06,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 6.102094720728502
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "thoracic_aorta_IV": {
+      "inlet": "36",
+      "outlet": "38",
+      "length_m": 0.005327048648,
+      "cells": 1,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.00030933329983486057,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.16728218806574
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.00030311649783404653,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.171245312969473
+      }
+    },
+    "posterior_intercostal_T7_L": {
+      "inlet": "38",
+      "outlet": "39",
+      "length_m": 0.18517624169600003,
+      "cells": 19,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 7.547676350249477e-06,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 6.102094720728502
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "thoracic_aorta_V": {
+      "inlet": "38",
+      "outlet": "40",
+      "length_m": 0.12156074647100001,
+      "cells": 13,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.00030311649783404653,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.171245312969473
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.0001784028074918516,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.2959933304302
+      }
+    },
+    "thoracic_aorta_VI": {
+      "inlet": "40",
+      "outlet": "41",
+      "length_m": 0.003247666735,
+      "cells": 1,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.0001784028074918516,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.2959933304302
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.0001764754732027737,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.299097254949079
+      }
+    },
+    "celiac_trunk": {
+      "inlet": "41",
+      "outlet": "42",
+      "length_m": 0.016823833364,
+      "cells": 3,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 3.525610258275251e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.082644415281877
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 3.2420919674613365e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.1377640947852266
+      }
+    },
+    "abdominal_aorta_I": {
+      "inlet": "41",
+      "outlet": "43",
+      "length_m": 0.013988434469,
+      "cells": 3,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.0001764754732027737,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.299097254949079
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.00016829364807368906,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.312974018553162
+      }
+    },
+    "common_hepatic": {
+      "inlet": "42",
+      "outlet": "44",
+      "length_m": 0.066554552251,
+      "cells": 7,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 2.2667684582796435e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.379007271122758
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "splenic_I": {
+      "inlet": "42",
+      "outlet": "45",
+      "length_m": 0.003948745048000001,
+      "cells": 1,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 1.4750119666999808e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.67116013499386
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "left_gastric": {
+      "inlet": "45",
+      "outlet": "46",
+      "length_m": 0.092866914136,
+      "cells": 11,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 7.131491839022864e-06,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 6.136244084565012
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "splenic_II": {
+      "inlet": "45",
+      "outlet": "47",
+      "length_m": 0.064402741833,
+      "cells": 7,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 1.4750119666999808e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.67116013499386
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "superior_mesenteric": {
+      "inlet": "43",
+      "outlet": "48",
+      "length_m": 0.216398323794,
+      "cells": 23,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 4.842582314738344e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.8823415841244575
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "abdominal_aorta_II": {
+      "inlet": "43",
+      "outlet": "49",
+      "length_m": 0.0043191256350000005,
+      "cells": 1,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.00016829364807368906,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.312974018553162
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.00016580663121174312,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.317432348382852
+      }
+    },
+    "renal_L": {
+      "inlet": "49",
+      "outlet": "50",
+      "length_m": 0.021836535023,
+      "cells": 3,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 2.305344423315521e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.367503459971556
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "abdominal_aorta_III": {
+      "inlet": "49",
+      "outlet": "51",
+      "length_m": 0.011977282679000001,
+      "cells": 3,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.00016580663121174312,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.317432348382852
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.000159006787004304,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.330250782667162
+      }
+    },
+    "renal_R": {
+      "inlet": "51",
+      "outlet": "52",
+      "length_m": 0.037717424902,
+      "cells": 5,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 3.01395003212707e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.186289741381964
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "abdominal_aorta_IV": {
+      "inlet": "51",
+      "outlet": "53",
+      "length_m": 0.054089376626999995,
+      "cells": 7,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.000159006787004304,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.330250782667162
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.00013007191513103312,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.397737400843292
+      }
+    },
+    "inferior_mesenteric": {
+      "inlet": "53",
+      "outlet": "54",
+      "length_m": 0.09023854354199999,
+      "cells": 11,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 1.3558872462754756e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.727565498678571
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "abdominal_aorta_V": {
+      "inlet": "53",
+      "outlet": "55",
+      "length_m": 0.042224742038,
+      "cells": 5,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.00013007191513103312,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.397737400843292
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 0.0001095019803421203,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.463938074938394
+      }
+    },
+    "common_iliac_R": {
+      "inlet": "55",
+      "outlet": "56",
+      "length_m": 0.076428563993,
+      "cells": 9,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 6.357993458837969e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.724898252253695
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 5.258191907754927e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.833118576703289
+      }
+    },
+    "common_iliac_L": {
+      "inlet": "55",
+      "outlet": "57",
+      "length_m": 0.07403801835200001,
+      "cells": 9,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 6.357993458837969e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.724898252253695
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 5.258191907754927e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 4.833118576703289
+      }
+    },
+    "external_iliac_R": {
+      "inlet": "56",
+      "outlet": "58",
+      "length_m": 0.10221063401700001,
+      "cells": 11,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 3.583943556755585e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.071944925110793
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 3.194912078265785e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.147474932452078
+      }
+    },
+    "internal_iliac_R": {
+      "inlet": "56",
+      "outlet": "59",
+      "length_m": 0.07250942087000001,
+      "cells": 9,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 2.495291182855027e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.313627433902582
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "femoral_R_I": {
+      "inlet": "58",
+      "outlet": "60",
+      "length_m": 0.031591224433,
+      "cells": 5,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 3.194912078265785e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.147474932452078
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 3.104838025513761e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.166475780212743
+      }
+    },
+    "profunda_femoris_R": {
+      "inlet": "60",
+      "outlet": "61",
+      "length_m": 0.238393724757,
+      "cells": 25,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 1.4447134701448611e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.685104173811683
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "femoral_R_II": {
+      "inlet": "60",
+      "outlet": "62",
+      "length_m": 0.319285322895,
+      "cells": 33,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 3.104838025513761e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.166475780212743
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 2.2667684582796435e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.379007271122758
+      }
+    },
+    "popliteal_R_I": {
+      "inlet": "62",
+      "outlet": "63",
+      "length_m": 0.132029022862,
+      "cells": 15,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 2.2667684582796435e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.379007271122758
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 1.761147839261521e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.551161878472665
+      }
+    },
+    "anterior_tibial_R": {
+      "inlet": "63",
+      "outlet": "64",
+      "length_m": 0.386215673348,
+      "cells": 39,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 4.273369282707716e-06,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 6.42393322885686
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "popliteal_R_II": {
+      "inlet": "63",
+      "outlet": "65",
+      "length_m": 0.008797428856000001,
+      "cells": 1,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 1.761147839261521e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.551161878472665
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 1.72972149800617e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.563406169241557
+      }
+    },
+    "tibiofibular_trunk_R": {
+      "inlet": "65",
+      "outlet": "66",
+      "length_m": 0.036162676639,
+      "cells": 5,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 1.72972149800617e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.563406169241557
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "posterior_tibial_R": {
+      "inlet": "66",
+      "outlet": "67",
+      "length_m": 0.38288485157200003,
+      "cells": 39,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 4.7479706889385384e-06,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 6.367937887148554
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "external_iliac_L": {
+      "inlet": "57",
+      "outlet": "68",
+      "length_m": 0.10221067930500001,
+      "cells": 11,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 3.583943556755585e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.071944925110793
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 3.194912078265785e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.147474932452078
+      }
+    },
+    "internal_iliac_L": {
+      "inlet": "57",
+      "outlet": "69",
+      "length_m": 0.07250939240700001,
+      "cells": 9,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 2.495291182855027e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.313627433902582
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "femoral_L_I": {
+      "inlet": "68",
+      "outlet": "70",
+      "length_m": 0.031591223553,
+      "cells": 5,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 3.194912078265785e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.147474932452078
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 3.1048380274890216e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.166475779789252
+      }
+    },
+    "profunda_femoris_L": {
+      "inlet": "70",
+      "outlet": "71",
+      "length_m": 0.238393754787,
+      "cells": 25,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 1.4447134701448611e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.685104173811683
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "femoral_L_II": {
+      "inlet": "70",
+      "outlet": "72",
+      "length_m": 0.319285318272,
+      "cells": 33,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 3.1048380274890216e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.166475779789252
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 2.2667684582796435e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.379007271122758
+      }
+    },
+    "popliteal_L_I": {
+      "inlet": "72",
+      "outlet": "73",
+      "length_m": 0.132028085435,
+      "cells": 15,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 2.2667684582796435e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.379007271122758
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 1.761147894304834e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.551161857210084
+      }
+    },
+    "anterior_tibial_L": {
+      "inlet": "73",
+      "outlet": "74",
+      "length_m": 0.38621640577500005,
+      "cells": 39,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 4.273369282707716e-06,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 6.42393322885686
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "popliteal_L_II": {
+      "inlet": "73",
+      "outlet": "75",
+      "length_m": 0.008797382358,
+      "cells": 1,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 1.761147894304834e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.551161857210084
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      },
+      "outlet_wall": {
+        "kind": "square_root",
+        "reference_area_m2": 1.72972149800617e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.563406169241557
+      }
+    },
+    "tibiofibular_trunk_L": {
+      "inlet": "75",
+      "outlet": "76",
+      "length_m": 0.036163640340000004,
+      "cells": 5,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 1.72972149800617e-05,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 5.563406169241557
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    },
+    "posterior_tibial_L": {
+      "inlet": "76",
+      "outlet": "77",
+      "length_m": 0.38288464762700003,
+      "cells": 39,
+      "wall": {
+        "kind": "square_root",
+        "reference_area_m2": 4.7479706889385384e-06,
+        "reference_pressure_pa": 10000.0,
+        "reference_wave_speed_m_per_s": 6.367937887148554
+      },
+      "friction": {
+        "dynamic_viscosity_pa_s": 0.004,
+        "profile_exponent": 2
+      },
+      "initial": {
+        "pressure_pa": 10000.0,
+        "flow_m3_per_s": 0
+      }
+    }
+  },
+  "probes": {
+    "aortic_arch_I": {
+      "vessel": "aortic_arch_I",
+      "position_m": 0.0372068827475
+    },
+    "common_carotid_R": {
+      "vessel": "common_carotid_R",
+      "position_m": 0.0406096790335
+    },
+    "radial_R": {
+      "vessel": "radial_R",
+      "position_m": 0.1504428830545
+    },
+    "posterior_interosseous_R": {
+      "vessel": "posterior_interosseous_R",
+      "position_m": 0.1152806842575
+    },
+    "internal_carotid_R": {
+      "vessel": "internal_carotid_R",
+      "position_m": 0.066054981393
+    },
+    "thoracic_aorta_III": {
+      "vessel": "thoracic_aorta_III",
+      "position_m": 0.0077779587985
+    },
+    "renal_R": {
+      "vessel": "renal_R",
+      "position_m": 0.018858712451
+    },
+    "abdominal_aorta_V": {
+      "vessel": "abdominal_aorta_V",
+      "position_m": 0.021112371019
+    },
+    "common_iliac_R": {
+      "vessel": "common_iliac_R",
+      "position_m": 0.0382142819965
+    },
+    "internal_iliac_R": {
+      "vessel": "internal_iliac_R",
+      "position_m": 0.036254710435000004
+    },
+    "femoral_R_II": {
+      "vessel": "femoral_R_II",
+      "position_m": 0.1596426614475
+    },
+    "anterior_tibial_R": {
+      "vessel": "anterior_tibial_R",
+      "position_m": 0.193107836674
+    }
+  }
+}

@@ -19,6 +19,7 @@ nav = [
         { "Cardiac waveform benchmark" = "cardiac-benchmark.md" },
     ] },
     { "Network cases" = "network-cases.md" },
+    { "ADAN56 benchmark" = "adan56.md" },
     { "References" = "references.md" },
 ]
 extra_css = ["assets/theme.css", "assets/pulse.css"]

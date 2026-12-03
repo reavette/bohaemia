@@ -1,0 +1,314 @@
+# ruff: noqa: INP001
+"""Build the published ADAN56 network from the archived mesh and inflow tables."""
+
+import json
+from argparse import ArgumentParser
+from bisect import bisect_right
+from hashlib import sha256
+from math import ceil, exp, fsum, isfinite, pi, sqrt
+from pathlib import Path
+from typing import Literal
+from zipfile import ZipFile
+
+from bohaemia.case._json import StrictDocument, read_document
+from bohaemia.case.results import CaseResult
+
+SOURCE = Path(__file__).resolve().parents[1] / 'assets' / 'adan56'
+PROBES = (
+    'aortic_arch_I',
+    'thoracic_aorta_III',
+    'abdominal_aorta_V',
+    'common_carotid_R',
+    'renal_R',
+    'common_iliac_R',
+    'internal_carotid_R',
+    'radial_R',
+    'internal_iliac_R',
+    'posterior_interosseous_R',
+    'femoral_R_II',
+    'anterior_tibial_R',
+)
+DENSITY = 1040.0
+DIASTOLIC_PRESSURE = 10_000.0
+YOUNG_MODULUS = 225_000.0
+CM_TO_M = 0.01
+ML_TO_M3 = 1e-6
+CGS_RESISTANCE_TO_SI = 1e5
+CGS_COMPLIANCE_TO_SI = 1e-5
+SOURCE_DOI = '10.6084/m9.figshare.1586944.v1'
+ARCHIVE_SHA256 = 'd556b5d247e47db79707f5f3bd51934567f6d1b9f784e95d9774f0efb50c5723'
+REFERENCE_START_S = 9.0
+REFERENCE_STRIDE = 5  # Retain every fifth 1 ms sample from the final published beat.
+QUANTITIES = ('pressure_pa', 'flow_m3_per_s')
+
+
+class _PublishedProbe(StrictDocument):
+    pressure_pa: list[float]
+    flow_m3_per_s: list[float]
+
+
+class _PublishedReference(StrictDocument):
+    schema_version: Literal[1]
+    source_doi: str
+    source_method: str
+    source_cycle_start_s: float
+    time_s: list[float]
+    probes: dict[str, _PublishedProbe]
+
+
+def _wall(radius_cm: float) -> dict[str, float | str]:
+    thickness_ratio = 0.2802 * exp(-5.053 * radius_cm) + 0.1324 * exp(-0.1114 * radius_cm)
+    return {
+        'kind': 'square_root',
+        'reference_area_m2': pi * (radius_cm * CM_TO_M) ** 2,
+        'reference_pressure_pa': DIASTOLIC_PRESSURE,
+        'reference_wave_speed_m_per_s': sqrt(2 * YOUNG_MODULUS * thickness_ratio / (3 * DENSITY)),
+    }
+
+
+def _inflow() -> list[list[float]]:
+    return [
+        [time, flow * ML_TO_M3]
+        for time, flow in (
+            map(float, line.split())
+            for line in (SOURCE / 'inflow.txt').read_text(encoding='utf-8').splitlines()
+        )
+    ]
+
+
+def case_document(
+    *, maximum_cell_width_m: float, cfl: float, duration_s: float
+) -> dict[str, object]:
+    """Convert the Boileau et al. tables to the version 1 network case format in SI."""
+    if not isfinite(maximum_cell_width_m) or maximum_cell_width_m <= 0:
+        msg = 'maximum cell width must be positive and finite'
+        raise ValueError(msg)
+
+    knots = _inflow()
+    nodes: dict[str, dict[str, object]] = {
+        '0': {
+            'kind': 'prescribed_flow',
+            'flow_m3_per_s': {'period_s': knots[-1][0], 'knots': knots},
+        },
+    }
+    vessels: dict[str, dict[str, object]] = {}
+    probes = {}
+    for row in (SOURCE / 'mesh.txt').read_text(encoding='utf-8').splitlines():
+        _, inlet, outlet, *parameters, name = row.split()
+        length_cm, inlet_radius, outlet_radius, r1, r2, compliance = map(float, parameters)
+        length = length_cm * CM_TO_M
+        # An odd number of cells puts every published midpoint at a cell centre.
+        cells = 2 * ceil((length / maximum_cell_width_m - 1) / 2) + 1
+        vessel: dict[str, object] = {
+            'inlet': inlet,
+            'outlet': outlet,
+            'length_m': length,
+            'cells': cells,
+            'wall': _wall(inlet_radius),
+            'friction': {'dynamic_viscosity_pa_s': 0.004, 'profile_exponent': 2},
+            'initial': {'pressure_pa': DIASTOLIC_PRESSURE, 'flow_m3_per_s': 0},
+        }
+        if inlet_radius != outlet_radius:
+            vessel['outlet_wall'] = _wall(outlet_radius)
+        nodes.setdefault(inlet, {'kind': 'lossless_junction'})
+        if r1 > 0:
+            nodes[outlet] = {
+                'kind': 'windkessel',
+                'proximal_resistance_pa_s_per_m3': r1 * CGS_RESISTANCE_TO_SI,
+                'distal_resistance_pa_s_per_m3': r2 * CGS_RESISTANCE_TO_SI,
+                'compliance_m3_per_pa': compliance * CGS_COMPLIANCE_TO_SI,
+                'distal_pressure_pa': 0,
+                'initial_capacitor_pressure_pa': DIASTOLIC_PRESSURE,
+            }
+        else:
+            nodes.setdefault(outlet, {'kind': 'lossless_junction'})
+        if name in PROBES:
+            probes[name] = {'vessel': name, 'position_m': length / 2}
+        vessels[name] = vessel
+
+    return {
+        'schema_version': 1,
+        'density_kg_per_m3': DENSITY,
+        'simulation': {'start_time_s': 0, 'end_time_s': duration_s, 'cfl': cfl},
+        'nodes': nodes,
+        'vessels': vessels,
+        'probes': probes,
+    }
+
+
+def published_reference(archive: Path) -> dict[str, object]:
+    """Extract the final published FVM beat in SI, sampled every 5 ms."""
+    with archive.open('rb') as source:
+        if sha256(source.read()).hexdigest() != ARCHIVE_SHA256:
+            msg = 'expected the original version 1 ADAN56 archive from Figshare'
+            raise ValueError(msg)
+    with ZipFile(archive) as zipped:
+        pressure, flow = (
+            _last_cycle(zipped.read(f'Benchmark6_ADAN56/NumData/FVM_{name}.txt'))
+            for name in ('P', 'Q')
+        )
+    times = [round(row[0] - REFERENCE_START_S, 3) for row in pressure]
+    if [row[0] for row in pressure] != [row[0] for row in flow]:
+        msg = 'pressure and flow reference clocks differ'
+        raise ValueError(msg)
+    return {
+        'schema_version': 1,
+        'source_doi': SOURCE_DOI,
+        'source_method': 'FVM',
+        'source_cycle_start_s': REFERENCE_START_S,
+        'time_s': times,
+        'probes': {
+            name: {
+                'pressure_pa': [row[i] * 1000 for row in pressure],
+                'flow_m3_per_s': [row[i] * ML_TO_M3 for row in flow],
+            }
+            for i, name in enumerate(PROBES, start=1)
+        },
+    }
+
+
+def _last_cycle(data: bytes) -> list[list[float]]:
+    rows = (list(map(float, line.split())) for line in data.splitlines())
+    retained = [row for row in rows if REFERENCE_START_S <= row[0] < REFERENCE_START_S + 1]
+    return retained[::REFERENCE_STRIDE]
+
+
+def _linear(times: list[float], values: list[float], time: float) -> float:
+    right = bisect_right(times, time)
+    if right == len(times):
+        return values[-1]
+    left = right - 1
+    weight = (time - times[left]) / (times[right] - times[left])
+    return (1 - weight) * values[left] + weight * values[right]
+
+
+def _errors(time: list[float], reference: list[float], simulated: list[float]) -> dict[str, float]:
+    peak_ref = max(range(len(reference)), key=reference.__getitem__)
+    peak_sim = max(range(len(simulated)), key=simulated.__getitem__)
+    rms = _rms(reference, simulated)
+    pulse_height = max(reference) - min(reference)
+    return {
+        'rms': rms,
+        'rms_over_reference_range': rms / pulse_height,
+        'peak_amplitude_error': simulated[peak_sim] - reference[peak_ref],
+        'peak_time_error_s': time[peak_sim] - time[peak_ref],
+    }
+
+
+def _rms(left: list[float], right: list[float]) -> float:
+    return sqrt(fsum((a - b) ** 2 for a, b in zip(left, right, strict=True)) / len(left))
+
+
+def _waveforms(result: CaseResult, phase: list[float], start: float) -> dict[str, _PublishedProbe]:
+    waveforms = {}
+    for name in PROBES:
+        columns = {}
+        for field in QUANTITIES:
+            values = [getattr(sample, field) for sample in result.probes[name].samples]
+            columns[field] = [_linear(result.time_s, values, start + t) for t in phase]
+        waveforms[name] = _PublishedProbe.model_validate(columns)
+    return waveforms
+
+
+def _waveform_rms(
+    left: dict[str, _PublishedProbe],
+    right: dict[str, _PublishedProbe],
+) -> dict[str, dict[str, float]]:
+    return {
+        name: {
+            field: _rms(getattr(left[name], field), getattr(right[name], field))
+            for field in QUANTITIES
+        }
+        for name in PROBES
+    }
+
+
+def _summarise(result: CaseResult, reference: _PublishedReference) -> dict[str, object]:
+    time = reference.time_s
+    start = result.time_s[-1] - 1
+    if start - 1 < result.time_s[0]:
+        msg = 'at least two complete beats are required for the periodicity comparison'
+        raise ValueError(msg)
+    waveforms = _waveforms(result, time, start)
+    previous = _waveforms(result, time, start - 1)
+    return {
+        'accepted_steps': result.accepted_steps,
+        'cycle_start_s': start,
+        'arterial_volume_residual_m3': result.conservation.arteries.residual_m3,
+        'maximum_junction_residual_m3': max(
+            map(abs, result.conservation.junction_residual_m3.values())
+        ),
+        'periodicity_rms_si': _waveform_rms(waveforms, previous),
+        'published_errors_si': {
+            name: {
+                field: _errors(
+                    time, getattr(reference.probes[name], field), getattr(waveforms[name], field)
+                )
+                for field in QUANTITIES
+            }
+            for name in PROBES
+        },
+    }
+
+
+def compare(coarse: CaseResult, fine: CaseResult, lower_cfl: CaseResult) -> dict[str, object]:
+    """Compare periodic literature waveforms and isolate spatial and temporal refinement."""
+    reference = read_document(_PublishedReference, SOURCE / 'fvm-reference.json')
+    time = reference.time_s
+    coarse_final = _waveforms(coarse, time, coarse.time_s[-1] - 1)
+    fine_final = _waveforms(fine, time, fine.time_s[-1] - 1)
+    return {
+        'schema_version': 1,
+        'time_s': time,
+        'coarse_grid': _summarise(coarse, reference),
+        'fine_grid': _summarise(fine, reference),
+        'spatial_change_final_beat_rms_si': _waveform_rms(coarse_final, fine_final),
+        'temporal_change_first_beat_rms_si': _waveform_rms(
+            _waveforms(coarse, time, 0),
+            _waveforms(lower_cfl, time, 0),
+        ),
+        'fine_grid_probes_si': {name: probe.model_dump() for name, probe in fine_final.items()},
+    }
+
+
+def main() -> None:
+    """Create case inputs, extract published traces and compare solved outputs."""
+    parser = ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest='command', required=True)
+    case = commands.add_parser('case')
+    case.add_argument('output', type=Path)
+    case.add_argument('--maximum-cell-width-m', type=float, default=0.01)
+    case.add_argument('--cfl', type=float, default=0.8)
+    case.add_argument('--duration-s', type=float, default=8.0)
+    extract = commands.add_parser('reference')
+    extract.add_argument('archive', type=Path)
+    extract.add_argument('output', type=Path)
+    report = commands.add_parser('compare')
+    report.add_argument('coarse', type=Path)
+    report.add_argument('fine', type=Path)
+    report.add_argument('lower_cfl', type=Path)
+    report.add_argument('output', type=Path)
+    arguments = parser.parse_args()
+    if arguments.command == 'reference':
+        data = published_reference(arguments.archive)
+    elif arguments.command == 'compare':
+        data = compare(
+            *(
+                CaseResult.model_validate_json(path.read_bytes())
+                for path in (arguments.coarse, arguments.fine, arguments.lower_cfl)
+            )
+        )
+    else:
+        data = case_document(
+            maximum_cell_width_m=arguments.maximum_cell_width_m,
+            cfl=arguments.cfl,
+            duration_s=arguments.duration_s,
+        )
+    arguments.output.parent.mkdir(exist_ok=True, parents=True)
+    arguments.output.write_text(
+        json.dumps(data, indent=2, allow_nan=False) + '\n', encoding='utf-8'
+    )
+
+
+if __name__ == '__main__':
+    main()

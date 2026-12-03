@@ -4,7 +4,7 @@ from itertools import pairwise
 from math import isfinite
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BeforeValidator, Field
+from pydantic import AfterValidator, BeforeValidator, Field, model_validator
 from pydantic.json_schema import SkipJsonSchema  # noqa: TC002
 
 from bohaemia.case._json import StrictDocument
@@ -33,7 +33,23 @@ def _ordered_knots(knots: list[list[float]]) -> list[list[float]]:
 
 type Identifier = Annotated[str, Field(min_length=1, pattern=r'\S'), AfterValidator(_nonblank)]
 type Knot = Annotated[list[float], Field(min_length=2, max_length=2)]
-type Signal = float | Annotated[list[Knot], Field(min_length=1), AfterValidator(_ordered_knots)]
+type Knots = Annotated[list[Knot], Field(min_length=1), AfterValidator(_ordered_knots)]
+
+
+class PeriodicSignal(StrictDocument):
+    period_s: Annotated[float, Field(gt=0)]
+    knots: Knots
+
+    @model_validator(mode='after')
+    def check_period(self) -> PeriodicSignal:
+        """Require knots covering one complete period."""
+        if self.knots[0][0] != 0 or self.knots[-1][0] != self.period_s:
+            msg = 'periodic signal knots must start at zero and end at period_s'
+            raise ValueError(msg)
+        return self
+
+
+type Signal = float | Knots | PeriodicSignal
 
 
 class _ReferenceWallInput(StrictDocument):

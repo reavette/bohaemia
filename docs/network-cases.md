@@ -113,6 +113,10 @@ constant, or an array of `[time, value]` pairs with strictly increasing
 times in seconds. Between knots the solver interpolates linearly. Before
 the first knot or after the last knot it holds the nearest endpoint value.
 The knots use the same physical clock as `start_time_s` and `end_time_s`.
+To repeat an entire waveform, supply an object containing `period_s` and
+`knots`. These knots span one period from zero to `period_s`.
+The solver samples them at the physical time modulo the period, as in
+the [ADAN56 inlet](adan56.md).
 
 ### Ventricular inlet
 

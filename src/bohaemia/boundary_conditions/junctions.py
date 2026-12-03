@@ -1,7 +1,7 @@
 """Lossless characteristic coupling at subcritical arterial junctions."""
 
 from dataclasses import dataclass
-from math import fsum, isfinite
+from math import fsum, isfinite, nextafter, sqrt
 from sys import float_info
 from typing import TYPE_CHECKING, NamedTuple
 
@@ -11,6 +11,7 @@ from bohaemia.boundary_conditions._subcritical import (
     subcritical_speed,
 )
 from bohaemia.vessel.characteristics import VesselEnd
+from bohaemia.vessel.wall import SquareRootWallLaw
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -74,6 +75,7 @@ class _PressureBranch:
     upper: _PressureSample
     sample: Callable[[float], _PressureSample | None]
     reference_speed: float
+    pressure_to_shift: Callable[[float], float] | None = None
 
     @property
     def outward_sign(self) -> int:
@@ -91,6 +93,15 @@ class _PressureBranch:
             return lower.state
         if pressure == upper.pressure:
             return upper.state
+        if self.pressure_to_shift is not None:
+            exact = self.sample(self.pressure_to_shift(pressure))
+            if exact is not None:
+                return exact.state
+        return self._bisect_pressure(pressure, lower, upper)
+
+    def _bisect_pressure(
+        self, pressure: float, lower: _PressureSample, upper: _PressureSample
+    ) -> VesselState:
         lower_shift, upper_shift = lower.shift, upper.shift
         for _ in range(_ROOT_STEPS):
             shift = (lower_shift + upper_shift) / 2
@@ -115,6 +126,46 @@ class _PressureBranch:
         return min((lower, upper), key=lambda item: abs(item.pressure - pressure)).state
 
 
+def _square_root_inverse(
+    origin: _PressureSample,
+    speed: float,
+    density: float,
+    end: VesselEnd,
+) -> Callable[[float], float]:
+    # In units of rho*c_i², the total pressure increment is b*x + (5/8)*x².
+    sign = 1 if end is VesselEnd.INLET else -1
+    linear = 1 + sign * origin.state.velocity / speed
+    scale = density * speed * speed
+
+    def invert(pressure: float) -> float:
+        change = (pressure - origin.pressure) / scale
+        discriminant = linear * linear + 2.5 * change
+        return 2 * change / (linear + sqrt(max(0.0, discriminant)))
+
+    return invert
+
+
+def _square_root_limits(
+    sample: Callable[[float], _PressureSample | None],
+    origin: _PressureSample,
+    speed: float,
+    end: VesselEnd,
+) -> tuple[_PressureSample, _PressureSample]:
+    sign = 1 if end is VesselEnd.INLET else -1
+    mach = sign * origin.state.velocity / speed
+    lower, upper = -(1 + mach) / 1.25, (1 - mach) / 0.75
+
+    def near_sonic(limit: float, direction: int) -> _PressureSample:
+        for _ in range(8):
+            limit = nextafter(limit, 0.0)
+            candidate = sample(limit)
+            if candidate is not None:
+                return candidate
+        return _branch_limit(sample, origin, direction)
+
+    return near_sonic(lower, -1), near_sonic(upper, 1)
+
+
 def _pressure_branch(endpoint: JunctionEndpoint) -> _PressureBranch:
     wall = endpoint.operator.wall
     interior = endpoint.state
@@ -134,6 +185,10 @@ def _pressure_branch(endpoint: JunctionEndpoint) -> _PressureBranch:
     if origin is None:
         msg = 'interior total pressure must be finite'
         raise ValueError(msg)
+    if isinstance(wall, SquareRootWallLaw) and 0 < wall.density * speed * speed < float_info.max:
+        lower, upper = _square_root_limits(sample, origin, speed, endpoint.end)
+        inverse = _square_root_inverse(origin, speed, wall.density, endpoint.end)
+        return _PressureBranch(endpoint, origin, lower, upper, sample, speed, inverse)
     return _PressureBranch(
         endpoint,
         origin,
