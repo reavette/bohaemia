@@ -8,19 +8,9 @@ contract for the future Rust reader. Two examples are available as
 example starts a single beat from the normal case’s cold state in the
 [cardiac waveform benchmark](cardiac-benchmark.md).
 
-```sh
-task case:run -- examples/prescribed-flow.json
-task case:run -- examples/ventricular-inlet.json
-task case:schema
-```
-
-In Python, `bohaemia.case.load_case(path)` returns a `NetworkCase` with the
-solver, initial snapshot, final time and named probes. Calling `case.solve()`
-yields the initial snapshot followed by each accepted step. The Task entry
-point runs the case to its final time and reports the number of steps.
-The schema command prints the document structure and field constraints for
-other readers. Connectivity and numerical validity are checked when building
-the solver.
+See [Run the solver](solver.md) for the Task workflow and
+[Python API](python-api.md) for loading a case in a script. The
+`task case:schema` command prints the version 1 JSON Schema.
 
 ## Units and time
 
@@ -164,59 +154,5 @@ equal to the vessel length selects the outlet.
 
 ## Network results
 
-```sh
-task case:run -- examples/ventricular-inlet.json --output results.json --sample-intervals 160
-```
-
-The version 1 result has a common `time_s` array in physical seconds. The
-requested number of equal intervals spans the case start and end times,
-with both ends included. Each probe, ventricular inlet and Windkessel has one
-sample per output time. The Python equivalent is
-`bohaemia.case.results.record_case(case, sample_intervals=160)`.
-
-First-order runs use the adjacent cell average and interpolate area and flow
-linearly in time between accepted steps. Third-order runs take an accepted
-step to each output time and evaluate the cell polynomial at the probe.
-A probe exactly on an interior face uses the downstream cell.
-Diameter follows from the circular-equivalent area and the mean
-axial velocity is flow divided by area. The wall law gives pressure at
-the sampled area. The Kelvin–Voigt contribution uses the area change
-over a first-order step and the reconstructed axial flow gradient at
-the sample time in third order.
-
-Probes on resolved external faces use the characteristic boundary state,
-including its elastic pressure and flow. A junction probe uses the cell
-on the specified vessel’s side of the junction. In first-order runs,
-resolved face states and valve flows are held over the step that used them.
-At a shared step boundary the next step supplies these quantities, and the
-final sample uses the last accepted step. In third-order runs, resolved
-external face states are evaluated at the sample time.
-
-Ventricular volume and valve opening fractions are interpolated on the
-same clock. Chamber pressure follows from that time and volume. The
-ventricular trace and a probe on the aortic inlet face share the resolved
-aortic root pressure and velocity. In third-order runs, the solver
-locates ideal valve switches at zero pressure drop and dynamic valve
-events at an opening fraction of 0.5. First-order runs interpolate each
-crossing of half opening on the adaptive grid. Windkessel samples give the
-capacitor pressure, outlet inflow and distal resistor flow. The inflow is
-held over a first-order step and evaluated at the sample time in a third-order run.
-
-For a zero-duration case the report has one initial sample. Face probes
-use the initial adjacent cell average or reconstructed face state,
-according to the integration order. Aortic root pressure and velocity and
-Windkessel inflow are `null`.
-
-The conservation report integrates each accepted flow over its own
-timestep. It gives the storage change, cumulative signed inflow and
-outflow, and the residual Δstorage − inflow + outflow in m³ for each
-vessel, the arterial network and each ventricle. The arterial network
-balance uses its exterior flows. Each Windkessel balance records the
-compliance storage change and the integrated proximal and distal flows.
-The third-order solver uses the Runge–Kutta stage weights for those
-flows. First-order integration uses the exact capacitor solution with
-constant inflow on each accepted step. The whole-network balance includes
-the arterial, ventricular and Windkessel storage changes. Its exterior flows
-include prescribed arterial inflow, atrial inflow, terminal impedance outflow
-and Windkessel distal outflow. The junction residuals give cumulative
-inflow minus outflow at internal junctions.
+See [Results and diagnostics](network-results.md) for the output clock,
+probe measurements and volume balances.
