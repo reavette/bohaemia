@@ -63,6 +63,12 @@ tasks:
     cmds:
       - uv run --locked python -m bohaemia.case {{.CLI_ARGS}}
 
+  case:schema:
+    desc: Print the version 1 network case JSON Schema
+    silent: true
+    cmds:
+      - uv run --locked python -m bohaemia.case --schema
+
   docs:build:
     desc: Build the documentation site and fail on validation warnings
     deps: [docs:stage-assets]

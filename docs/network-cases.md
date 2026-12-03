@@ -11,12 +11,16 @@ example starts a single beat from the normal case’s cold state in the
 ```sh
 task case:run -- examples/prescribed-flow.json
 task case:run -- examples/ventricular-inlet.json
+task case:schema
 ```
 
 In Python, `bohaemia.case.load_case(path)` returns a `NetworkCase` with the
 solver, initial snapshot, final time and named probes. Calling `case.solve()`
 yields the initial snapshot followed by each accepted step. The Task entry
 point runs the case to its final time and reports the number of steps.
+The schema command prints the document structure and field constraints for
+other readers. Connectivity and numerical validity are checked when building
+the solver.
 
 ## Units and time
 

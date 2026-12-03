@@ -1,4 +1,5 @@
 import json
+import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -6,6 +7,7 @@ import pytest
 
 from bohaemia.boundary_conditions import NetworkInlet
 from bohaemia.case import CaseFormatError, Probe, load_case
+from bohaemia.case.__main__ import main
 from bohaemia.discretisation import TaperedElasticFiniteVolume
 from bohaemia.vessel import VesselState
 from tools.cardiac_benchmark import make_benchmark, read_inputs
@@ -78,20 +80,37 @@ def test_case_keeps_explicit_cells_and_start_time(tmp_path: Path) -> None:
     assert initial.states['distal'] == (VesselState(0.00046, -1e-5), VesselState(0.00047, 1e-5))
 
 
+def test_schema_command_prints_versioned_contract(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(sys, 'argv', ['bohaemia.case', '--schema'])
+    main()
+    schema = json.loads(capsys.readouterr().out)
+    assert schema['properties']['schema_version']['const'] == 1
+    vessel = schema['$defs']['VesselInput']
+    assert vessel['additionalProperties'] is False
+    assert 'outlet_wall' not in vessel['required']
+    assert vessel['properties']['outlet_wall']['$ref'] == '#/$defs/WallInput'
+
+
 @pytest.mark.parametrize(
     ('keys', 'value', 'message'),
     [
         (('schema_version',), 2, r'\$\.schema_version: unsupported case version'),
         (('schema_version',), True, r'\$\.schema_version: expected an integer'),
-        (('density_kg_per_m3',), float('inf'), r'\$\.density_kg_per_m3: expected a finite number'),
+        (('density_kg_per_m3',), float('inf'), r'\$\.density_kg_per_m3: .*finite number'),
+        (('density_kg_per_m3',), '1060', r'\$\.density_kg_per_m3: .*valid number'),
+        (('vessels', 'proximal', 'cells'), True, r'\.cells: .*valid integer'),
+        (('vessels', 'proximal', 'friction'), None, 'omit this field'),
+        (('vessels', 'distal', 'outlet_wall'), None, 'omit this field'),
         (('simulation', 'cfl'), 2, 'cfl must be at most 1'),
-        (('nodes', 'inflow', 'flow_m3_per_s'), [[0, 0], [0, 1]], r'flow_m3_per_s: signal times'),
-        (('nodes', 'inflow', 'kind'), 'unknown', r'\$\.nodes\.inflow\.kind: unknown value'),
+        (('nodes', 'inflow', 'flow_m3_per_s'), [[0, 0], [0, 1]], r'flow_m3_per_s.*signal times'),
+        (('nodes', 'inflow', 'kind'), 'unknown', r'\$\.nodes\.inflow: .*expected tags'),
         (('vessels', 'proximal', 'outlet'), 'missing', "refers to unknown node 'missing'"),
         (('vessels', 'proximal', 'wall', 'gamma_pa_s_per_m'), -1, 'gamma must be non-negative'),
         (('vessels', 'proximal', 'initial'), [], 'expected one initial state per grid cell'),
         (('probes', 'inlet', 'position_m'), 1, r'position_m: position must lie on vessel'),
-        (('extra',), 0, 'unknown fields: extra'),
+        (('extra',), 0, r'\$\.extra: Extra inputs are not permitted'),
     ],
 )
 def test_rejects_invalid_case_fields(

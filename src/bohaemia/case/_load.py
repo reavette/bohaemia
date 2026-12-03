@@ -1,11 +1,10 @@
 """Build a Python solver and its initial state from a versioned case."""
 
-import json
+from bisect import bisect_right
 from dataclasses import dataclass
-from enum import StrEnum
 from pathlib import Path
 from types import MappingProxyType
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from bohaemia.boundary_conditions import (
     NetworkInlet,
@@ -16,7 +15,17 @@ from bohaemia.boundary_conditions import (
     WindkesselOutlet,
     lossless_junction_fluxes,
 )
-from bohaemia.case._json import CaseFormatError, Value, unique_object
+from bohaemia.case._json import CaseFormatError, read_json, validate_document, validation_context
+from bohaemia.case._schema import (
+    CaseInput,
+    IdealValveInput,
+    ImpedanceInput,
+    JunctionInput,
+    PrescribedInput,
+    PressureInitial,
+    VentricularInput,
+    WindkesselInput,
+)
 from bohaemia.discretisation import ElasticFiniteVolume, TaperedElasticFiniteVolume, UniformGrid
 from bohaemia.discretisation._stepping import maximum_signal_speed, require_time_interval
 from bohaemia.heart import DoubleHillActivation, IdealValve, LeftVentricle, MynardValve, ValveState
@@ -24,8 +33,18 @@ from bohaemia.network import ElasticNetworkSolver, NetworkSnapshot, NetworkVesse
 from bohaemia.vessel import ExponentialWaveSpeedWallLaw, FluidFriction, VesselState
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Mapping
+    from collections.abc import Callable, Iterator, Mapping
 
+    from bohaemia.case._schema import (
+        CellInitial,
+        NodeInput,
+        ProbeInput,
+        Signal,
+        ValveInitial,
+        ValveInput,
+        VesselInput,
+        WallInput,
+    )
     from bohaemia.discretisation.finite_volume import ElasticOperator
     from bohaemia.network import NetworkNode
 
@@ -60,32 +79,34 @@ class NetworkCase:
         )
 
 
-class _NodeKind(StrEnum):
-    PRESCRIBED_FLOW = 'prescribed_flow'
-    VENTRICULAR_INLET = 'ventricular_inlet'
-    LOSSLESS_JUNCTION = 'lossless_junction'
-    TERMINAL_IMPEDANCE = 'terminal_impedance'
-    WINDKESSEL = 'windkessel'
+def _signal(value: Signal) -> Callable[[float], float]:
+    if not isinstance(value, list):
+        constant = float(value)
+        return lambda _: constant
+    times, values = zip(*value, strict=True)
+
+    def interpolate(time: float) -> float:
+        right = bisect_right(times, time)
+        if right == 0:
+            return values[0]
+        if right == len(times):
+            return values[-1]
+        left = right - 1
+        weight = (time - times[left]) / (times[right] - times[left])
+        return (1 - weight) * values[left] + weight * values[right]
+
+    return interpolate
 
 
-class _ValveKind(StrEnum):
-    IDEAL = 'ideal'
-    MYNARD = 'mynard'
-
-
-def _wall(value: Value, density: float) -> ExponentialWaveSpeedWallLaw:
-    fields = value.record(
-        'reference_area_m2 reference_pressure_pa reference_wave_speed_m_per_s '
-        'alpha gamma_pa_s_per_m'
-    )
-    with value.context():
+def _wall(value: WallInput, density: float, location: str) -> ExponentialWaveSpeedWallLaw:
+    with validation_context(location):
         return ExponentialWaveSpeedWallLaw(
-            reference_area=fields['reference_area_m2'].number(),
-            reference_pressure=fields['reference_pressure_pa'].number(),
-            reference_wave_speed=fields['reference_wave_speed_m_per_s'].number(),
-            density=density,
-            alpha=fields['alpha'].number(),
-            gamma=fields['gamma_pa_s_per_m'].number(),
+            value.reference_area_m2,
+            value.reference_pressure_pa,
+            value.reference_wave_speed_m_per_s,
+            density,
+            value.alpha,
+            value.gamma_pa_s_per_m,
         )
 
 
@@ -107,210 +128,162 @@ def _taper(
     return TaperedElasticFiniteVolume(grid, wall_at)
 
 
-def _initial_cells(value: Value, operator: ElasticOperator) -> tuple[VesselState, ...]:
-    with value.context():
-        if isinstance(value.data, list):
-            rows = value.array()
-            if len(rows) != operator.grid.cell_count:
-                value.fail('expected one initial state per grid cell')
-            return tuple(_cell(row) for row in rows)
+def _vessel(
+    value: VesselInput,
+    density: float,
+    start: float,
+    location: str,
+) -> tuple[NetworkVessel, tuple[VesselState, ...]]:
+    wall = _wall(value.wall, density, f'{location}.wall')
+    with validation_context(location):
+        grid = UniformGrid(value.length_m, value.cells)
+        operator = (
+            _taper(grid, wall, _wall(value.outlet_wall, density, f'{location}.outlet_wall'))
+            if value.outlet_wall is not None
+            else ElasticFiniteVolume(grid, wall)
+        )
+        friction = value.friction
+        drag = (
+            FluidFriction(friction.dynamic_viscosity_pa_s, friction.profile_exponent)
+            if friction is not None
+            else None
+        )
+        vessel = NetworkVessel(operator, value.inlet, value.outlet, drag)
+    with validation_context(f'{location}.initial'):
+        initial = _initial_cells(value.initial, operator)
+        maximum_signal_speed(operator, initial, start)
+    return vessel, initial
 
-        fields = value.record('pressure_pa flow_m3_per_s')
-        pressure, flow = fields['pressure_pa'].number(), fields['flow_m3_per_s'].number()
+
+def _initial_cells(
+    value: PressureInitial | list[CellInitial],
+    operator: ElasticOperator,
+) -> tuple[VesselState, ...]:
+    if isinstance(value, PressureInitial):
         walls = (
             operator.cell_walls
             if isinstance(operator, TaperedElasticFiniteVolume)
             else (operator.wall,) * operator.grid.cell_count
         )
-        return tuple(VesselState(wall.area(pressure), flow) for wall in walls)
-
-
-def _cell(value: Value) -> VesselState:
-    fields = value.record('area_m2 flow_m3_per_s')
-    with value.context():
-        return VesselState(fields['area_m2'].number(), fields['flow_m3_per_s'].number())
-
-
-def _friction(value: Value) -> FluidFriction:
-    fields = value.record('dynamic_viscosity_pa_s profile_exponent')
-    with value.context():
-        return FluidFriction(
-            fields['dynamic_viscosity_pa_s'].number(), fields['profile_exponent'].number()
+        return tuple(
+            VesselState(wall.area(value.pressure_pa), value.flow_m3_per_s) for wall in walls
         )
+    if len(value) != operator.grid.cell_count:
+        msg = 'expected one initial state per grid cell'
+        raise ValueError(msg)
+    return tuple(VesselState(cell.area_m2, cell.flow_m3_per_s) for cell in value)
 
 
-def _vessel(
-    value: Value, density: float, start_time: float
-) -> tuple[NetworkVessel, tuple[VesselState, ...]]:
-    fields = value.record(
-        'inlet outlet length_m cells wall initial', optional='outlet_wall friction'
+def _valve(value: ValveInput, density: float) -> IdealValve | MynardValve:
+    if isinstance(value, IdealValveInput):
+        return IdealValve(value.resistance_pa_s_per_m3)
+    return MynardValve(
+        value.minimum_area_m2,
+        value.maximum_area_m2,
+        value.effective_length_m,
+        density,
+        value.opening_rate_per_pa_s,
+        value.closing_rate_per_pa_s,
     )
-    with value.context():
-        grid = UniformGrid(fields['length_m'].number(), fields['cells'].integer())
-        wall = _wall(fields['wall'], density)
-        operator = (
-            _taper(grid, wall, _wall(fields['outlet_wall'], density))
-            if 'outlet_wall' in fields
-            else ElasticFiniteVolume(grid, wall)
-        )
-        friction = _friction(fields['friction']) if 'friction' in fields else None
-        vessel = NetworkVessel(operator, fields['inlet'].text(), fields['outlet'].text(), friction)
-        initial = _initial_cells(fields['initial'], operator)
-    with fields['initial'].context():
-        maximum_signal_speed(operator, initial, start_time)
-    return vessel, initial
 
 
-def _activation(value: Value) -> DoubleHillActivation:
-    fields = value.record('period_s rise_time_s decay_time_s rise_exponent decay_exponent')
-    with value.context():
-        return DoubleHillActivation(
-            period=fields['period_s'].number(),
-            rise_time=fields['rise_time_s'].number(),
-            decay_time=fields['decay_time_s'].number(),
-            rise_exponent=fields['rise_exponent'].number(),
-            decay_exponent=fields['decay_exponent'].number(),
-        )
+def _valve_state(value: ValveInitial) -> ValveState:
+    return ValveState(value.opening, value.flow_m3_per_s)
 
 
-def _ventricle(value: Value) -> LeftVentricle:
-    fields = value.record(
-        'activation end_systolic_elastance_pa_per_m3 systolic_volume_intercept_m3 '
-        'passive_pressure_scale_pa passive_stiffness_per_m3'
+def _root(
+    value: VentricularInput, density: float
+) -> tuple[VentricularInlet, VentricularInletState]:
+    chamber = value.ventricle
+    timing = chamber.activation
+    activation = DoubleHillActivation(
+        timing.period_s,
+        timing.rise_time_s,
+        timing.decay_time_s,
+        timing.rise_exponent,
+        timing.decay_exponent,
     )
-    with value.context():
-        return LeftVentricle(
-            activation=_activation(fields['activation']),
-            end_systolic_elastance=fields['end_systolic_elastance_pa_per_m3'].number(),
-            dead_volume=fields['systolic_volume_intercept_m3'].number(),
-            passive_pressure_scale=fields['passive_pressure_scale_pa'].number(),
-            passive_stiffness=fields['passive_stiffness_per_m3'].number(),
-        )
-
-
-def _valve(value: Value, density: float) -> IdealValve | MynardValve:
-    with value.context():
-        if value.field('kind').choice(_ValveKind) is _ValveKind.IDEAL:
-            fields = value.record('kind resistance_pa_s_per_m3')
-            return IdealValve(fields['resistance_pa_s_per_m3'].number())
-        fields = value.record(
-            'kind minimum_area_m2 maximum_area_m2 effective_length_m '
-            'opening_rate_per_pa_s closing_rate_per_pa_s'
-        )
-        return MynardValve(
-            minimum_area=fields['minimum_area_m2'].number(),
-            maximum_area=fields['maximum_area_m2'].number(),
-            effective_length=fields['effective_length_m'].number(),
-            density=density,
-            opening_rate=fields['opening_rate_per_pa_s'].number(),
-            closing_rate=fields['closing_rate_per_pa_s'].number(),
-        )
-
-
-def _valve_state(value: Value) -> ValveState:
-    fields = value.record('opening flow_m3_per_s')
-    with value.context():
-        return ValveState(fields['opening'].number(), fields['flow_m3_per_s'].number())
-
-
-def _root(value: Value, density: float) -> tuple[VentricularInlet, VentricularInletState]:
-    fields = value.record('kind ventricle mitral_valve aortic_valve atrial_pressure_pa initial')
+    ventricle = LeftVentricle(
+        activation,
+        chamber.end_systolic_elastance_pa_per_m3,
+        chamber.systolic_volume_intercept_m3,
+        chamber.passive_pressure_scale_pa,
+        chamber.passive_stiffness_per_m3,
+    )
     inlet = VentricularInlet(
-        ventricle=_ventricle(fields['ventricle']),
-        mitral_valve=_valve(fields['mitral_valve'], density),
-        aortic_valve=_valve(fields['aortic_valve'], density),
-        atrial_pressure=fields['atrial_pressure_pa'].signal(),
+        ventricle,
+        _valve(value.mitral_valve, density),
+        _valve(value.aortic_valve, density),
+        _signal(value.atrial_pressure_pa),
     )
-    initial = fields['initial']
-    state = initial.record('volume_m3 mitral aortic')
-    with initial.context():
-        return inlet, VentricularInletState(
-            state['volume_m3'].number(),
-            _valve_state(state['mitral']),
-            _valve_state(state['aortic']),
-        )
+    state = value.initial
+    return inlet, VentricularInletState(
+        state.volume_m3,
+        _valve_state(state.mitral),
+        _valve_state(state.aortic),
+    )
 
 
-def _node(value: Value, density: float) -> tuple[NetworkNode, float | VentricularInletState | None]:
-    kind = value.field('kind').choice(_NodeKind)
-    with value.context():
-        match kind:
-            case _NodeKind.PRESCRIBED_FLOW:
-                fields = value.record('kind flow_m3_per_s')
-                return NetworkInlet(fields['flow_m3_per_s'].signal()), None
-            case _NodeKind.VENTRICULAR_INLET:
-                return _root(value, density)
-            case _NodeKind.LOSSLESS_JUNCTION:
-                value.record('kind')
-                return NetworkJunction(lossless_junction_fluxes), None
-            case _NodeKind.TERMINAL_IMPEDANCE:
-                fields = value.record(
-                    'kind impedance_pa_s_per_m3 reference_pressure_pa reference_flow_m3_per_s'
-                )
-                return TerminalImpedance(
-                    fields['impedance_pa_s_per_m3'].number(),
-                    fields['reference_pressure_pa'].number(),
-                    fields['reference_flow_m3_per_s'].number(),
-                ), None
-            case _NodeKind.WINDKESSEL:
-                fields = value.record(
-                    'kind proximal_resistance_pa_s_per_m3 distal_resistance_pa_s_per_m3 '
-                    'compliance_m3_per_pa distal_pressure_pa initial_capacitor_pressure_pa'
-                )
-                return WindkesselOutlet(
-                    fields['proximal_resistance_pa_s_per_m3'].number(),
-                    fields['distal_resistance_pa_s_per_m3'].number(),
-                    fields['compliance_m3_per_pa'].number(),
-                    fields['distal_pressure_pa'].number(),
-                ), fields['initial_capacitor_pressure_pa'].number()
+def _node(
+    value: NodeInput, density: float
+) -> tuple[NetworkNode, float | VentricularInletState | None]:
+    match value:
+        case PrescribedInput():
+            return NetworkInlet(_signal(value.flow_m3_per_s)), None
+        case VentricularInput():
+            return _root(value, density)
+        case JunctionInput():
+            return NetworkJunction(lossless_junction_fluxes), None
+        case ImpedanceInput():
+            return TerminalImpedance(
+                value.impedance_pa_s_per_m3,
+                value.reference_pressure_pa,
+                value.reference_flow_m3_per_s,
+            ), None
+        case WindkesselInput():
+            return WindkesselOutlet(
+                value.proximal_resistance_pa_s_per_m3,
+                value.distal_resistance_pa_s_per_m3,
+                value.compliance_m3_per_pa,
+                value.distal_pressure_pa,
+            ), value.initial_capacitor_pressure_pa
 
 
-def _named(value: Value) -> dict[str, Value]:
-    fields = value.record()
-    if any(not name.strip() for name in fields):
-        value.fail('identifiers must be non-empty strings')
-    return dict(sorted(fields.items()))
-
-
-def _probe(value: Value, vessels: Mapping[str, NetworkVessel]) -> Probe:
-    fields = value.record('vessel position_m')
-    vessel = fields['vessel'].text()
+def _probe(value: ProbeInput, vessels: Mapping[str, NetworkVessel], location: str) -> Probe:
+    vessel = value.vessel
     if vessel not in vessels:
-        fields['vessel'].fail(f'unknown vessel {vessel!r}')
-    position = fields['position_m'].number()
-    if not 0 <= position <= vessels[vessel].operator.grid.length:
-        fields['position_m'].fail(f'position must lie on vessel {vessel!r}')
-    return Probe(vessel, position)
+        msg = f'{location}.vessel: unknown vessel {vessel!r}'
+        raise CaseFormatError(msg)
+    if not 0 <= value.position_m <= vessels[vessel].operator.grid.length:
+        msg = f'{location}.position_m: position must lie on vessel {vessel!r}'
+        raise CaseFormatError(msg)
+    return Probe(vessel, value.position_m)
 
 
-def _parse(root: Value) -> NetworkCase:
-    version = root.field('schema_version')
-    if version.integer() != _SCHEMA_VERSION:
-        version.fail(f'unsupported case version {version.data!r}; expected {_SCHEMA_VERSION}')
-    fields = root.record('schema_version density_kg_per_m3 simulation vessels nodes probes')
-    simulation = fields['simulation']
-    controls = simulation.record('start_time_s end_time_s cfl')
-    start, end = controls['start_time_s'].number(), controls['end_time_s'].number()
-    with simulation.context():
+def _assemble(case: CaseInput) -> NetworkCase:
+    controls = case.simulation
+    start, end = controls.start_time_s, controls.end_time_s
+    with validation_context('$.simulation'):
         require_time_interval(start, end)
-    density = fields['density_kg_per_m3'].number()
-    if density <= 0:
-        fields['density_kg_per_m3'].fail('density must be positive')
+    density = case.density_kg_per_m3
 
     vessels, initial = {}, {}
-    for name, value in _named(fields['vessels']).items():
-        vessels[name], initial[name] = _vessel(value, density, start)
+    for name, value in sorted(case.vessels.items()):
+        vessels[name], initial[name] = _vessel(value, density, start, f'$.vessels.{name}')
     nodes, capacitors, ventricles = {}, {}, {}
-    for name, value in _named(fields['nodes']).items():
-        node, state = _node(value, density)
+    for name, value in sorted(case.nodes.items()):
+        with validation_context(f'$.nodes.{name}'):
+            node, state = _node(value, density)
         nodes[name] = node
         if isinstance(state, VentricularInletState):
             ventricles[name] = state
         elif state is not None:
             capacitors[name] = state
-    with root.context():
-        solver = ElasticNetworkSolver(vessels, nodes, cfl=controls['cfl'].number())
-    probes = {name: _probe(value, vessels) for name, value in _named(fields['probes']).items()}
+    solver = ElasticNetworkSolver(vessels, nodes, cfl=controls.cfl)
+    probes = {
+        name: _probe(value, vessels, f'$.probes.{name}')
+        for name, value in sorted(case.probes.items())
+    }
     return NetworkCase(
         solver,
         NetworkSnapshot(start, initial, capacitors, ventricles),
@@ -322,9 +295,18 @@ def _parse(root: Value) -> NetworkCase:
 def load_case(path: str | Path) -> NetworkCase:
     """Load and validate a UTF-8 JSON network case from a file."""
     source = Path(path)
-    try:
-        document = json.loads(source.read_text(encoding='utf-8'), object_pairs_hook=unique_object)
-        return _parse(Value(document))
-    except (CaseFormatError, UnicodeError, json.JSONDecodeError) as error:
-        msg = f'{source}: {error}'
-        raise CaseFormatError(msg) from error
+    data = read_json(source)
+    if isinstance(data, dict) and 'schema_version' in data:
+        version = cast('dict[str, object]', data)['schema_version']
+        if isinstance(version, bool) or not isinstance(version, int):
+            msg = f'{source}: $.schema_version: expected an integer'
+            raise CaseFormatError(msg)
+        if version != _SCHEMA_VERSION:
+            msg = (
+                f'{source}: $.schema_version: unsupported case version {version!r}'
+                f'; expected {_SCHEMA_VERSION}'
+            )
+            raise CaseFormatError(msg)
+    case = validate_document(CaseInput, data, source)
+    with validation_context(str(source)):
+        return _assemble(case)
