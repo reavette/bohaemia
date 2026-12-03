@@ -193,11 +193,12 @@ external face states are evaluated at the sample time.
 Ventricular volume and valve opening fractions are interpolated on the
 same clock. Chamber pressure follows from that time and volume. The
 ventricular trace and a probe on the aortic inlet face share the resolved
-aortic root pressure and velocity. Valve event times are obtained by
-interpolating each upward or downward crossing of half opening on the
-adaptive grid. Windkessel samples give the capacitor pressure, outlet
-inflow and distal resistor flow. The inflow is held over a first-order
-step and evaluated at the sample time in a third-order run.
+aortic root pressure and velocity. In third-order runs, the solver
+locates ideal valve switches at zero pressure drop and dynamic valve
+events at an opening fraction of 0.5. First-order runs interpolate each
+crossing of half opening on the adaptive grid. Windkessel samples give the
+capacitor pressure, outlet inflow and distal resistor flow. The inflow is
+held over a first-order step and evaluated at the sample time in a third-order run.
 
 For a zero-duration case the report has one initial sample. Face probes
 use the initial adjacent cell average or reconstructed face state,

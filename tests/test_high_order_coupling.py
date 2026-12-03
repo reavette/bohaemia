@@ -6,8 +6,14 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from bohaemia.boundary_conditions import CharacteristicBoundaries, NetworkInlet, TerminalImpedance
-from bohaemia.case import load_case
+from bohaemia.boundary_conditions import (
+    CharacteristicBoundaries,
+    NetworkInlet,
+    TerminalImpedance,
+    VentricularInlet,
+    VentricularInletState,
+)
+from bohaemia.case import NetworkCase, load_case
 from bohaemia.case.results import record_case
 from bohaemia.discretisation import (
     ElasticFiniteVolume,
@@ -17,8 +23,9 @@ from bohaemia.discretisation import (
 )
 from bohaemia.discretisation._runge_kutta import ARK3, TimeKnots, accept_step, step
 from bohaemia.discretisation._viscous import ViscousDiffusion
-from bohaemia.network import ElasticNetworkSolver, NetworkVessel
-from bohaemia.vessel import ExponentialWaveSpeedWallLaw, VesselState
+from bohaemia.heart import IdealValve
+from bohaemia.network import ElasticNetworkSolver, NetworkSnapshot, NetworkVessel
+from bohaemia.vessel import ExponentialWaveSpeedWallLaw, SquareRootWallLaw, VesselState
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -141,6 +148,46 @@ def test_mixed_ventricular_viscous_case_conserves_the_same_aortic_flow(tmp_path:
 def test_event_steps_find_first_switch() -> None:
     root = accept_step(0, 1, lambda t: t, lambda t: (t - 0.3, t - 0.7), (-0.3, -0.7))
     assert root == pytest.approx(0.3, rel=0, abs=1e-9)
+
+
+@pytest.mark.parametrize('opens', [0.0, 0.02])
+@pytest.mark.parametrize('intervals', [3, 8, 10])
+def test_ideal_valve_switch_times_follow_pressure_crossings(opens: float, intervals: int) -> None:
+    reference = load_case(_EXAMPLES / 'ventricular-inlet.json')
+    heart = reference.solver.nodes['root']
+    assert isinstance(heart, VentricularInlet)
+    volume = reference.initial.ventricular_states['root'].volume
+    closes = 0.04
+    duration = closes - opens
+    resistance = 3e6
+    scale = 1e5
+
+    def atrial_pressure(time: float) -> float:
+        elapsed = min(max(time - opens, 0), duration)
+        # Integrate the positive part of the prescribed quadratic pressure drop.
+        added_volume = scale / resistance * (duration / 2 - elapsed / 3) * elapsed**2
+        drop = scale * (time - opens) * (closes - time)
+        return heart.ventricle.pressure(time, volume + added_volume) + drop
+
+    inlet = VentricularInlet(
+        heart.ventricle, IdealValve(resistance), IdealValve(resistance), atrial_pressure
+    )
+    wall = SquareRootWallLaw(1e-4, 25_000, 5, 1040)
+    operator = ElasticFiniteVolume(UniformGrid(0.6, 5), wall)
+    # Limit volume integration error so the analytic closing time is resolved.
+    solver = ElasticNetworkSolver(
+        {'aorta': NetworkVessel(operator, 'root', 'out')},
+        {'root': inlet, 'out': TerminalImpedance(0, wall.reference_pressure)},
+        cfl=0.01,
+    )
+    cells = {'aorta': (VesselState(wall.reference_area, 0),) * operator.grid.cell_count}
+    initial = NetworkSnapshot(0, cells, {}, {'root': VentricularInletState(volume)})
+    result = record_case(NetworkCase(solver, initial, 0.06, {}), sample_intervals=intervals)
+    trace = result.ventricles['root']
+    assert trace.mitral_events.opening_s == pytest.approx([opens], rel=0, abs=1e-9)
+    assert trace.mitral_events.closing_s == pytest.approx([closes], rel=0, abs=1e-9)
+    assert not trace.aortic_events.opening_s
+    assert not trace.aortic_events.closing_s
 
 
 def test_periodic_inlet_flux_uses_the_left_limit_at_a_jump() -> None:

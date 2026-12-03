@@ -13,7 +13,7 @@ from bohaemia.boundary_conditions import NetworkJunction, VentricularInlet, Wind
 from bohaemia.case._json import StrictDocument
 from bohaemia.discretisation import ElasticFiniteVolume
 from bohaemia.discretisation._quadratic import THIRD_ORDER
-from bohaemia.heart.valves import IdealValve, valve_stage
+from bohaemia.heart.valves import VALVE_EVENT_OPENING_FRACTION, IdealValve, valve_stage
 from bohaemia.vessel import VesselEnd
 
 if TYPE_CHECKING:
@@ -21,7 +21,13 @@ if TYPE_CHECKING:
 
     from bohaemia.boundary_conditions import JunctionEndpoint
     from bohaemia.case import NetworkCase, Probe
-    from bohaemia.network import ElasticNetworkSolver, NetworkSnapshot, NetworkStep, NetworkVessel
+    from bohaemia.network import (
+        ElasticNetworkSolver,
+        NetworkSnapshot,
+        NetworkStep,
+        NetworkVessel,
+        ValveTransition,
+    )
     from bohaemia.vessel import WallLaw
 
 
@@ -136,14 +142,20 @@ def _empty_events() -> _ValveEvents:
 
 
 def _record_crossing(
-    events: _ValveEvents, times: tuple[float, float], old: float, new: float, *, located: bool
+    events: _ValveEvents, times: tuple[float, float], old: float, new: float
 ) -> None:
-    threshold = 0.5
+    threshold = VALVE_EVENT_OPENING_FRACTION
     if (old > threshold) != (new > threshold):
         key = 'opening_s' if new > threshold else 'closing_s'
         start, end = times
-        crossing = end if located else start + (end - start) * ((threshold - old) / (new - old))
+        crossing = start + (end - start) * ((threshold - old) / (new - old))
         events[key].append(crossing)
+
+
+def _record_transition(events: _ValveEvents, transition: ValveTransition | None) -> None:
+    if transition is not None:
+        key = 'opening_s' if transition.opens else 'closing_s'
+        events[key].append(transition.time)
 
 
 @dataclass(frozen=True, slots=True)
@@ -365,20 +377,17 @@ class _Recorder:
             mitral, aortic = step.ventricular_fluxes.get(name, (new.mitral.flow, new.aortic.flow))
             trace.throughput.inflow += mitral * dt
             trace.throughput.outflow += aortic * dt
-            _record_crossing(
-                trace.mitral_events,
-                (start, end),
-                old.mitral.opening,
-                new.mitral.opening,
-                located=self.quadratic,
-            )
-            _record_crossing(
-                trace.aortic_events,
-                (start, end),
-                old.aortic.opening,
-                new.aortic.opening,
-                located=self.quadratic,
-            )
+            if self.quadratic:
+                events = step.valve_events[name]
+                _record_transition(trace.mitral_events, events.mitral)
+                _record_transition(trace.aortic_events, events.aortic)
+            else:
+                _record_crossing(
+                    trace.mitral_events, (start, end), old.mitral.opening, new.mitral.opening
+                )
+                _record_crossing(
+                    trace.aortic_events, (start, end), old.aortic.opening, new.aortic.opening
+                )
 
         while self.index < len(self.times) and self.times[self.index] < end:
             self._sample(_SampleTime(self.times[self.index], step.before, step.after, step))

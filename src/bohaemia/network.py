@@ -38,7 +38,14 @@ from bohaemia.discretisation._stepping import (
 )
 from bohaemia.discretisation._viscous import ViscousDiffusion
 from bohaemia.discretisation.finite_volume import ConservedPair
-from bohaemia.heart.valves import MynardValve, ValveRates, predict_valve, stiff_valve_state
+from bohaemia.heart.valves import (
+    VALVE_EVENT_OPENING_FRACTION,
+    IdealValve,
+    MynardValve,
+    ValveRates,
+    predict_valve,
+    stiff_valve_state,
+)
 from bohaemia.vessel import VesselEnd, VesselState
 
 if TYPE_CHECKING:
@@ -48,6 +55,7 @@ if TYPE_CHECKING:
     from bohaemia.boundary_conditions.ventricular_inlet import VentricularStage
     from bohaemia.discretisation._quadratic import ReconstructedCell
     from bohaemia.discretisation.finite_volume import ElasticFiniteVolume, ElasticOperator
+    from bohaemia.heart.valves import CardiacValve, ValveStage
     from bohaemia.vessel import FluidFriction
     from bohaemia.vessel.wall import WallLaw
 
@@ -89,11 +97,26 @@ class NetworkSnapshot:
         )
 
 
+class ValveTransition(NamedTuple):
+    """Time and direction of an accepted opening or closing event."""
+
+    time: float
+    opens: bool
+
+
+class VentricularValveEvents(NamedTuple):
+    """Valve transitions located at either end of an accepted step."""
+
+    mitral: ValveTransition | None
+    aortic: ValveTransition | None
+
+
 @dataclass(frozen=True, slots=True)
 class NetworkStep:
     """Accepted step, interval-average fluxes and resolved boundary states.
 
     For the Runge-Kutta scheme the boundary states belong to the first stage.
+    Valve events carry the switch times located during integration.
     """
 
     before: NetworkSnapshot
@@ -101,6 +124,7 @@ class NetworkStep:
     boundary_fluxes: Mapping[str, BoundaryFluxes]
     boundary_states: Mapping[_Connection, JunctionEndpoint]
     ventricular_fluxes: Mapping[str, tuple[float, float]] = field(default_factory=dict)
+    valve_events: Mapping[str, VentricularValveEvents] = field(default_factory=dict)
 
 
 class _HeartRates(NamedTuple):
@@ -125,7 +149,7 @@ class _StageBoundary(NamedTuple):
 class _CoupledTrial(NamedTuple):
     state: NetworkSnapshot
     stages: tuple[tuple[float, _StageBoundary], ...]
-    surfaces: tuple[float, ...]
+    valves: dict[str, VentricularStage]
 
 
 def _endpoints_label(connections: Sequence[_Connection]) -> str:
@@ -687,7 +711,7 @@ class ElasticNetworkSolver:
                 (heart.aortic_valve, resolved[name].aortic),
             )
             for value in (
-                (stage.pressure_drop, stage.state.opening - 0.5)
+                (stage.pressure_drop, stage.state.opening - VALVE_EVENT_OPENING_FRACTION)
                 if isinstance(valve, MynardValve)
                 else (stage.pressure_drop,)
             )
@@ -705,7 +729,7 @@ class ElasticNetworkSolver:
             lambda time, terms: self._predict(before, time, terms),
             self._coupled_rates,
         )
-        surfaces = ()
+        resolved = {}
         if self._hearts:
             # The implicit tableau is stiffly accurate. Carry its last valve
             # flows directly to avoid cancelling large terms near closure.
@@ -727,7 +751,6 @@ class ElasticNetworkSolver:
             }
             after = NetworkSnapshot(end, after.states, after.capacitor_pressures, hearts)
             resolved = self._cardiac_stages(after, self._reconstruct(after), 0)
-            surfaces = self._valve_surfaces(resolved)
             after = NetworkSnapshot(
                 end,
                 after.states,
@@ -739,22 +762,18 @@ class ElasticNetworkSolver:
                     for name, state in after.ventricular_states.items()
                 },
             )
-        return _CoupledTrial(after, stages, surfaces)
+        return _CoupledTrial(after, stages, resolved)
 
     def _coupled_step(
         self, before: NetworkSnapshot, end: float, on_step: Callable[[NetworkStep], None] | None
     ) -> NetworkSnapshot:
-        initial_surfaces = (
-            self._valve_surfaces(self._cardiac_stages(before, self._reconstruct(before), 0))
-            if self._hearts
-            else ()
-        )
-        after, stages, _ = accept_step(
+        initial = self._cardiac_stages(before, self._reconstruct(before), 0) if self._hearts else {}
+        after, stages, resolved = accept_step(
             before.time,
             end,
             lambda time: self._trial_coupled(before, time),
-            lambda result: result.surfaces,
-            initial_surfaces,
+            lambda result: self._valve_surfaces(result.valves),
+            self._valve_surfaces(initial),
         )
         if on_step is not None:
             fluxes = {
@@ -770,6 +789,15 @@ class ElasticNetworkSolver:
                 )
                 for name in self._hearts
             }
+            interval = before.time, after.time
+            valve_events = {
+                name: VentricularValveEvents(
+                    _valve_transition(heart.mitral_valve, old.mitral, new.mitral, interval),
+                    _valve_transition(heart.aortic_valve, old.aortic, new.aortic, interval),
+                )
+                for name, heart in self._hearts.items()
+                for old, new in ((initial[name], resolved[name]),)
+            }
             on_step(
                 NetworkStep(
                     before,
@@ -777,6 +805,7 @@ class ElasticNetworkSolver:
                     MappingProxyType(fluxes),
                     MappingProxyType(stages[0][1].states),
                     MappingProxyType(ventricular_fluxes),
+                    MappingProxyType(valve_events),
                 )
             )
         return after
@@ -811,6 +840,24 @@ class ElasticNetworkSolver:
         """Evaluate a third-order probe using the solver's local reconstruction."""
         index, offset = position
         return self._quadratic[vessel].sample(states, index, offset, wall)
+
+
+def _valve_transition(
+    valve: CardiacValve, old: ValveStage, new: ValveStage, interval: tuple[float, float]
+) -> ValveTransition | None:
+    if isinstance(valve, IdealValve):
+        previous, current = old.pressure_drop, new.pressure_drop
+    else:
+        previous = old.state.opening - VALVE_EVENT_OPENING_FRACTION
+        current = new.state.opening - VALVE_EVENT_OPENING_FRACTION
+    opens = current > 0
+    if (previous > 0) == opens:
+        return None
+    start, end = interval
+    # Time the opening at the start when the valve departs from a
+    # root that is already on the time grid.
+    time = start if opens and previous == 0 else end
+    return ValveTransition(time, opens)
 
 
 def _weighted_fluxes(stages: tuple[tuple[float, BoundaryFluxes], ...]) -> BoundaryFluxes:
