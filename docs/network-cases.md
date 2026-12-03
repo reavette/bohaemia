@@ -38,23 +38,14 @@ file path and, where available, the location of the invalid field.
 
 ## Integration order
 
-`simulation.accuracy_order` selects `3` (the default) or `1`. Third order
-uses quadratic finite-volume reconstruction, the Rusanov interface flux,
-and two-point Gauss quadrature for taper and friction. It uses explicit
-Runge–Kutta stages for elastic transport and the
-[ARK3(2)4L[2]SA additive method](https://sundials.readthedocs.io/en/v7.4.0/arkode/Butcher_link.html)
-for Kelvin–Voigt diffusion and inertial valve flow. Junctions, terminal
-loads and ventricular pressure are resolved at the stage time. The
-conservation report uses the same Runge–Kutta weights as the solver.
+`simulation.accuracy_order` selects `3` (the default) or `1`.
+Third order requires at least three cells per vessel. Select first order
+for one- or two-cell vessels or to reproduce a first-order fixture.
+`simulation.cfl` sets the target Courant number.
 
-Third-order convergence applies on intervals with smooth solutions.
-The solver steps to tabulated inlet and atrial pressure knots, activation
-cycle boundaries and bracketed valve switches. Use at least three cells
-per vessel for third order. Set `accuracy_order` to `1` for one- or two-cell
-vessels or to reproduce older results. In third order, the explicit
-timestep is checked against the reconstructed face wave speeds and
-Gauss-point friction in each Runge–Kutta stage. Windkessel loads can
-further constrain it through their shortest time constant.
+See [finite-volume transport](finite-volume.md) for reconstruction and
+[time integration and stability](time-integration.md) for the available
+schemes and the step limits.
 
 ## Vessels and initial states
 

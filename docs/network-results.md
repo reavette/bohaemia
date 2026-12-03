@@ -49,6 +49,8 @@ use the initial adjacent cell average or reconstructed face state,
 according to the integration order. Aortic root pressure and velocity and
 Windkessel inflow are `null`.
 
+## Volume balances
+
 The conservation report integrates each accepted flow over its own
 timestep. It gives the storage change, cumulative signed inflow and
 outflow, and the residual Δstorage − inflow + outflow in m³ for each

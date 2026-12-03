@@ -181,21 +181,8 @@ equation.
   </div>
 </div>
 
-The third-order integrator solves [Eq. (9)](#eq-wall-momentum-diffusion)
-implicitly at each additive Runge–Kutta stage. It holds the stage area
-fixed while solving for flow. The diffusion operator reconstructs the
-flow gradient from neighbouring cell averages and integrates the varying
-area multiplier using Gauss quadrature. One-sided reconstructions impose
-the end conditions. The first-order integrator applies the viscous term
-after the transport and friction update, using backward Euler and a
-centred gradient with a harmonic face coefficient.
-
-At an inlet, junction or terminal, each attached vessel has zero viscous
-pressure at its end face. This is a homogeneous Neumann condition on flow
-where Γ is positive. The hyperbolic step uses elastic characteristic and
-pressure relations, and the viscous step acts within each vessel. Wang et al.
-use the same type of homogeneous boundary condition in their parabolic
-subproblem ([Wang et al., 2015, section 3.6](references.md#wang-et-al-2015)).
+The [numerical source chapter](numerical-sources.md#kelvinvoigt-diffusion)
+describes the diffusion stencils, end conditions and implicit updates.
 
 Set `gamma` in Pa·s/m on `ExponentialWaveSpeedWallLaw` to enable the viscous
 step in either solver. `pressure(area)` returns the elastic pressure and
