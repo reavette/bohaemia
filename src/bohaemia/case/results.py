@@ -7,7 +7,7 @@ from itertools import pairwise
 from math import fsum, isfinite, pi, sqrt
 from typing import TYPE_CHECKING, Literal, TypedDict
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 
 from bohaemia.boundary_conditions import NetworkJunction, VentricularInlet, WindkesselOutlet
 from bohaemia.case._json import StrictDocument
@@ -102,6 +102,8 @@ class Conservation(StrictDocument):
     vessels: dict[str, VolumeBalance]
     ventricles: dict[str, VolumeBalance]
     junction_residual_m3: dict[str, float]
+    windkessels: dict[str, VolumeBalance] = Field(default_factory=dict)
+    network: VolumeBalance | None = None
 
 
 class CaseResult(StrictDocument):
@@ -306,7 +308,7 @@ class _SampleTime:
         return {
             'capacitor_pressure_pa': pressure,
             'inflow_m3_per_s': flux,
-            'distal_flow_m3_per_s': (pressure - load.distal_pressure) / load.distal_resistance,
+            'distal_flow_m3_per_s': load.distal_flow(pressure),
         }
 
 
@@ -361,6 +363,7 @@ class _Recorder:
         self.outlet_samples: dict[str, list[dict[str, float | None]]] = {
             name: [] for name in self.outlets
         }
+        self.distal_volumes = dict.fromkeys(self.outlets, 0.0)
         self.vessel_flows = {name: _Throughput() for name in vessels}
 
     def accept(self, step: NetworkStep) -> None:
@@ -372,6 +375,8 @@ class _Recorder:
             flows = self.vessel_flows[name]
             flows.inflow += fluxes.inlet.area * dt
             flows.outflow += fluxes.outlet.area * dt
+        for name, flow in step.windkessel_distal_flows.items():
+            self.distal_volumes[name] += flow * dt
         for name, trace in self.ventricles.items():
             old, new = step.before.ventricular_states[name], step.after.ventricular_states[name]
             mitral, aortic = step.ventricular_fluxes.get(name, (new.mitral.flow, new.aortic.flow))
@@ -411,6 +416,7 @@ class _Recorder:
         }
         vessel_balances = {}
         external = _Throughput()
+        network = _Throughput()
         for name, vessel in vessels.items():
             changes = (
                 new.area - old.area
@@ -426,22 +432,45 @@ class _Recorder:
                 junctions[vessel.inlet].outflow += flows.inflow
             else:
                 external.inflow += flows.inflow
+                if vessel.inlet not in self.ventricles:
+                    network.inflow += flows.inflow
             if vessel.outlet in junctions:
                 junctions[vessel.outlet].inflow += flows.outflow
             else:
                 external.outflow += flows.outflow
+                if vessel.outlet not in self.outlets:
+                    network.outflow += flows.outflow
         ventricular_balance = {
             name: trace.throughput.balance(
                 final.ventricular_states[name].volume - initial.ventricular_states[name].volume,
             )
             for name, trace in self.ventricles.items()
         }
+        windkessel_balance = {
+            name: _Throughput(self.vessel_flows[vessel].outflow, self.distal_volumes[name]).balance(
+                load.compliance
+                * (final.capacitor_pressures[name] - initial.capacitor_pressures[name])
+            )
+            for name, (vessel, load) in self.outlets.items()
+        }
+        arterial_balance = external.balance(
+            fsum(v['storage_change_m3'] for v in vessel_balances.values())
+        )
+        network.inflow += fsum(v['inflow_m3'] for v in ventricular_balance.values())
+        network.outflow += fsum(self.distal_volumes.values())
+        network_storage = fsum(
+            (
+                arterial_balance['storage_change_m3'],
+                *(v['storage_change_m3'] for v in ventricular_balance.values()),
+                *(v['storage_change_m3'] for v in windkessel_balance.values()),
+            )
+        )
         return {
             'vessels': vessel_balances,
             'ventricles': ventricular_balance,
-            'arteries': external.balance(
-                fsum(v['storage_change_m3'] for v in vessel_balances.values())
-            ),
+            'arteries': arterial_balance,
+            'windkessels': windkessel_balance,
+            'network': network.balance(network_storage),
             'junction_residual_m3': {
                 name: flow.inflow - flow.outflow for name, flow in junctions.items()
             },

@@ -4,16 +4,17 @@ from dataclasses import replace
 from itertools import pairwise
 from math import pi
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 import pytest
 
-from bohaemia.boundary_conditions import VentricularInlet, WindkesselOutlet
-from bohaemia.case import Probe, load_case
+from bohaemia.boundary_conditions import NetworkInlet, VentricularInlet, WindkesselOutlet
+from bohaemia.case import NetworkCase, Probe, load_case
 from bohaemia.case.__main__ import main
 from bohaemia.case.results import CaseResult, record_case
-from bohaemia.discretisation import TaperedElasticFiniteVolume
-from bohaemia.vessel import VesselEnd
+from bohaemia.discretisation import ElasticFiniteVolume, TaperedElasticFiniteVolume, UniformGrid
+from bohaemia.network import ElasticNetworkSolver, NetworkSnapshot, NetworkVessel
+from bohaemia.vessel import SquareRootWallLaw, VesselEnd, VesselState
 
 if TYPE_CHECKING:
     from bohaemia.network import NetworkStep
@@ -71,6 +72,7 @@ def test_probe_clock_and_viscoelastic_pressure_use_the_accepted_steps() -> None:
     for balance in [balances.arteries, *balances.vessels.values()]:
         assert balance.residual_m3 == pytest.approx(0, abs=1e-15, rel=0)
     assert balances.junction_residual_m3['join'] == pytest.approx(0, abs=1e-15, rel=0)
+    assert balances.network == balances.arteries
 
 
 def test_cardiac_and_outlet_samples_share_root_flux_and_clock() -> None:
@@ -126,6 +128,57 @@ def test_zero_duration_reports_initial_state_without_fabricating_boundary_fluxes
     assert result.ventricles['root'].samples[0].aortic_root_pressure_pa is None
     assert result.windkessels['outlet'][0].inflow_m3_per_s is None
     assert result.conservation.arteries.residual_m3 == 0
+
+
+@pytest.mark.parametrize('order', [1, 3])
+@pytest.mark.parametrize('ventricular', [False, True])
+def test_windkessel_and_network_volume_budgets(order: Literal[1, 3], *, ventricular: bool) -> None:
+    if ventricular:
+        case = load_case(EXAMPLES / 'ventricular-inlet.json')
+        case = replace(case, solver=replace(case.solver, accuracy_order=order))
+    else:
+        wall = SquareRootWallLaw(1e-4, 10_000, 4, 1040)
+        grid = UniformGrid(0.12, 5)
+        solver = ElasticNetworkSolver(
+            {'tube': NetworkVessel(ElasticFiniteVolume(grid, wall), 'in', 'outlet')},
+            {
+                'in': NetworkInlet(lambda _: 5e-6),
+                'outlet': WindkesselOutlet(1e7, 1e8, 1e-9, 9000),
+            },
+            accuracy_order=order,
+        )
+        cells = {'tube': (VesselState(wall.reference_area, 0),) * grid.cell_count}
+        case = NetworkCase(solver, NetworkSnapshot(0, cells, {'outlet': 10_000}), 0.04, {})
+
+    result = record_case(case, sample_intervals=13)
+    report = result.conservation
+    load = case.solver.nodes['outlet']
+    assert isinstance(load, WindkesselOutlet)
+    capacitor = report.windkessels['outlet']
+    assert capacitor.outflow_m3 > 0
+    assert capacitor.inflow_m3 == report.arteries.outflow_m3
+    pressure_change = (
+        result.windkessels['outlet'][-1].capacitor_pressure_pa
+        - case.initial.capacitor_pressures['outlet']
+    )
+    assert capacitor.storage_change_m3 == pytest.approx(load.compliance * pressure_change)
+    assert capacitor.residual_m3 == pytest.approx(0, abs=1e-15)
+    assert report.network is not None
+    upstream = report.ventricles['root'] if ventricular else report.arteries
+    assert report.network.inflow_m3 == upstream.inflow_m3
+    assert report.network.outflow_m3 == capacitor.outflow_m3
+    assert report.network.residual_m3 == pytest.approx(0, abs=1e-15)
+
+
+def test_older_results_without_compliance_budgets_remain_readable() -> None:
+    case = load_case(EXAMPLES / 'ventricular-inlet.json')
+    result = record_case(replace(case, end_time=case.initial.time))
+    payload = result.model_dump()
+    del payload['conservation']['windkessels']
+    del payload['conservation']['network']
+    restored = CaseResult.model_validate(payload)
+    assert restored.conservation.network is None
+    assert restored.conservation.windkessels == {}
 
 
 def test_case_cli_writes_a_versioned_report(

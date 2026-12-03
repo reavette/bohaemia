@@ -211,5 +211,12 @@ The conservation report integrates each accepted flow over its own
 timestep. It gives the storage change, cumulative signed inflow and
 outflow, and the residual Δstorage − inflow + outflow in m³ for each
 vessel, the arterial network and each ventricle. The arterial network
-balance uses its exterior flows. The junction residuals give cumulative
+balance uses its exterior flows. Each Windkessel balance records the
+compliance storage change and the integrated proximal and distal flows.
+The third-order solver uses the Runge–Kutta stage weights for those
+flows. First-order integration uses the exact capacitor solution with
+constant inflow on each accepted step. The whole-network balance includes
+the arterial, ventricular and Windkessel storage changes. Its exterior flows
+include prescribed arterial inflow, atrial inflow, terminal impedance outflow
+and Windkessel distal outflow. The junction residuals give cumulative
 inflow minus outflow at internal junctions.
