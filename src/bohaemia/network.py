@@ -22,6 +22,7 @@ from bohaemia.discretisation._quadratic import THIRD_ORDER, QuadraticFiniteVolum
 from bohaemia.discretisation._runge_kutta import (
     ARK3,
     SSPRK3,
+    ExplicitStepLimitError,
     TimeKnots,
     accept_step,
 )
@@ -148,8 +149,16 @@ class _StageBoundary(NamedTuple):
 
 class _CoupledTrial(NamedTuple):
     state: NetworkSnapshot
+    timestep_limit: float
     stages: tuple[tuple[float, _StageBoundary], ...]
     valves: dict[str, VentricularStage]
+
+
+class _ElasticTrial(NamedTuple):
+    state: NetworkSnapshot
+    timestep_limit: float
+    stage_fluxes: tuple[dict[str, BoundaryFluxes], ...]
+    boundary_states: dict[_Connection, JunctionEndpoint] | None
 
 
 def _endpoints_label(connections: Sequence[_Connection]) -> str:
@@ -349,6 +358,10 @@ class ElasticNetworkSolver:
             raise ValueError(msg)
         snapshot = NetworkSnapshot(start_time, states, pressures, ventricles)
         timestep_limit = self._timestep_limit(snapshot)
+        if self._quadratic and start_time < end_time:
+            timestep_limit = min(
+                timestep_limit, self._explicit_timestep_limit(self._reconstruct(snapshot))
+            )
         yield snapshot
 
         advance = self._step
@@ -361,8 +374,7 @@ class ElasticNetworkSolver:
                     default=target,
                 )
                 step_time = next_time(snapshot.time, min(target, local_target), timestep_limit)
-                snapshot = advance(snapshot, step_time, on_step)
-                timestep_limit = self._timestep_limit(snapshot)
+                snapshot, timestep_limit = advance(snapshot, step_time, on_step)
                 yield snapshot
 
     def _initial_capacitor_pressures(self, initial: Mapping[str, float] | None) -> dict[str, float]:
@@ -397,11 +409,6 @@ class ElasticNetworkSolver:
                 msg = f'vessel {name!r}: {error}'
                 raise ValueError(msg) from error
             limit = min(limit, self.cfl * operator.grid.cell_width / speed)
-            if self._quadratic and vessel.friction is not None:
-                smallest = min(snapshot.states[name], key=lambda state: state.area)
-                decay = vessel.friction.decay_rate(smallest, operator.density)
-                if decay:
-                    limit = min(limit, self.cfl / decay)
         return limit
 
     def _trace(
@@ -498,7 +505,7 @@ class ElasticNetworkSolver:
         snapshot: NetworkSnapshot,
         next_time: float,
         on_step: Callable[[NetworkStep], None] | None,
-    ) -> NetworkSnapshot:
+    ) -> tuple[NetworkSnapshot, float]:
         boundary_states: dict[_Connection, JunctionEndpoint] = {}
         fluxes, capacitor_pressures, ventricular_states = self._step_boundaries(
             snapshot,
@@ -528,20 +535,40 @@ class ElasticNetworkSolver:
                     MappingProxyType(boundary_states),
                 )
             )
-        return after
+        return after, self._timestep_limit(after)
 
     def _rk_step(
         self,
         before: NetworkSnapshot,
         end: float,
         on_step: Callable[[NetworkStep], None] | None,
-    ) -> NetworkSnapshot:
+    ) -> tuple[NetworkSnapshot, float]:
         """Advance the coupled network with three SSP Runge-Kutta stages."""
+        current, timestep_limit, stage_fluxes, boundary_states = accept_step(
+            before.time,
+            end,
+            lambda time: self._trial_elastic(before, time, record=on_step is not None),
+            lambda _: (),
+        )
+        if on_step is not None and boundary_states is not None:
+            fluxes = {
+                name: _average_fluxes(tuple(stage[name] for stage in stage_fluxes))
+                for name in self.vessels
+            }
+            on_step(
+                NetworkStep(
+                    before,
+                    current,
+                    MappingProxyType(fluxes),
+                    MappingProxyType(boundary_states),
+                )
+            )
+        return current, timestep_limit
+
+    def _trial_elastic(self, before: NetworkSnapshot, end: float, *, record: bool) -> _ElasticTrial:
         dt = end - before.time
         current = before
-        boundary_states: dict[_Connection, JunctionEndpoint] | None = (
-            {} if on_step is not None else None
-        )
+        boundary_states: dict[_Connection, JunctionEndpoint] | None = {} if record else None
         stage_fluxes = []
         for weight, time in (
             (1.0, nextafter(end, before.time)),
@@ -549,13 +576,14 @@ class ElasticNetworkSolver:
             (2 / 3, end),
         ):
             reconstructed = self._reconstruct(current)
+            self._require_explicit_timestep(reconstructed, dt)
             fluxes, pressure_rates, _ = self._step_boundaries(
                 current,
                 dt,
                 boundary_states if current is before else None,
                 reconstructed,
             )
-            if on_step is not None:
+            if record:
                 stage_fluxes.append(fluxes)
             states = {}
             for name, vessel in self.vessels.items():
@@ -586,20 +614,23 @@ class ElasticNetworkSolver:
                     raise ValueError(msg) from error
                 pressures[name] = pressure
             current = NetworkSnapshot(time, states, pressures)
-        if on_step is not None and boundary_states is not None:
-            fluxes = {
-                name: _average_fluxes(tuple(stage[name] for stage in stage_fluxes))
-                for name in self.vessels
-            }
-            on_step(
-                NetworkStep(
-                    before,
-                    current,
-                    MappingProxyType(fluxes),
-                    MappingProxyType(boundary_states),
-                )
-            )
-        return current
+        limit = min(
+            self._timestep_limit(current), self._explicit_timestep_limit(self._reconstruct(current))
+        )
+        return _ElasticTrial(current, limit, tuple(stage_fluxes), boundary_states)
+
+    def _require_explicit_timestep(
+        self, cells: Mapping[str, tuple[ReconstructedCell, ...]], timestep: float
+    ) -> None:
+        limit = self._explicit_timestep_limit(cells)
+        if timestep > limit:
+            raise ExplicitStepLimitError(limit)
+
+    def _explicit_timestep_limit(self, cells: Mapping[str, tuple[ReconstructedCell, ...]]) -> float:
+        return min(
+            operator.explicit_timestep_limit(cells[name], self.vessels[name].friction, cfl=self.cfl)
+            for name, operator in self._quadratic.items()
+        )
 
     def _reconstruct(self, snapshot: NetworkSnapshot) -> dict[str, tuple[ReconstructedCell, ...]]:
         reconstructed = {}
@@ -631,7 +662,7 @@ class ElasticNetworkSolver:
         return cardiac
 
     def _coupled_rates(
-        self, predictor: NetworkSnapshot, diagonal: float
+        self, predictor: NetworkSnapshot, diagonal: float, timestep: float
     ) -> tuple[_NetworkRates, _NetworkRates, _StageBoundary]:
         states = dict(predictor.states)
         diffusion = {}
@@ -642,6 +673,7 @@ class ElasticNetworkSolver:
             predictor.time, states, predictor.capacitor_pressures, predictor.ventricular_states
         )
         reconstruction = self._reconstruct(stage)
+        self._require_explicit_timestep(reconstruction, timestep)
         cardiac = self._cardiac_stages(stage, reconstruction, diagonal)
         boundary: dict[_Connection, JunctionEndpoint] = {}
         fluxes, pressures, _ = self._step_boundaries(stage, 0, boundary, reconstruction, cardiac)
@@ -727,8 +759,10 @@ class ElasticNetworkSolver:
             ARK3 if stiff else SSPRK3,
             (before.time, end),
             lambda time, terms: self._predict(before, time, terms),
-            self._coupled_rates,
+            lambda stage, diagonal: self._coupled_rates(stage, diagonal, end - before.time),
         )
+        reconstructed = self._reconstruct(after)
+        limit = min(self._timestep_limit(after), self._explicit_timestep_limit(reconstructed))
         resolved = {}
         if self._hearts:
             # The implicit tableau is stiffly accurate. Carry its last valve
@@ -750,7 +784,7 @@ class ElasticNetworkSolver:
                 for name, state in after.ventricular_states.items()
             }
             after = NetworkSnapshot(end, after.states, after.capacitor_pressures, hearts)
-            resolved = self._cardiac_stages(after, self._reconstruct(after), 0)
+            resolved = self._cardiac_stages(after, reconstructed, 0)
             after = NetworkSnapshot(
                 end,
                 after.states,
@@ -762,13 +796,13 @@ class ElasticNetworkSolver:
                     for name, state in after.ventricular_states.items()
                 },
             )
-        return _CoupledTrial(after, stages, resolved)
+        return _CoupledTrial(after, limit, stages, resolved)
 
     def _coupled_step(
         self, before: NetworkSnapshot, end: float, on_step: Callable[[NetworkStep], None] | None
-    ) -> NetworkSnapshot:
+    ) -> tuple[NetworkSnapshot, float]:
         initial = self._cardiac_stages(before, self._reconstruct(before), 0) if self._hearts else {}
-        after, stages, resolved = accept_step(
+        after, limit, stages, resolved = accept_step(
             before.time,
             end,
             lambda time: self._trial_coupled(before, time),
@@ -808,7 +842,7 @@ class ElasticNetworkSolver:
                     MappingProxyType(valve_events),
                 )
             )
-        return after
+        return after, limit
 
     def instantaneous_boundary_states(
         self, snapshot: NetworkSnapshot

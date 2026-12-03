@@ -1,6 +1,7 @@
 import json
 from dataclasses import replace
-from math import cos, fsum, pi
+from itertools import pairwise
+from math import cos, exp, fsum, pi
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -16,21 +17,34 @@ from bohaemia.boundary_conditions import (
 from bohaemia.case import NetworkCase, load_case
 from bohaemia.case.results import record_case
 from bohaemia.discretisation import (
+    BoundaryFluxes,
     ElasticFiniteVolume,
     ElasticVesselSolver,
     TaperedElasticFiniteVolume,
     UniformGrid,
 )
-from bohaemia.discretisation._runge_kutta import ARK3, TimeKnots, accept_step, step
+from bohaemia.discretisation._quadratic import QuadraticFiniteVolume
+from bohaemia.discretisation._runge_kutta import (
+    ARK3,
+    ExplicitStepLimitError,
+    TimeKnots,
+    accept_step,
+    step,
+)
 from bohaemia.discretisation._viscous import ViscousDiffusion
 from bohaemia.heart import IdealValve
 from bohaemia.network import ElasticNetworkSolver, NetworkSnapshot, NetworkVessel
-from bohaemia.vessel import ExponentialWaveSpeedWallLaw, SquareRootWallLaw, VesselState
+from bohaemia.vessel import (
+    ExponentialWaveSpeedWallLaw,
+    FluidFriction,
+    SquareRootWallLaw,
+    VesselState,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from bohaemia.discretisation import BoundaryFluxes, VesselSnapshot
+    from bohaemia.discretisation import VesselSnapshot
     from bohaemia.network import NetworkStep
 
 _MINIMUM_ERROR_REDUCTION = 6
@@ -148,6 +162,114 @@ def test_mixed_ventricular_viscous_case_conserves_the_same_aortic_flow(tmp_path:
 def test_event_steps_find_first_switch() -> None:
     root = accept_step(0, 1, lambda t: t, lambda t: (t - 0.3, t - 0.7), (-0.3, -0.7))
     assert root == pytest.approx(0.3, rel=0, abs=1e-9)
+
+
+def test_stage_cfl_rejection_retries_at_the_shorter_limit() -> None:
+    limit = 0.6
+    attempts = []
+
+    def trial(end: float) -> float:
+        attempts.append(end)
+        if end > limit:
+            raise ExplicitStepLimitError(limit)
+        return end
+
+    assert accept_step(0, 1, trial, lambda _: ()) == limit
+    assert attempts == [1, limit]
+
+
+@pytest.mark.parametrize('gamma', [0.0, 50.0])
+@pytest.mark.parametrize('as_network', [False, True])
+def test_third_order_cfl_accounts_for_reconstructed_faces(
+    gamma: float, *, as_network: bool
+) -> None:
+    wall = ExponentialWaveSpeedWallLaw(1e-4, 10_000, 5, 1040, gamma=gamma)
+    grid = UniformGrid(0.3, 3)
+    operator = ElasticFiniteVolume(grid, wall)
+    reconstruction = QuadraticFiniteVolume(operator)
+    initial = tuple(
+        VesselState(
+            wall.reference_area,
+            0.4
+            * wall.reference_area
+            * wall.reference_wave_speed
+            * (cos(2 * pi * i / 3) - cos(2 * pi * (i + 1) / 3))
+            / (2 * pi / 3),
+        )
+        for i in range(3)
+    )
+    if as_network:
+        network = ElasticNetworkSolver(
+            {'tube': NetworkVessel(operator, 'in', 'out')},
+            {'in': NetworkInlet(lambda _: 0), 'out': TerminalImpedance.matched(wall)},
+            cfl=1,
+        )
+        accepted: list[NetworkStep] = []
+        history = [
+            (snapshot.time, snapshot.states['tube'])
+            for snapshot in network.solve({'tube': initial}, end_time=0.03, on_step=accepted.append)
+        ]
+        net_flux = fsum(
+            (item.after.time - item.before.time)
+            * (item.boundary_fluxes['tube'].inlet.area - item.boundary_fluxes['tube'].outlet.area)
+            for item in accepted
+        )
+        assert len(accepted) == len(history) - 1
+    else:
+        solver = ElasticVesselSolver(operator, cfl=1)
+
+        def closed_faces(snapshot: VesselSnapshot) -> BoundaryFluxes:
+            assert snapshot.face_states is not None
+            inlet, outlet = snapshot.face_states
+            return BoundaryFluxes(
+                operator.physical_flux(VesselState(inlet.area, 0)),
+                operator.physical_flux(VesselState(outlet.area, 0)),
+            )
+
+        history = [
+            (snapshot.time, snapshot.states)
+            for snapshot in solver.solve(initial, end_time=0.03, boundary_fluxes=closed_faces)
+        ]
+        net_flux = 0
+    for (start, states), (end, _) in pairwise(history):
+        face_speed = max(
+            operator.signal_speed(state)
+            for cell in reconstruction.reconstruct(states)
+            for state in (cell.left, cell.right)
+        )
+        effective_cfl = (end - start) * face_speed / grid.cell_width
+        assert effective_cfl <= 1 + 1e-12
+    storage = grid.cell_width * fsum(
+        new.area - old.area for old, new in zip(initial, history[-1][1], strict=True)
+    )
+    assert storage == pytest.approx(net_flux, abs=_VOLUME_TOLERANCE_M3, rel=0)
+
+
+def test_cfl_control_preserves_admissible_near_limit_states() -> None:
+    wall = ExponentialWaveSpeedWallLaw(1e-4, 10_000, 5, 1040, alpha=4)
+    grid = UniformGrid(0.24, 5)
+    operator = ElasticFiniteVolume(grid, wall)
+    upper_area = wall.reference_area * exp(1 / wall.alpha)
+    initial = tuple(
+        VesselState(upper_area * fraction, 0) for fraction in (0.94, 0.94, 0.985, 0.94, 0.94)
+    )
+    distal_pressure = wall.pressure(initial[-1].area)
+    network = ElasticNetworkSolver(
+        {'tube': NetworkVessel(operator, 'in', 'out', FluidFriction(0.4))},
+        {'in': NetworkInlet(lambda _: 0), 'out': TerminalImpedance(1e10, distal_pressure)},
+        cfl=1,
+    )
+    accepted: list[NetworkStep] = []
+    duration = 0.012
+    history = list(network.solve({'tube': initial}, end_time=duration, on_step=accepted.append))
+    assert len(history) == len(accepted) + 1
+    assert history[-1].time == duration
+    reconstruction = QuadraticFiniteVolume(operator)
+    for snapshot in history:
+        for cell in reconstruction.reconstruct(snapshot.states['tube']):
+            assert all(
+                0 < state.area < upper_area for state in (cell.left, cell.right, *cell.gauss)
+            )
 
 
 @pytest.mark.parametrize('opens', [0.0, 0.02])

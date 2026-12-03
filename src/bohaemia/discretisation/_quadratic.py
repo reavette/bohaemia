@@ -5,6 +5,7 @@ from itertools import pairwise
 from math import sqrt, ulp
 from typing import TYPE_CHECKING, NamedTuple
 
+from bohaemia._validation import require_finite
 from bohaemia.discretisation.finite_volume import (
     ConservedPair,
     ElasticFiniteVolume,
@@ -208,6 +209,26 @@ class QuadraticFiniteVolume:
         if end is VesselEnd.INLET:
             return self.faces[0], cells[0].left
         return self.faces[-1], cells[-1].right
+
+    def explicit_timestep_limit(
+        self,
+        cells: tuple[ReconstructedCell, ...],
+        friction: FluidFriction | None,
+        *,
+        cfl: float,
+    ) -> float:
+        """Bound the explicit step using face speeds and Gauss-point drag."""
+        speed = max(
+            max(left.signal_speed(cell.left), right.signal_speed(cell.right))
+            for (left, right), cell in zip(pairwise(self.faces), cells, strict=True)
+        )
+        require_finite(signal_speed=speed, positive=True)
+        rate = speed / self.width
+        if friction is not None:
+            density = self.faces[0].density
+            smallest = min((state for cell in cells for state in cell.gauss), key=lambda s: s.area)
+            rate = max(rate, friction.decay_rate(smallest, density))
+        return cfl / rate
 
     def residual(
         self,
