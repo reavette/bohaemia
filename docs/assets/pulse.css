@@ -524,3 +524,40 @@
 @media (max-width: 36rem) {
   .inlet-controls .pulse-time > span { display: grid; }
 }
+
+.wall-panel {
+  --wall-cycle: #ead0a4;
+  padding: clamp(0.55rem, 2vw, 1rem);
+  text-align: start;
+}
+
+.wall-diagram {
+  background: var(--pulse-control);
+  border: 1px solid var(--pulse-line);
+  border-radius: 0.45rem;
+}
+
+.pulse-experiment .wall-diagram text { font-size: 15px; }
+
+.wall-diagram :is(.wall-grid, .wall-cycle-line, .wall-elastic-line, .wall-beta-line, .wall-gap-line) {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.wall-grid { stroke: var(--pulse-line); }
+.wall-cycle-fill { fill: var(--wall-cycle); fill-opacity: 0.15; }
+.wall-cycle-line { stroke: var(--wall-cycle); stroke-width: 2; }
+.wall-elastic-line { stroke: var(--pulse-focus); stroke-width: 2; }
+.wall-beta-line { stroke: var(--pulse-ink); stroke-width: 1.6; stroke-dasharray: 5 4; }
+.wall-gap-line { stroke: var(--wall-cycle); stroke-dasharray: 2 3; }
+.wall-reference-dot { fill: var(--pulse-ink); }
+
+.wall-beta-key::before { border-top: 2px dashed var(--pulse-ink); }
+.wall-elastic-key::before { border-top: 2px solid var(--pulse-focus); }
+.wall-cycle-key::before { border-top: 2px solid var(--wall-cycle); }
+.wall-controls { margin-top: 0.65rem; }
+.pulse-experiment .wall-values { margin-top: 0.65rem; }
+
+@media (max-width: 36rem) {
+  .wall-controls .pulse-time > span { display: grid; }
+}
