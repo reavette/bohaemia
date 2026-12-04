@@ -2,8 +2,9 @@
 
 from dataclasses import dataclass
 from itertools import pairwise
-from math import isfinite
 from typing import TYPE_CHECKING, NamedTuple
+
+from bohaemia._validation import require_finite
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -28,9 +29,7 @@ class UniformGrid:
 
     def __post_init__(self) -> None:
         """Require at least one cell with a representable positive width."""
-        if not isfinite(self.length) or self.length <= 0:
-            msg = 'length must be finite and positive'
-            raise ValueError(msg)
+        require_finite(length=self.length, positive=True)
         if isinstance(self.cell_count, bool) or not isinstance(self.cell_count, int):
             msg = 'cell_count must be an integer'
             raise TypeError(msg)
@@ -97,9 +96,12 @@ class ElasticFiniteVolume:
         if len(states) != self.grid.cell_count:
             msg = 'states must contain one entry per grid cell'
             raise ValueError(msg)
-        if not all(isfinite(component) for component in (*inlet_flux, *outlet_flux)):
-            msg = 'boundary fluxes must be finite'
-            raise ValueError(msg)
+        require_finite(
+            inlet_area_flux=inlet_flux.area,
+            inlet_momentum_flux=inlet_flux.flow,
+            outlet_area_flux=outlet_flux.area,
+            outlet_momentum_flux=outlet_flux.flow,
+        )
 
         physical_fluxes = ((state, self.physical_flux(state)) for state in states)
         faces = [inlet_flux]

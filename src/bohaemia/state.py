@@ -1,7 +1,8 @@
 """Conserved variables for a one-dimensional vessel."""
 
 from dataclasses import dataclass
-from math import isfinite
+
+from bohaemia._validation import require_finite
 
 
 @dataclass(frozen=True, slots=True)
@@ -13,12 +14,8 @@ class VesselState:
 
     def __post_init__(self) -> None:
         """Require a positive area and finite flow."""
-        if not isfinite(self.area) or self.area <= 0:
-            msg = 'area must be finite and positive'
-            raise ValueError(msg)
-        if not isfinite(self.flow):
-            msg = 'flow must be finite'
-            raise ValueError(msg)
+        require_finite(area=self.area, positive=True)
+        require_finite(flow=self.flow)
 
     @property
     def velocity(self) -> float:

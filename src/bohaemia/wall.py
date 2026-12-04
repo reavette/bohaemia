@@ -5,6 +5,8 @@ from math import exp, expm1, isfinite, log, log1p, sqrt
 from sys import float_info
 from typing import TYPE_CHECKING
 
+from bohaemia._validation import require_finite
+
 if TYPE_CHECKING:
     from collections.abc import Callable
 
@@ -62,27 +64,19 @@ class ExponentialWaveSpeedWallLaw:
 
     def __post_init__(self) -> None:
         """Validate the reference state and compute the pressure scale."""
-        for name, value in (
-            ('reference_area', self.reference_area),
-            ('reference_wave_speed', self.reference_wave_speed),
-            ('density', self.density),
-        ):
-            if not isfinite(value) or value <= 0:
-                msg = f'{name} must be finite and positive'
-                raise ValueError(msg)
-        if not isfinite(self.reference_pressure) or not isfinite(self.alpha):
-            msg = 'reference_pressure and alpha must be finite'
-            raise ValueError(msg)
+        require_finite(
+            reference_area=self.reference_area,
+            reference_wave_speed=self.reference_wave_speed,
+            density=self.density,
+            positive=True,
+        )
+        require_finite(reference_pressure=self.reference_pressure, alpha=self.alpha)
         pressure_scale = self.density * self.reference_wave_speed * self.reference_wave_speed
-        if not isfinite(pressure_scale) or pressure_scale == 0:
-            msg = 'density times reference_wave_speed squared must be finite and positive'
-            raise ValueError(msg)
+        require_finite(pressure_scale=pressure_scale, positive=True)
         object.__setattr__(self, '_pressure_scale', pressure_scale)
 
     def _area_coordinates(self, area: float) -> tuple[float, float]:
-        if not isfinite(area) or area <= 0:
-            msg = 'area must be finite and positive'
-            raise ValueError(msg)
+        require_finite(area=area, positive=True)
 
         ratio = area / self.reference_area
         if abs(ratio - 1) <= _LOG1P_MAX_RELATIVE_OFFSET:
@@ -116,9 +110,7 @@ class ExponentialWaveSpeedWallLaw:
 
     def area(self, pressure: float) -> float:
         """Return the area in m² for an elastic pressure in Pa."""
-        if not isfinite(pressure):
-            msg = 'pressure must be finite'
-            raise ValueError(msg)
+        require_finite(pressure=pressure)
 
         scaled_pressure = (pressure - self.reference_pressure) / self._pressure_scale
         exponent = -self.alpha * scaled_pressure

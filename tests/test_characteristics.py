@@ -1,5 +1,6 @@
 from dataclasses import replace
 from math import exp, inf, nan
+from typing import cast
 
 import pytest
 
@@ -7,6 +8,7 @@ from bohaemia import (
     CharacteristicPair,
     ElasticCharacteristics,
     ExponentialWaveSpeedWallLaw,
+    VesselEnd,
     VesselState,
 )
 
@@ -77,8 +79,14 @@ def test_interior_characteristic_at_each_subcritical_end(wall: ExponentialWaveSp
     plus, minus = characteristics.invariants(state)
 
     assert plus != minus
-    assert characteristics.interior_invariant(state, end='inlet') == minus
-    assert characteristics.interior_invariant(state, end='outlet') == plus
+    assert characteristics.interior_invariant(state, end=VesselEnd.INLET) == minus
+    assert characteristics.interior_invariant(state, end=VesselEnd.OUTLET) == plus
+
+
+def test_interior_selection_requires_a_vessel_end(wall: ExponentialWaveSpeedWallLaw) -> None:
+    state = VesselState(wall.reference_area, 0)
+    with pytest.raises(TypeError, match='end must be a VesselEnd'):
+        ElasticCharacteristics(wall).interior_invariant(state, end=cast('VesselEnd', 'inlet'))
 
 
 @pytest.mark.parametrize('speed_ratio', [-2, -1, 1, 2])
@@ -88,7 +96,7 @@ def test_rejects_interior_selection_outside_subcritical_flow(
     law = replace(wall, reference_area=1)
     state = VesselState(area=law.reference_area, flow=speed_ratio * law.reference_wave_speed)
     with pytest.raises(ValueError, match='subcritical'):
-        ElasticCharacteristics(law).interior_invariant(state, end='inlet')
+        ElasticCharacteristics(law).interior_invariant(state, end=VesselEnd.INLET)
 
 
 @pytest.mark.parametrize('alpha', [-1.0, 1.0])
