@@ -6,6 +6,7 @@ nav = [
     { "Elastic pulse" = "elastic-pulse.md" },
     { "Method of characteristics" = "characteristics.md" },
     { "Arterial bifurcations" = "bifurcations.md" },
+    { "Windkessel outlet" = "windkessel.md" },
     { "References" = "references.md" },
 ]
 extra_css = ["assets/theme.css", "assets/pulse.css"]

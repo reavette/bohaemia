@@ -60,6 +60,63 @@
   font-size: 12px;
 }
 
+.windkessel-panel {
+  padding: clamp(0.55rem, 2vw, 1rem);
+  text-align: start;
+}
+
+.windkessel-circuit {
+  max-width: 22rem;
+  margin-inline: auto;
+}
+
+.windkessel-plot {
+  background: var(--pulse-control);
+  border: 1px solid var(--pulse-line);
+  border-radius: 0.45rem;
+}
+
+.pulse-experiment :is(.windkessel-circuit, .windkessel-plot) text { font-size: 15px; }
+
+.windkessel-panel :is(.windkessel-wire, .windkessel-grid, .windkessel-flow,
+.windkessel-stop, .windkessel-storage-trace, .windkessel-cursor) {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.windkessel-wire { stroke: var(--pulse-axis); stroke-width: 1.5; }
+.windkessel-grid { stroke: var(--pulse-line); }
+.windkessel-flow { stroke: var(--pulse-ink); stroke-width: 1.6; }
+.windkessel-stop { stroke: var(--pulse-axis); stroke-dasharray: 3 4; }
+.windkessel-cursor { stroke: var(--pulse-ink); stroke-opacity: 0.65; stroke-dasharray: 2 4; }
+.windkessel-storage-trace { stroke: var(--pulse-focus); stroke-width: 2; stroke-dasharray: 4 3; }
+.windkessel-outlet-marker { fill: var(--pulse-control); stroke: var(--pulse-forward); stroke-width: 2; }
+.windkessel-outlet-dot { fill: var(--pulse-forward); }
+.windkessel-storage-dot { fill: var(--pulse-focus); }
+.windkessel-distal-dot { fill: var(--pulse-axis); }
+
+.windkessel-legend { display: flex; flex-wrap: wrap; gap: 0.15rem 0.8rem; }
+.windkessel-storage-key::before { border-top: 2px dashed var(--pulse-focus); }
+.windkessel-controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  margin-top: 0.65rem;
+}
+
+.windkessel-controls .pulse-time > span { display: grid; }
+
+.pulse-experiment .windkessel-values {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 0.65rem;
+}
+
+@media (max-width: 36rem) {
+  .windkessel-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .windkessel-controls label:first-child { grid-column: 1 / -1; }
+  .pulse-experiment .windkessel-values { grid-template-columns: 1fr; }
+}
+
 .pulse-experiment .pulse-vessel text {
   font-size: 19px;
 }
