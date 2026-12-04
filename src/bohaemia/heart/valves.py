@@ -21,9 +21,8 @@ class ValveState:
             raise ValueError(msg)
 
 
-def _validate_drive(pressure_drop: float, series_resistance: float, timestep: float) -> None:
+def _validate_drive(pressure_drop: float, series_resistance: float) -> None:
     require_finite(pressure_drop=pressure_drop, series_resistance=series_resistance)
-    require_finite(timestep=timestep, positive=True)
     if series_resistance < 0:
         msg = 'series_resistance must be non-negative'
         raise ValueError(msg)
@@ -48,9 +47,14 @@ class IdealValve:
         series_resistance: float = 0.0,
     ) -> ValveState:
         """Return the valve state at the specified zero-flow pressure drop in Pa."""
-        _validate_drive(pressure_drop, series_resistance, timestep)
-        flow = max(0.0, pressure_drop) / (self.resistance + series_resistance)
+        require_finite(timestep=timestep, positive=True)
+        flow = self.flow_at_pressure(pressure_drop, series_resistance=series_resistance)
         return ValveState(float(pressure_drop > 0), flow)
+
+    def flow_at_pressure(self, pressure_drop: float, *, series_resistance: float = 0.0) -> float:
+        """Return one-way flow at a pressure drop in Pa and any series resistance."""
+        _validate_drive(pressure_drop, series_resistance)
+        return max(0.0, pressure_drop) / (self.resistance + series_resistance)
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,17 +100,41 @@ class MynardValve:
         The pressure_drop in Pa is the drop at zero flow. The series resistance in
         Pa·s/m³ accounts for the flow-dependent part of the pressure downstream.
         """
-        _validate_drive(pressure_drop, series_resistance, timestep)
         driving_drop = pressure_drop - series_resistance * state.flow
-        if driving_drop >= 0:
-            change = -expm1(-self.opening_rate * driving_drop * timestep)
-            opening = state.opening + (1 - state.opening) * change
-        else:
-            opening = state.opening * exp(self.closing_rate * driving_drop * timestep)
+        opening = self.opening_after_step(state, pressure_drop=driving_drop, timestep=timestep)
+        flow = self.flow_after_step(
+            ValveState(opening, state.flow),
+            pressure_drop=pressure_drop,
+            series_resistance=series_resistance,
+            timestep=timestep,
+        )
+        return ValveState(opening, flow)
 
-        area = self.minimum_area + (self.maximum_area - self.minimum_area) * opening
+    def opening_after_step(
+        self, state: ValveState, *, pressure_drop: float, timestep: float
+    ) -> float:
+        """Advance the opening fraction at constant transvalvular pressure drop."""
+        require_finite(pressure_drop=pressure_drop)
+        require_finite(timestep=timestep, positive=True)
+        if pressure_drop >= 0:
+            change = -expm1(-self.opening_rate * pressure_drop * timestep)
+            return state.opening + (1 - state.opening) * change
+        return state.opening * exp(self.closing_rate * pressure_drop * timestep)
+
+    def flow_after_step(
+        self,
+        state: ValveState,
+        *,
+        pressure_drop: float,
+        timestep: float,
+        series_resistance: float = 0.0,
+    ) -> float:
+        """Use backward Euler for flow with the opening in state held fixed."""
+        _validate_drive(pressure_drop, series_resistance)
+        require_finite(timestep=timestep, positive=True)
+        area = self.minimum_area + (self.maximum_area - self.minimum_area) * state.opening
         if not area:
-            return ValveState(opening, 0.0)
+            return 0.0
 
         # Multiply the backward Euler flow equation by area before solving its
         # signed quadratic. The resulting coefficients stay finite near closure.
@@ -116,7 +144,7 @@ class MynardValve:
         quadratic = sqrt(self.density / 2) * (sqrt(abs(drive)) / sqrt(area))
         divisor = half_linear + hypot(half_linear, quadratic)
         require_finite(valve_divisor=divisor, positive=True)
-        return ValveState(opening, drive / divisor)
+        return drive / divisor
 
 
 type CardiacValve = IdealValve | MynardValve

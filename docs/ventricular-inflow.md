@@ -261,6 +261,44 @@ At fixed chamber state and flow, a positive returning pressure increment
 raises aortic pressure and reduces the pressure drop across the valve.
 In a coupled model the flow and valve state respond to that change.
 
+### Coupled root verification
+
+`VentricularInlet` supplies the inlet condition for the 1D network.
+Each step holds the atrial and ventricular pressures at their values at
+the start of the step. The boundary solve preserves the outgoing elastic
+characteristic and finds the area at which the wall pressure and valve
+relation give the same signed flow. For a dynamic valve, a first solve
+with the previous opening estimates the transvalvular pressure drop.
+The opening advances at this drop, then a second solve uses the updated
+opening and the backward-Euler inertial flow relation. The same aortic
+flow leaves the ventricle and enters the first arterial cell.
+
+Supply the initial chamber volume and valve states through
+`initial_ventricular_states`, keyed by inlet node. The network snapshots
+store these states in `ventricular_states` alongside the artery and
+Windkessel states. Each snapshot after the initial one holds the valve
+flows used over the step ending at that snapshot.
+
+In the single-tube reflection case, the reference tube is 0.3 m long
+with an elastic wave speed of 6 m/s. Doubling the matched terminal
+impedance produces a positive returning pressure wave. With the same
+chamber and filling parameters, its effect at the inlet is detected
+about 92 ms after ejection onset, within 25 ms of the 100 ms linear
+round-trip time. The additional returning pressure reduces the ejection
+flow while the aortic valve is open.
+
+A separate run with a Windkessel terminal replays the coupled aortic
+flow through a prescribed inlet using the original step-start times.
+Both runs start with the same arterial and capacitor states. The three
+arterial probes agree to within 10<sup>−5</sup> Pa and 10<sup>−9</sup>
+m/s, and the time grids agree to within 10<sup>−12</sup> s. These
+tolerances apply to replay on the original times with the flow held
+constant over each step.
+
+```sh
+task test -- -n 0 -q -s tests/test_ventricular_inlet.py
+```
+
 ## Interpreting model perturbations
 
 Holding the atrial pressure waveform and arterial load fixed isolates
