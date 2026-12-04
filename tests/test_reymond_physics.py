@@ -5,6 +5,7 @@ import json
 from dataclasses import replace
 from math import exp, fsum, log, pi
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -18,9 +19,11 @@ from bohaemia.vessel import SquareRootWallLaw, VesselEnd, VesselState
 from bohaemia.vessel.reymond import RELAXATION_SPECTRUM, HolensteinHistory, ReymondWall
 from bohaemia.vessel.wall import ReymondElasticWallLaw
 from bohaemia.vessel.womersley import WomersleyMode, periodic_wall_forcing
+from tools import reymond_study
 from tools.reymond_benchmark import PROBES, case_document, elastance_knots, read_topology
 from tools.reymond_data import TERMINALS, read_segments
 from tools.reymond_study import (
+    CompletedBeat,
     Study,
     _beat,
     _capture,
@@ -29,6 +32,9 @@ from tools.reymond_study import (
     _forcing,
     _restore,
 )
+
+if TYPE_CHECKING:
+    from bohaemia.case import NetworkCase
 
 TABLE = Path(__file__).parents[1] / 'assets' / 'reymond' / 'vessels.csv'
 
@@ -121,7 +127,7 @@ def test_reymond_pulsatile_forcing_and_coronary_volume_at_restart(tmp_path: Path
             'maximum_cell_widths_m': [0.03],
             'cfl': 0.35,
             'coronary_fractions': [0.25],
-            'phase_intervals': 4,
+            'phase_intervals': 8,
             'harmonics': 1,
             'maximum_beats': 3,
             'periodicity_tolerance': 0.01,
@@ -135,7 +141,22 @@ def test_reymond_pulsatile_forcing_and_coronary_volume_at_restart(tmp_path: Path
     )
     snapshot = _restore(json.loads(json.dumps(_checkpoint(checkpoint))))
     assert snapshot == checkpoint
-    forcing = _forcing(case, _beat(profiles), study)
+    phase = _beat(profiles)
+    sample = record_case(case, sample_intervals=2)
+    complete = CompletedBeat(
+        schema_version=1,
+        number=1,
+        fingerprint='sample',
+        converged=False,
+        periodicity=None,
+        volume_residual_m3=0,
+        result=sample,
+        snapshot=_checkpoint(snapshot),
+        phase_profiles=phase,
+    )
+    encoded = complete.model_dump_json()
+    assert CompletedBeat.model_validate_json(encoded).model_dump_json() == encoded
+    forcing = _forcing(case, phase, study)
     vessels = {
         name: replace(vessel, pulsatile_forcing=forcing[name])
         for name, vessel in case.solver.vessels.items()
@@ -342,3 +363,66 @@ def test_reymond_coronary_modulation_preserves_outlet_resistance_ratio() -> None
         base.distal_resistance / base.proximal_resistance
     )
     assert outlet.compliance == pytest.approx(base.compliance * (1 - 0.25 / 6), abs=1e-16)
+
+
+def _study(**changes: object) -> Study:
+    return Study.model_validate(
+        {
+            'maximum_cell_widths_m': [0.03],
+            'cfl': 0.35,
+            'coronary_fractions': [0.25],
+            'phase_intervals': 8,
+            'harmonics': 1,
+            'maximum_beats': 1,
+            'periodicity_tolerance': 0.01,
+            **changes,
+        }
+    )
+
+
+def test_study_rejects_case_directory_collisions() -> None:
+    with pytest.raises(ValueError, match='distinct case directories'):
+        _study(maximum_cell_widths_m=[0.030000001, 0.030000002])
+
+
+def test_study_resumes_committed_beat_after_report_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    case = load_case('examples/prescribed-flow.json')
+    sample = record_case(replace(case, end_time=1e-5), sample_intervals=2)
+    calls = []
+
+    def advance(
+        _case: NetworkCase, previous: CompletedBeat | None, _study: Study, fingerprint: str
+    ) -> CompletedBeat:
+        number = previous.number + 1 if previous else 1
+        calls.append(number)
+        return CompletedBeat(
+            schema_version=1,
+            fingerprint=fingerprint,
+            number=number,
+            converged=False,
+            periodicity=None,
+            volume_residual_m3=0,
+            result=sample,
+            snapshot={},
+            phase_profiles={},
+        )
+
+    def broken_report(_directory: Path, _beat: CompletedBeat) -> None:
+        msg = 'interrupted report'
+        raise OSError(msg)
+
+    monkeypatch.setattr(reymond_study, '_advance_beat', advance)
+    monkeypatch.setattr(reymond_study, '_publish_report', broken_report)
+    with pytest.raises(OSError, match='interrupted report'):
+        reymond_study.run_case(tmp_path, _study(), 0.03, 0.25)
+    reports = []
+    monkeypatch.setattr(
+        reymond_study, '_publish_report', lambda _, beat: reports.append(beat.number)
+    )
+    summary = reymond_study.run_case(tmp_path, _study(maximum_beats=2), 0.03, 0.25)
+    assert calls == reports == [1, 2]
+    assert summary['beats'] == len(calls)
+    with pytest.raises(ValueError, match='different Reymond run'):
+        reymond_study.run_case(tmp_path, _study(cfl=0.4), 0.03, 0.25)

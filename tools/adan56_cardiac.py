@@ -2,18 +2,14 @@
 """Run the same ventricular inlet against two arterial loads."""
 
 import json
-import os
 import platform
 from argparse import ArgumentParser
-from collections import deque
-from contextlib import suppress
 from dataclasses import asdict, replace
 from hashlib import sha256
 from math import sqrt
 from pathlib import Path
 from statistics import mean
 from sys import stdout
-from tempfile import NamedTemporaryFile
 from time import perf_counter
 from typing import TYPE_CHECKING, Literal
 
@@ -23,11 +19,12 @@ from pydantic import Field
 from bohaemia.boundary_conditions import VentricularInletState
 from bohaemia.case import NetworkCase, load_case
 from bohaemia.case._json import StrictDocument, read_document
-from bohaemia.case.results import CaseResult, _Recorder
+from bohaemia.case.results import CaseResult, record_case_with_state
 from bohaemia.heart import ValveState
 from bohaemia.network import NetworkSnapshot
 from bohaemia.vessel import VesselState
 from tools import adan56_benchmark
+from tools._benchmark_io import write_json as _write
 from tools.cardiac_benchmark import ASSETS, ML, MMHG, ROOT, _crossings, make_benchmark, read_inputs
 
 if TYPE_CHECKING:
@@ -49,24 +46,6 @@ class Recipe(StrictDocument):
     pressure_rms_limit_pa: float = Field(gt=0)
     flow_rms_limit_ml_per_s: float = Field(gt=0)
     conservation_limit_m3: float = Field(gt=0)
-
-
-def _write(path: Path, value: object, *, create_only: bool = False) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with NamedTemporaryFile(
-        mode='w', dir=path.parent, prefix=f'.{path.name}.', delete=False
-    ) as file:
-        temporary = Path(file.name)
-        try:
-            file.write(json.dumps(value, allow_nan=False, separators=(',', ':')) + '\n')
-            file.close()
-            if create_only:
-                with suppress(FileExistsError):
-                    os.link(temporary, path)
-            else:
-                temporary.replace(path)
-        finally:
-            temporary.unlink(missing_ok=True)
 
 
 def _checkpoint(snapshot: NetworkSnapshot) -> dict[str, object]:
@@ -127,11 +106,7 @@ def _record(
     case: NetworkCase, initial: NetworkSnapshot, end: float, intervals: int
 ) -> tuple[CaseResult, NetworkSnapshot]:
     case = replace(case, initial=initial, end_time=end)
-    span = end - initial.time
-    times = [initial.time + span * i / intervals for i in range(intervals)] + [end]
-    recorder = _Recorder(case, times)
-    final = deque(case.solve(time_stops=times[1:-1], on_step=recorder.accept), maxlen=1)[0]
-    return recorder.finish(final), final
+    return record_case_with_state(case, sample_intervals=intervals)
 
 
 def _validate(result: CaseResult, recipe: Recipe) -> None:

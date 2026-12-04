@@ -2,24 +2,26 @@
 """Run the periodic Reymond reconstruction and generate its reference comparison."""
 
 import json
+import platform
 import sys
 from argparse import ArgumentParser
 from bisect import bisect_right
 from dataclasses import asdict, replace
 from functools import partial
+from hashlib import sha256
 from itertools import pairwise
 from math import pi, sqrt
 from pathlib import Path
 from statistics import fmean
-from tempfile import NamedTemporaryFile
-from typing import TYPE_CHECKING, Annotated, NamedTuple
+from typing import TYPE_CHECKING, Annotated, Literal, NamedTuple
 
 from pydantic import Field, model_validator
 
+from bohaemia._periodic import phase_time
 from bohaemia.boundary_conditions import VentricularInletState
 from bohaemia.case import load_case
 from bohaemia.case._json import StrictDocument
-from bohaemia.case.results import record_case_with_state
+from bohaemia.case.results import CaseResult, record_case_with_state
 from bohaemia.discretisation import ElasticFiniteVolume
 from bohaemia.discretisation._quadratic import gauss_positions
 from bohaemia.heart.reymond import CoronaryDrive, CoronaryModulation
@@ -29,6 +31,7 @@ from bohaemia.vessel import VesselState
 from bohaemia.vessel.reymond import HolensteinHistory
 from bohaemia.vessel.wall import ReymondElasticWallLaw
 from bohaemia.vessel.womersley import WomersleyForcing, periodic_wall_forcing
+from tools._benchmark_io import write_json as _write
 from tools.reymond_benchmark import (
     ASSETS,
     DENSITY,
@@ -46,7 +49,6 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from bohaemia.case import NetworkCase
-    from bohaemia.case.results import CaseResult
     from bohaemia.network import ElasticNetworkSolver, VesselPhaseProfile
     from bohaemia.vessel.womersley import WomersleySample
 
@@ -67,10 +69,18 @@ class Study(StrictDocument):
 
     @model_validator(mode='after')
     def check_phase_grid(self) -> Study:
-        """Require a power-of-two phase grid and harmonics below Nyquist."""
+        """Resolve the squared velocity harmonics and require distinct case directories."""
         count = self.phase_intervals
-        if count & (count - 1) or self.harmonics >= count // 2:
-            msg = 'phase_intervals must be a power of two with harmonics below Nyquist'
+        if count & (count - 1) or 4 * self.harmonics >= count:
+            msg = 'use a power-of-two phase grid with squared-velocity harmonics below Nyquist'
+            raise ValueError(msg)
+        names = [
+            _case_name(width, fraction)
+            for width in self.maximum_cell_widths_m
+            for fraction in self.coronary_fractions
+        ]
+        if len(set(names)) != len(names):
+            msg = 'mesh widths and coronary fractions must identify distinct case directories'
             raise ValueError(msg)
         return self
 
@@ -84,21 +94,68 @@ class _Station(NamedTuple):
 type Beat = dict[str, tuple[_Station, ...]]
 
 
-def _write(path: Path, value: object) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with NamedTemporaryFile(mode='w', dir=path.parent, encoding='utf-8', delete=False) as stream:
-        temporary = Path(stream.name)
-        try:
-            json.dump(value, stream, allow_nan=False, separators=(',', ':'))
-            stream.write('\n')
-            stream.close()
-            temporary.replace(path)
-        finally:
-            temporary.unlink(missing_ok=True)
+class CompletedBeat(StrictDocument):
+    """Authoritative checkpoint and diagnostics for one accepted beat."""
+
+    schema_version: Literal[1]
+    fingerprint: str
+    number: Annotated[int, Field(gt=0)]
+    converged: bool
+    periodicity: dict[str, float] | None
+    volume_residual_m3: float
+    result: CaseResult
+    snapshot: dict
+    phase_profiles: Beat
+
+
+def _identity(document: dict[str, object], study: Study, fraction: float) -> dict[str, object]:
+    root = ASSETS.parents[1]
+    sources = [
+        *sorted((root / 'src' / 'bohaemia').rglob('*.py')),
+        ASSETS / 'elastance.csv',
+        ASSETS / 'model-waveforms.csv',
+        ASSETS / 'reference.json',
+        root / 'uv.lock',
+        *(
+            root / 'tools' / name
+            for name in (
+                'reymond_benchmark.py',
+                'reymond_comparison.py',
+                'reymond_data.py',
+                'reymond_study.py',
+            )
+        ),
+    ]
+    return {
+        'case': document,
+        'coronary_fraction': fraction,
+        'controls': study.model_dump(
+            exclude={'maximum_beats', 'coronary_fractions', 'maximum_cell_widths_m'}
+        ),
+        'python': platform.python_version(),
+        'sources': {
+            str(path.relative_to(root)): sha256(path.read_bytes()).hexdigest() for path in sources
+        },
+    }
+
+
+def _read_beat(path: Path) -> CompletedBeat:
+    return CompletedBeat.model_validate_json(path.read_text(encoding='utf-8'))
+
+
+def _latest_beat(directory: Path) -> CompletedBeat | None:
+    records = sorted((directory / 'beats').glob('beat-*.json'))
+    return _read_beat(records[-1]) if records else None
+
+
+def _publish_report(directory: Path, beat: CompletedBeat) -> None:
+    report = directory / 'reports' / f'beat-{beat.number:08d}'
+    report.mkdir(parents=True, exist_ok=True)
+    _write(report / 'comparison.json', compare(report, beat.result, periodic=beat.converged))
 
 
 def _elastance(time: float) -> float:
-    phase = time % PERIOD
+    phase = phase_time(time, PERIOD)
     index = bisect_right(_EJECTING_KNOTS, phase, key=lambda row: row[0])
     left, right = _EJECTING_KNOTS[index - 1], _EJECTING_KNOTS[index]
     weight = (phase - left[0]) / (right[0] - left[0])
@@ -129,30 +186,35 @@ def _compare_meshes(directory: Path, study: Study) -> list[dict[str, object]]:
         for coarse_width, fine_width in pairwise(widths):
             coarse = directory / _case_name(coarse_width, fraction)
             fine = directory / _case_name(fine_width, fraction)
-            first, second = [
-                json.loads((path / 'beat.json').read_text(encoding='utf-8'))
-                for path in (coarse, fine)
-            ]
+            first, second = _latest_beat(coarse), _latest_beat(fine)
+            if first is None or second is None:
+                msg = 'both meshes need a complete beat before comparison'
+                raise ValueError(msg)
             changes = {
                 name: {
                     field: _relative_change(
-                        [value[field] for value in profile['samples']],
-                        [value[field] for value in second['probes'][name]['samples']],
+                        [getattr(value, field) for value in profile.samples],
+                        [getattr(value, field) for value in second.result.probes[name].samples],
                     )
                     for field in ('pressure_pa', 'flow_m3_per_s')
                 }
-                for name, profile in first['probes'].items()
+                for name, profile in first.result.probes.items()
             }
-            converged = all(
-                json.loads((path / 'comparison.json').read_text(encoding='utf-8'))['converged']
-                for path in (coarse, fine)
+            coarse_cells, fine_cells = (
+                {name: len(cells) for name, cells in beat.snapshot['states'].items()}
+                for beat in (first, second)
             )
             rows.append(
                 {
                     'coronary_fraction': fraction,
                     'coarse_maximum_cell_width_m': coarse_width,
                     'fine_maximum_cell_width_m': fine_width,
-                    'both_periodic': converged,
+                    'both_periodic': first.converged and second.converged,
+                    'coarse_cell_count': sum(coarse_cells.values()),
+                    'fine_cell_count': sum(fine_cells.values()),
+                    'unchanged_vessels': [
+                        name for name in coarse_cells if coarse_cells[name] == fine_cells[name]
+                    ],
                     'relative_changes': changes,
                 }
             )
@@ -333,100 +395,123 @@ def _volume_residual(result: CaseResult, beat: int) -> float:
     return conservation.residual_m3
 
 
-def run_case(directory: Path, study: Study, width: float, fraction: float) -> dict[str, object]:
-    """Advance whole beats to periodicity, preserving the previous phase profiles."""
+def _prepare_case(
+    directory: Path, study: Study, width: float, fraction: float
+) -> tuple[NetworkCase, str]:
     case_path = directory / 'case.json'
-    checkpoint_path = directory / 'checkpoint.json'
+    if (directory / 'checkpoint.json').exists() or (
+        case_path.exists() and not (directory / 'manifest.json').exists()
+    ):
+        msg = f'{directory} contains an earlier run without a restart manifest'
+        raise ValueError(msg)
     document = case_document(
         duration=PERIOD, maximum_cell_width=width, cfl=study.cfl, wall_memory=True
     )
-    if checkpoint_path.exists() and json.loads(case_path.read_text(encoding='utf-8')) != document:
-        msg = f'{checkpoint_path} refers to a different arterial case'
+    identity = _identity(document, study, fraction)
+    fingerprint = sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+    manifest_path = directory / 'manifest.json'
+    manifest = {'schema_version': 1, 'fingerprint': fingerprint, 'inputs': identity}
+    _write(manifest_path, manifest, create_only=True)
+    if json.loads(manifest_path.read_text(encoding='utf-8')) != manifest:
+        msg = f'{directory} contains a different Reymond run'
         raise ValueError(msg)
-    _write(case_path, document)
-    base = _coronary_case(load_case(case_path), fraction)
-    recipe = {
+    _write(case_path, document, create_only=True)
+    if document != json.loads(case_path.read_text(encoding='utf-8')):
+        msg = f'{case_path} does not match the saved manifest'
+        raise ValueError(msg)
+    return _coronary_case(load_case(case_path), fraction), fingerprint
+
+
+def _advance_beat(
+    base: NetworkCase, previous: CompletedBeat | None, study: Study, fingerprint: str
+) -> CompletedBeat:
+    number = previous.number + 1 if previous else 1
+    snapshot = _restore(previous.snapshot) if previous else base.initial
+    phase = previous.phase_profiles if previous else {}
+    forcing = _forcing(base, phase, study) if previous else {}
+    vessels = {
+        name: replace(vessel, pulsatile_forcing=forcing.get(name))
+        for name, vessel in base.solver.vessels.items()
+    }
+    solver = replace(base.solver, vessels=vessels)
+    case = replace(base, initial=snapshot, end_time=number * PERIOD, solver=solver)
+    profiles = []
+
+    result, snapshot = record_case_with_state(
+        case,
+        sample_intervals=study.phase_intervals,
+        on_phase=partial(_capture, solver, profiles, case.end_time),
+    )
+    current = _beat(profiles)
+    change = _periodicity(phase, current) if previous else None
+    converged = bool(
+        number >= FULL_FORCE_MINIMUM_BEATS
+        and change
+        and max(change.values()) <= study.periodicity_tolerance
+    )
+    return CompletedBeat(
+        schema_version=1,
+        fingerprint=fingerprint,
+        number=number,
+        converged=converged,
+        periodicity=change,
+        volume_residual_m3=_volume_residual(result, number),
+        result=result,
+        snapshot=_checkpoint(snapshot),
+        phase_profiles=current,
+    )
+
+
+def run_case(directory: Path, study: Study, width: float, fraction: float) -> dict[str, object]:
+    """Advance and publish complete beats from the saved numerical state."""
+    base, fingerprint = _prepare_case(directory, study, width, fraction)
+    beat = _latest_beat(directory)
+    if beat is not None:
+        if beat.fingerprint != fingerprint:
+            msg = f'{directory} checkpoint does not match the saved manifest'
+            raise ValueError(msg)
+        if beat.number > study.maximum_beats:
+            msg = f'{directory} already contains more beats than the requested budget'
+            raise ValueError(msg)
+        _publish_report(directory, beat)
+    for number in range(beat.number + 1 if beat else 1, study.maximum_beats + 1):
+        if beat is not None and beat.converged:
+            break
+        sys.stdout.write(f'{directory.name}, starting beat {number} of {study.maximum_beats}\n')
+        sys.stdout.flush()
+        completed = _advance_beat(base, beat, study, fingerprint)
+        path = directory / 'beats' / f'beat-{number:08d}.json'
+        _write(path, completed.model_dump(mode='json'), create_only=True)
+        beat = _read_beat(path)
+        if beat.fingerprint != fingerprint or beat.number != number:
+            msg = f'{path} does not match the expected checkpoint'
+            raise ValueError(msg)
+        _publish_report(directory, beat)
+        sys.stdout.write(
+            f'{directory.name}, beat {number}, {beat.result.accepted_steps} steps, '
+            f'periodicity {beat.periodicity}\n'
+        )
+        sys.stdout.flush()
+    if beat is None:
+        msg = f'{directory} has no completed beats'
+        raise ValueError(msg)
+    return {
         'controls': study.model_dump(),
         'maximum_cell_width_m': width,
         'coronary_fraction': fraction,
+        'beats': beat.number,
+        'converged': beat.converged,
+        'periodicity': beat.periodicity,
+        'volume_residual_m3': beat.volume_residual_m3,
+        'comparison': f'reports/beat-{beat.number:08d}/comparison.json',
     }
-    previous: Beat = {}
-    snapshot = base.initial
-    completed = 0
-    if checkpoint_path.exists():
-        checkpoint = json.loads(checkpoint_path.read_text(encoding='utf-8'))
-        if checkpoint['recipe'] != recipe:
-            msg = f'{checkpoint_path} refers to different study inputs'
-            raise ValueError(msg)
-        completed = checkpoint['beat']
-        previous = {
-            name: tuple(_Station(*map(tuple, row)) for row in rows)
-            for name, rows in checkpoint['phase_profiles'].items()
-        }
-        snapshot = _restore(checkpoint['snapshot'])
-        if checkpoint['summary']['converged'] or completed == study.maximum_beats:
-            return checkpoint['summary']
-    summary = {}
-    for number in range(completed + 1, study.maximum_beats + 1):
-        sys.stdout.write(f'{directory.name}, starting beat {number} of {study.maximum_beats}\n')
-        sys.stdout.flush()
-        forcing = _forcing(base, previous, study) if previous else {}
-        vessels = {
-            name: replace(vessel, pulsatile_forcing=forcing.get(name))
-            for name, vessel in base.solver.vessels.items()
-        }
-        solver = replace(base.solver, vessels=vessels)
-        start = snapshot.time
-        case = replace(base, initial=snapshot, end_time=start + PERIOD, solver=solver)
-        profiles = []
-
-        result, snapshot = record_case_with_state(
-            case,
-            sample_intervals=study.phase_intervals,
-            on_phase=partial(_capture, solver, profiles, case.end_time),
-        )
-        current = _beat(profiles)
-        change = _periodicity(previous, current) if previous else None
-        converged = bool(
-            number >= FULL_FORCE_MINIMUM_BEATS
-            and change
-            and max(change.values()) <= study.periodicity_tolerance
-        )
-        summary = {
-            **recipe,
-            'beats': number,
-            'converged': converged,
-            'periodicity': change,
-            'volume_residual_m3': _volume_residual(result, number),
-        }
-        _write(directory / 'beat.json', result.model_dump())
-        _write(directory / 'comparison.json', compare(directory, result, periodic=converged))
-        _write(
-            checkpoint_path,
-            {
-                'recipe': recipe,
-                'beat': number,
-                'summary': summary,
-                'snapshot': _checkpoint(snapshot),
-                'phase_profiles': current,
-            },
-        )
-        sys.stdout.write(
-            f'{directory.name}, beat {number}, {result.accepted_steps} steps, '
-            f'periodicity {change}\n'
-        )
-        sys.stdout.flush()
-        if converged:
-            break
-        previous = current
-    return summary
 
 
 def main() -> None:
     """Run all configured mesh and coronary sensitivity cases."""
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('--config', type=Path, default=ASSETS / 'study.json')
-    parser.add_argument('--output', type=Path, default=Path('build/reymond-study'))
+    parser.add_argument('--output', type=Path, default=Path('build/reymond-study-v2'))
     args = parser.parse_args()
     study = Study.model_validate_json(args.config.read_text(encoding='utf-8'))
     summaries = [
