@@ -28,8 +28,8 @@
   --pulse-control: var(--bohaemia-raised);
   --pulse-action: var(--bohaemia-mint);
   --pulse-focus: var(--bohaemia-mint);
-  --pulse-forward: #eca396;
-  --pulse-backward: #a0c9ee;
+  --pulse-forward: #f6a291;
+  --pulse-backward: #a6c9ec;
 }
 
 .pulse-experiment [hidden] {
@@ -60,14 +60,37 @@
   font-size: 12px;
 }
 
+.md-typeset .docs-schematic {
+  max-width: 32rem;
+}
+
+.docs-schematic svg {
+  margin-inline: auto;
+  border: 1px solid var(--pulse-line);
+  border-radius: 0.45rem;
+  background: var(--pulse-control);
+}
+
+.pulse-experiment.docs-schematic svg text { font-size: 19px; }
+
+.schematic-vessel {
+  fill: none;
+  stroke: var(--pulse-lumen);
+  stroke-width: 22;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.schematic-guide { fill: none; stroke: var(--pulse-axis); }
+.schematic-node { fill: var(--pulse-ink); }
+
 .windkessel-panel {
   padding: clamp(0.55rem, 2vw, 1rem);
   text-align: start;
 }
 
-.windkessel-circuit {
+.docs-schematic .windkessel-circuit {
   max-width: 22rem;
-  margin-inline: auto;
 }
 
 .windkessel-plot {
@@ -79,7 +102,8 @@
 .pulse-experiment :is(.windkessel-circuit, .windkessel-plot) text { font-size: 15px; }
 
 .windkessel-panel :is(.windkessel-wire, .windkessel-grid, .windkessel-flow,
-.windkessel-stop, .windkessel-storage-trace, .windkessel-cursor) {
+.windkessel-stop, .windkessel-outlet-trace, .windkessel-storage-trace, .windkessel-cursor),
+.docs-schematic .windkessel-wire {
   fill: none;
   vector-effect: non-scaling-stroke;
 }
@@ -89,13 +113,15 @@
 .windkessel-flow { stroke: var(--pulse-ink); stroke-width: 1.6; }
 .windkessel-stop { stroke: var(--pulse-axis); stroke-dasharray: 3 4; }
 .windkessel-cursor { stroke: var(--pulse-ink); stroke-opacity: 0.65; stroke-dasharray: 2 4; }
+.windkessel-outlet-trace { stroke: var(--pulse-ink); stroke-width: 2.5; }
 .windkessel-storage-trace { stroke: var(--pulse-focus); stroke-width: 2; stroke-dasharray: 4 3; }
-.windkessel-outlet-marker { fill: var(--pulse-control); stroke: var(--pulse-forward); stroke-width: 2; }
-.windkessel-outlet-dot { fill: var(--pulse-forward); }
+.windkessel-outlet-marker { fill: var(--pulse-control); stroke: var(--pulse-ink); stroke-width: 2; }
+.windkessel-outlet-dot { fill: var(--pulse-ink); }
 .windkessel-storage-dot { fill: var(--pulse-focus); }
 .windkessel-distal-dot { fill: var(--pulse-axis); }
 
 .windkessel-legend { display: flex; flex-wrap: wrap; gap: 0.15rem 0.8rem; }
+.windkessel-outlet-key::before { border-top: 2px solid var(--pulse-ink); }
 .windkessel-storage-key::before { border-top: 2px dashed var(--pulse-focus); }
 .windkessel-controls {
   display: grid;
@@ -318,10 +344,8 @@
   font-weight: 600;
 }
 
-.characteristic-forward-tone,
-.pulse-experiment .characteristics-diagram text.characteristic-forward-tone { fill: var(--pulse-forward); }
-.characteristic-backward-tone,
-.pulse-experiment .characteristics-diagram text.characteristic-backward-tone { fill: var(--pulse-backward); }
+.pulse-experiment svg .characteristic-forward-tone { fill: var(--pulse-forward); }
+.pulse-experiment svg .characteristic-backward-tone { fill: var(--pulse-backward); }
 
 .characteristic-band { fill-opacity: 0.18; }
 [data-matched-outlet] [data-overview-reflected] { display: none; }
@@ -435,8 +459,6 @@
 }
 
 .pulse-experiment .junction-diagram text { font-size: 16px; }
-.pulse-experiment .junction-diagram text.characteristic-forward-tone { fill: var(--pulse-forward); }
-.pulse-experiment .junction-diagram text.characteristic-backward-tone { fill: var(--pulse-backward); }
 
 .junction-vessel-edge,
 .junction-vessel-lumen,

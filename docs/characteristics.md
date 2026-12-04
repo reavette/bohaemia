@@ -107,6 +107,33 @@ brings <var>W</var><sub>+</sub> from the interior. The terminal load determines
 C− carries information from the interior and the
 [prescribed inflow](inlet-flow.md) determines <var>W</var><sub>+</sub>.
 
+<figure class="pulse-experiment docs-schematic">
+  <svg viewBox="0 0 580 176" role="img" aria-labelledby="boundary-schematic-title" aria-describedby="boundary-schematic-desc">
+    <title id="boundary-schematic-title">Characteristic information at a subcritical inlet and outlet</title>
+    <desc id="boundary-schematic-desc">C+ travels from inlet to outlet. The inlet condition helps determine its inlet value, and the vessel interior supplies its outlet value. C− travels from outlet to inlet. The load helps determine its outlet value, and the vessel interior supplies its inlet value.</desc>
+    <defs>
+      <marker id="boundary-forward-arrow" viewBox="0 0 10 10" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" refX="9" refY="5" orient="auto">
+        <path class="characteristic-forward-tone" d="M0 0 L10 5 L0 10 Z" />
+      </marker>
+      <marker id="boundary-backward-arrow" viewBox="0 0 10 10" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" refX="9" refY="5" orient="auto">
+        <path class="characteristic-backward-tone" d="M0 0 L10 5 L0 10 Z" />
+      </marker>
+    </defs>
+    <path class="schematic-guide" d="M48 37 V151 M532 37 V151" />
+    <path class="pulse-forward" d="M48 84 H532" marker-end="url(#boundary-forward-arrow)" />
+    <path class="pulse-backward" d="M532 138 H48" marker-end="url(#boundary-backward-arrow)" />
+    <text x="48" y="27" text-anchor="middle">Inlet</text>
+    <text x="532" y="27" text-anchor="middle">Outlet</text>
+    <text x="58" y="70">Inflow condition</text>
+    <text class="characteristic-forward-tone" x="290" y="70" text-anchor="middle">C+</text>
+    <text x="522" y="70" text-anchor="end">From interior</text>
+    <text x="58" y="124">From interior</text>
+    <text class="characteristic-backward-tone" x="290" y="124" text-anchor="middle">C−</text>
+    <text x="522" y="124" text-anchor="end">Outlet load</text>
+  </svg>
+  <figcaption>At each end, the outgoing invariant comes from the vessel interior. The boundary condition and that invariant together determine the incoming invariant.</figcaption>
+</figure>
+
 At a [bifurcation](bifurcations.md), the endpoint invariants from three vessel
 interiors are coupled by conservation of flow and continuity of total pressure.
 

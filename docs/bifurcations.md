@@ -133,7 +133,7 @@ and <var>Y</var><sub>1</sub>/<var>Y</var><sub>d</sub> independently.
   <div class="pulse-panel junction-panel">
     <svg class="junction-diagram" viewBox="0 0 460 212" role="img" aria-labelledby="junction-diagram-title" aria-describedby="junction-diagram-description">
       <title id="junction-diagram-title">Wave transmission at a bifurcation</title>
-      <desc id="junction-diagram-description">A parent vessel branches into two daughter vessels. The width of each mint arrow represents flow. A solid coral arrow marks the incident pressure wave, and a dashed blue arrow marks the reflected wave when present.</desc>
+      <desc id="junction-diagram-description">A parent vessel branches into two daughter vessels. The width of each mint arrow represents flow. A solid red arrow marks the incident pressure wave, and a dashed blue arrow marks the reflected wave when present.</desc>
       <defs>
         <marker id="junction-flow-arrow" viewBox="0 0 10 14" markerWidth="10" markerHeight="14" markerUnits="userSpaceOnUse" refX="0.5" refY="7" orient="auto">
           <path class="junction-flow-tone" d="M0 0 L10 7 L0 14 Z" />
@@ -189,5 +189,5 @@ and <var>Y</var><sub>1</sub>/<var>Y</var><sub>d</sub> independently.
       </div>
     </dl>
   </div>
-  <figcaption>Linear scattering of a parent pulse at an arterial bifurcation. Coral and blue arrows indicate incident and reflected pressure-wave directions. Mint arrows represent the peak flow perturbations at the junction.</figcaption>
+  <figcaption>Linear scattering of a parent pulse at an arterial bifurcation. Red and blue arrows indicate incident and reflected pressure-wave directions. Mint arrows represent the peak flow perturbations at the junction.</figcaption>
 </figure>
