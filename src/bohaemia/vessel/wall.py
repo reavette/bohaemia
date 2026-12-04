@@ -1,9 +1,9 @@
-"""Exponential wave-speed wall law from Reavette et al. (2020)."""
+"""Constitutive laws for elastic wave propagation and wall viscosity."""
 
 from dataclasses import dataclass, field
 from math import exp, expm1, isfinite, log, log1p, sqrt
 from sys import float_info
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 from bohaemia._validation import require_finite
 
@@ -16,6 +16,22 @@ _QUADRATURE_ABSOLUTE_TOLERANCE = 1e-14
 _QUADRATURE_MAX_DEPTH = 32
 _BASE_STRAIN_STIFFENING = 0.5
 _STRAIN_STIFFENING_LENGTH = 0.004  # m
+
+
+def _log_area_ratio(area: float, reference: float) -> float:
+    require_finite(area=area, positive=True)
+    ratio = area / reference
+    if abs(ratio - 1) <= _LOG1P_MAX_RELATIVE_OFFSET:
+        return log1p((area - reference) / reference)
+    if ratio > 0 and isfinite(ratio):
+        return log(ratio)
+    return log(area) - log(reference)
+
+
+def _area_from_log_ratio(reference: float, log_ratio: float) -> float:
+    if abs(log_ratio) < 1:
+        return reference + reference * expm1(log_ratio)
+    return exp(log(reference) + log_ratio)
 
 
 def estimate_strain_stiffening(reference_diameter: float) -> float:
@@ -97,16 +113,7 @@ class ExponentialWaveSpeedWallLaw:
         object.__setattr__(self, '_pressure_scale', pressure_scale)
 
     def _area_coordinates(self, area: float) -> tuple[float, float]:
-        require_finite(area=area, positive=True)
-
-        ratio = area / self.reference_area
-        if abs(ratio - 1) <= _LOG1P_MAX_RELATIVE_OFFSET:
-            log_ratio = log1p((area - self.reference_area) / self.reference_area)
-        elif ratio > 0 and isfinite(ratio):
-            log_ratio = log(ratio)
-        else:
-            log_ratio = log(area) - log(self.reference_area)
-
+        log_ratio = _log_area_ratio(area, self.reference_area)
         kappa_offset = -self.alpha * log_ratio
         if kappa_offset <= -1 or not isfinite(kappa_offset):
             msg = 'area must give a finite, positive kappa in the wall model'
@@ -114,10 +121,7 @@ class ExponentialWaveSpeedWallLaw:
         return log_ratio, kappa_offset
 
     def _area_from_log_ratio(self, log_ratio: float) -> float:
-        if abs(log_ratio) < 1:
-            area = self.reference_area + self.reference_area * expm1(log_ratio)
-        else:
-            area = exp(log(self.reference_area) + log_ratio)
+        area = _area_from_log_ratio(self.reference_area, log_ratio)
         self._area_coordinates(area)
         return area
 
@@ -218,3 +222,97 @@ class ExponentialWaveSpeedWallLaw:
         except (OverflowError, ValueError) as error:
             msg = 'characteristic integral is outside the representable area range'
             raise ValueError(msg) from error
+
+
+@dataclass(frozen=True, slots=True)
+class SquareRootWallLaw:
+    """Elastic square-root pressure-area law expressed at a finite reference state in SI."""
+
+    reference_area: float
+    reference_pressure: float
+    reference_wave_speed: float
+    density: float
+    gamma: ClassVar[float] = 0.0
+    _pressure_scale: float = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        """Validate the reference pressure and positive material and geometric scales."""
+        require_finite(
+            reference_area=self.reference_area,
+            reference_wave_speed=self.reference_wave_speed,
+            density=self.density,
+            positive=True,
+        )
+        require_finite(reference_pressure=self.reference_pressure)
+        scale = self.density * self.reference_wave_speed * self.reference_wave_speed
+        require_finite(pressure_scale=scale, positive=True)
+        object.__setattr__(self, '_pressure_scale', scale)
+
+    def pressure(self, area: float) -> float:
+        """Return gauge pressure in Pa for an area in m²."""
+        ratio = _log_area_ratio(area, self.reference_area)
+        pressure = self.reference_pressure + self._pressure_scale * (2 * expm1(ratio / 2))
+        require_finite(pressure=pressure)
+        return pressure
+
+    def viscous_pressure(self, area: float, *, area_rate: float) -> float:
+        """Return the zero viscous pressure of the elastic wall."""
+        require_finite(area=area, positive=True)
+        require_finite(area_rate=area_rate)
+        return 0.0
+
+    def area(self, pressure: float) -> float:
+        """Invert gauge pressure to recover area in m²."""
+        require_finite(pressure=pressure)
+        offset = (pressure - self.reference_pressure) / self._pressure_scale / 2
+        return self._invert(offset, power=2, quantity='pressure')
+
+    def pressure_derivative(self, area: float) -> float:
+        """Return the pressure derivative with respect to area in Pa/m²."""
+        require_finite(area=area, positive=True)
+        derivative = self._pressure_scale / sqrt(area) / sqrt(self.reference_area)
+        require_finite(pressure_derivative=derivative, positive=True)
+        return derivative
+
+    def wave_speed(self, area: float) -> float:
+        """Return elastic wave speed in m/s for an area in m²."""
+        speed = self.reference_wave_speed * exp(_log_area_ratio(area, self.reference_area) / 4)
+        require_finite(wave_speed=speed, positive=True)
+        return speed
+
+    def pressure_flux_primitive(self, area: float) -> float:
+        """Integrate squared wave speed from the reference area in m⁴/s²."""
+        ratio = exp(_log_area_ratio(area, self.reference_area) / 2)
+        # Factor the difference of cubes so the flux stays accurate near the reference area.
+        scaled = (area - self.reference_area) * (2 / 3) * (ratio + 1 / (1 + ratio))
+        flux = scaled * self.reference_wave_speed * self.reference_wave_speed
+        require_finite(pressure_flux=flux)
+        return flux
+
+    def characteristic_integral(self, area: float) -> float:
+        """Integrate wave speed divided by area from the reference area in m/s."""
+        ratio = _log_area_ratio(area, self.reference_area)
+        integral = self.reference_wave_speed * (4 * expm1(ratio / 4))
+        require_finite(characteristic_integral=integral)
+        return integral
+
+    def area_from_characteristic_integral(self, integral: float) -> float:
+        """Invert the characteristic integral in m/s to recover area in m²."""
+        return self._invert(
+            integral / self.reference_wave_speed / 4, power=4, quantity='characteristic integral'
+        )
+
+    def _invert(self, offset: float, *, power: int, quantity: str) -> float:
+        msg = f'{quantity} is outside the representable area range'
+        if not isfinite(offset) or offset <= -1:
+            raise ValueError(msg)
+        try:
+            area = _area_from_log_ratio(self.reference_area, power * log1p(offset))
+        except OverflowError as error:
+            raise ValueError(msg) from error
+        if area <= 0:
+            raise ValueError(msg)
+        return area
+
+
+type WallLaw = ExponentialWaveSpeedWallLaw | SquareRootWallLaw

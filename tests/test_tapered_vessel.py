@@ -25,6 +25,7 @@ from bohaemia.vessel import (
     ExponentialWaveSpeedWallLaw,
     VesselEnd,
     VesselState,
+    WallLaw,
 )
 
 
@@ -103,7 +104,7 @@ def test_constant_pressure_equilibrium_with_junction_and_windkessel(
     assert snapshot.time == end_time
 
 
-def _steady_area(wall: ExponentialWaveSpeedWallLaw, flow: float, total_pressure: float) -> float:
+def _steady_area(wall: WallLaw, flow: float, total_pressure: float) -> float:
     # For constant Q, solve the steady Bernoulli relation on its subcritical branch.
     area = wall.area(total_pressure)
     for _ in range(16):

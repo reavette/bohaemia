@@ -11,7 +11,7 @@ from bohaemia.vessel.state import VesselState
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
-    from bohaemia.vessel.wall import ExponentialWaveSpeedWallLaw
+    from bohaemia.vessel.wall import WallLaw
 
 
 class ConservedPair(NamedTuple):
@@ -33,12 +33,12 @@ def _physical_flux(state: VesselState, pressure_flux: float) -> ConservedPair:
     return ConservedPair(state.flow, state.flow * state.velocity + pressure_flux)
 
 
-def _signal_speed(wall: ExponentialWaveSpeedWallLaw, state: VesselState) -> float:
+def _signal_speed(wall: WallLaw, state: VesselState) -> float:
     return abs(state.velocity) + wall.wave_speed(state.area)
 
 
 def _rusanov_flux(
-    wall: ExponentialWaveSpeedWallLaw,
+    wall: WallLaw,
     left: VesselState,
     right: VesselState,
     left_flux: ConservedPair,
@@ -111,7 +111,7 @@ class ElasticFiniteVolume:
     """First-order Rusanov spatial operator for area and volumetric flow."""
 
     grid: UniformGrid
-    wall: ExponentialWaveSpeedWallLaw
+    wall: WallLaw
 
     @property
     def density(self) -> float:
@@ -168,8 +168,8 @@ class ElasticFiniteVolume:
 
 def _project_state(
     state: VesselState,
-    cell_wall: ExponentialWaveSpeedWallLaw,
-    face_wall: ExponentialWaveSpeedWallLaw,
+    cell_wall: WallLaw,
+    face_wall: WallLaw,
     pressure: float,
 ) -> VesselState:
     if cell_wall == face_wall:
@@ -182,12 +182,10 @@ class TaperedElasticFiniteVolume:
     """First-order Rusanov operator with pressure reconstruction for a spatial wall profile."""
 
     grid: UniformGrid
-    cell_walls: tuple[ExponentialWaveSpeedWallLaw, ...]
+    cell_walls: tuple[WallLaw, ...]
     _face_operators: tuple[ElasticFiniteVolume, ...]
 
-    def __init__(
-        self, grid: UniformGrid, wall_at: Callable[[float], ExponentialWaveSpeedWallLaw]
-    ) -> None:
+    def __init__(self, grid: UniformGrid, wall_at: Callable[[float], WallLaw]) -> None:
         """Sample the wall law at grid centres and faces in metres, with constant fluid density."""
         cells = tuple(wall_at(position) for position in grid.cell_centres)
         faces = tuple(ElasticFiniteVolume(grid, wall_at(x)) for x in grid.face_positions)

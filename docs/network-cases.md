@@ -50,22 +50,41 @@ file path and, where available, the location of the invalid field.
 
 A vessel supplies its `inlet` and `outlet` node identifiers, `length_m`,
 positive integer `cells`, `wall` and `initial` state. The finite-volume grid
-has equal cell widths. All vessels use the [exponential wave-speed wall
-law](viscoelastic-wall.md) with these parameters.
+has equal cell widths. Both wall laws use the same reference state fields.
 
 | Field in `wall` | Meaning |
 | --- | --- |
 | `reference_area_m2` | Lumen area at the reference pressure. |
 | `reference_pressure_pa` | Gauge pressure at the reference area. |
 | `reference_wave_speed_m_per_s` | Elastic wave speed at the reference area. |
-| `alpha` | Dimensionless strain-stiffening coefficient. |
-| `gamma_pa_s_per_m` | Wall viscosity coefficient Γ. Use zero for an elastic wall. |
+
+Set `kind` to `exponential` for the [exponential wave-speed wall law](viscoelastic-wall.md),
+with dimensionless `alpha` and wall viscosity `gamma_pa_s_per_m`. An omitted
+`kind` also selects this law. Set `kind` to `square_root` for the elastic law
+used in [Boileau et al., Eq. (3)](https://doi.org/10.1002/cnm.2732).
+
+<div class="docs-equation">
+  <div class="equation-row" id="eq-case-square-root">
+    <math display="block">
+      <mi>P</mi><mo>=</mo><msub><mi>P</mi><mn>0</mn></msub><mo>+</mo>
+      <mn>2</mn><mi>ρ</mi><msubsup><mi>c</mi><mn>0</mn><mn>2</mn></msubsup>
+      <mo>(</mo><msqrt><mfrac><mi>A</mi><msub><mi>A</mi><mn>0</mn></msub></mfrac></msqrt>
+      <mo>−</mo><mn>1</mn><mo>)</mo>
+    </math>
+    <a class="equation-label" href="#eq-case-square-root" aria-label="Equation 1">(1)</a>
+  </div>
+</div>
+
+Here <var>c</var><sub>0</sub> is the wave speed at <var>A</var><sub>0</sub>.
+In the notation of Boileau et al., the stiffness β is
+2ρ<var>c</var><sub>0</sub>²√<var>A</var><sub>0</sub>. The square-root law
+uses only the three reference state fields and `kind`.
 
 For a uniform vessel, `wall` applies along its full length. An optional
-`outlet_wall` supplies the same five fields at the outlet for a tapered
-vessel. Each field then varies linearly from its value in `wall` at the inlet
-to its value in `outlet_wall`. The solver evaluates these fields at cell
-centres and faces. The optional `friction` object supplies
+`outlet_wall` supplies parameters for the same wall law at the outlet of a
+tapered vessel. Each numeric field varies linearly from its value in `wall`
+at the inlet to its value in `outlet_wall`. The solver evaluates these
+fields at cell centres and faces. The optional `friction` object supplies
 `dynamic_viscosity_pa_s` and the dimensionless `profile_exponent`.
 
 The `initial` field takes one of two forms.

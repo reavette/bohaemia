@@ -36,12 +36,23 @@ type Knot = Annotated[list[float], Field(min_length=2, max_length=2)]
 type Signal = float | Annotated[list[Knot], Field(min_length=1), AfterValidator(_ordered_knots)]
 
 
-class WallInput(StrictDocument):
+class _ReferenceWallInput(StrictDocument):
     reference_area_m2: float
     reference_pressure_pa: float
     reference_wave_speed_m_per_s: float
+
+
+class ExponentialWallInput(_ReferenceWallInput):
+    kind: Literal['exponential'] = 'exponential'
     alpha: float
     gamma_pa_s_per_m: float
+
+
+class SquareRootWallInput(_ReferenceWallInput):
+    kind: Literal['square_root']
+
+
+type WallInput = ExponentialWallInput | SquareRootWallInput
 
 
 class PressureInitial(StrictDocument):
