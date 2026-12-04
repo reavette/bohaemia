@@ -85,7 +85,7 @@ are spatially constant.
   </div>
 </div>
 
-## Discrete balance
+## First-order discrete balance
 
 The solver samples the wall law at cell centres and faces. Each cell's area
 determines its pressure through the centre law. At each face, inversion of the
@@ -132,3 +132,18 @@ uses a smooth taper with constant nonzero flow and constant total pressure
 as its steady reference. Refining from 12 to 24 to 48 cells reduces the
 normalised area and flow error by factors of 1.91 and 1.95, consistent
 with first-order convergence.
+
+## Third-order discrete balance
+
+The third-order network solver reconstructs the departure from a vessel-wide
+constant-pressure state. It determines that pressure by matching the mean
+area in the first cell using two-point Gauss quadrature. The solver subtracts
+the corresponding equilibrium area from each cell average, reconstructs the
+remaining area with a quadratic, and restores the local equilibrium area
+at the faces, quadrature points and recording probes.
+
+At rest, the reconstructed pressure is constant and the geometric source
+cancels the difference between the face pressure fluxes. The balance also
+holds when the resting pressure differs from the wall's reference pressure.
+The same Gauss rule defines the initial cell averages for a prescribed
+constant pressure.

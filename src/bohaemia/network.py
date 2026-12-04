@@ -49,6 +49,7 @@ if TYPE_CHECKING:
     from bohaemia.discretisation._quadratic import ReconstructedCell
     from bohaemia.discretisation.finite_volume import ElasticFiniteVolume, ElasticOperator
     from bohaemia.vessel import FluidFriction
+    from bohaemia.vessel.wall import WallLaw
 
 
 @dataclass(frozen=True, slots=True)
@@ -799,6 +800,17 @@ class ElasticNetworkSolver:
         """Return the high-order viscous pressure contribution at a probe."""
         operator = self._diffusion.get(vessel)
         return operator.pressure(states, position) if operator is not None else 0.0
+
+    def reconstructed_probe_state(
+        self,
+        vessel: str,
+        states: tuple[VesselState, ...],
+        position: tuple[int, float],
+        wall: WallLaw,
+    ) -> VesselState:
+        """Evaluate a third-order probe using the solver's local reconstruction."""
+        index, offset = position
+        return self._quadratic[vessel].sample(states, index, offset, wall)
 
 
 def _weighted_fluxes(stages: tuple[tuple[float, BoundaryFluxes], ...]) -> BoundaryFluxes:
