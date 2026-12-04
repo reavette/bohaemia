@@ -1,16 +1,7 @@
-export const referenceTube = Object.freeze({
-  length: 0.3,
-  waveSpeed: 6,
-  density: 1060,
-  peakPressure: 600,
-});
+import reference from "./pulse-reference.json" with { type: "json" };
 
-export const experiment = Object.freeze({
-  probe: 0.6,
-  tracer: 0.4,
-  pulseDuration: 0.4,
-  endTime: 2.4,
-});
+export const referenceTube = Object.freeze(reference.tube);
+export const experiment = Object.freeze(reference.experiment);
 
 // Convert scaled fluid velocity to a fraction of wave speed.
 const amplitude = referenceTube.peakPressure / (referenceTube.density * referenceTube.waveSpeed ** 2);

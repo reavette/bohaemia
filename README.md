@@ -28,6 +28,17 @@ service and needs network access.
 Install `actionlint` on your path to check GitHub Actions workflows when the
 repository contains them.
 
+### Documentation media
+
+The documentation build uses the committed pulse film and poster. To rebuild
+them, install FFmpeg and make DejaVu Sans available to your system. The
+[Manim installation guide](https://docs.manim.community/en/stable/installation/uv.html)
+lists the Cairo and Pango packages for each operating system.
+
+```sh
+task docs:render:pulse
+```
+
 ## Releases
 
 When changes land on `main`, Release Please opens or updates a release PR if

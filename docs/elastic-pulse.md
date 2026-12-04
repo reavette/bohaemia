@@ -350,6 +350,27 @@ the time integral of the axial velocity evaluated at its initial position.
 At the incident pressure peak, the ratio of fluid velocity to wave speed is
 approximately 0.016. This ratio sets the scale of the tracer displacement.
 
+## Wave travel and fluid displacement
+
+At the matched outlet, the incident pressure pulse leaves the tube without
+reflection. The wavefront travels 300 mm in 50 ms. Over the same interval,
+the marked fluid parcel advances 0.94 mm, about 0.31% of the tube length.
+This displacement follows from the time integral of the local velocity in
+[Eq. (18)](#eq-wave-velocity) as the incident pulse passes the parcel.
+
+<figure class="pulse-experiment pulse-film">
+  <video controls playsinline preload="metadata" width="1200" height="676"
+    poster="../assets/elastic-pulse.webp" aria-label="Pressure wave and fluid motion"
+    aria-describedby="pulse-film-caption">
+    <source src="assets/elastic-pulse.mp4" type="video/mp4" />
+    <a href="assets/elastic-pulse.mp4">Download the pulse film</a>.
+  </video>
+  <figcaption id="pulse-film-caption">A coral pressure profile passes the marked
+    parcel as the tube distends. The view widens to show the wavefront reach the
+    outlet. Playback is slowed, and the film enlarges the radial displacement
+    40-fold. The axial distances are to scale within each view.</figcaption>
+</figure>
+
 ## Pulse propagation and reflection experiment { #pulse-experiment }
 
 Axial position is normalised by the tube length <var>L</var> and time by the
