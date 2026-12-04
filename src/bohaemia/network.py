@@ -118,6 +118,7 @@ class NetworkStep:
 
     For the Runge-Kutta scheme the boundary states belong to the first stage.
     Valve events carry the switch times located during integration.
+    Windkessel distal flows are interval averages like the other fluxes.
     """
 
     before: NetworkSnapshot
@@ -126,6 +127,7 @@ class NetworkStep:
     boundary_states: Mapping[_Connection, JunctionEndpoint]
     ventricular_fluxes: Mapping[str, tuple[float, float]] = field(default_factory=dict)
     valve_events: Mapping[str, VentricularValveEvents] = field(default_factory=dict)
+    windkessel_distal_flows: Mapping[str, float] = field(default_factory=dict)
 
 
 class _HeartRates(NamedTuple):
@@ -145,6 +147,7 @@ class _StageBoundary(NamedTuple):
     fluxes: dict[str, BoundaryFluxes]
     states: dict[_Connection, JunctionEndpoint]
     hearts: dict[str, VentricularStage]
+    windkessel_distal_flows: dict[str, float]
 
 
 class _CoupledTrial(NamedTuple):
@@ -159,6 +162,7 @@ class _ElasticTrial(NamedTuple):
     timestep_limit: float
     stage_fluxes: tuple[dict[str, BoundaryFluxes], ...]
     boundary_states: dict[_Connection, JunctionEndpoint] | None
+    distal_flows: tuple[dict[str, float], ...]
 
 
 def _endpoints_label(connections: Sequence[_Connection]) -> str:
@@ -527,12 +531,22 @@ class ElasticNetworkSolver:
                 raise ValueError(msg) from error
         after = NetworkSnapshot(next_time, updated, capacitor_pressures, ventricular_states)
         if on_step is not None:
+            distal_flows = {
+                name: node.mean_distal_flow(
+                    pressure,
+                    fluxes[self._connections[name][0][0]].outlet.area,
+                    next_time - snapshot.time,
+                )
+                for name, pressure in snapshot.capacitor_pressures.items()
+                if isinstance(node := self.nodes[name], WindkesselOutlet)
+            }
             on_step(
                 NetworkStep(
                     snapshot,
                     after,
                     MappingProxyType(fluxes),
                     MappingProxyType(boundary_states),
+                    windkessel_distal_flows=MappingProxyType(distal_flows),
                 )
             )
         return after, self._timestep_limit(after)
@@ -544,32 +558,37 @@ class ElasticNetworkSolver:
         on_step: Callable[[NetworkStep], None] | None,
     ) -> tuple[NetworkSnapshot, float]:
         """Advance the coupled network with three SSP Runge-Kutta stages."""
-        current, timestep_limit, stage_fluxes, boundary_states = accept_step(
+        trial = accept_step(
             before.time,
             end,
             lambda time: self._trial_elastic(before, time, record=on_step is not None),
             lambda _: (),
         )
-        if on_step is not None and boundary_states is not None:
+        if on_step is not None and trial.boundary_states is not None:
             fluxes = {
-                name: _average_fluxes(tuple(stage[name] for stage in stage_fluxes))
+                name: _average_fluxes(tuple(stage[name] for stage in trial.stage_fluxes))
                 for name in self.vessels
             }
+            distal_flows = _weighted_distal_flows(
+                zip(SSPRK3.weights, trial.distal_flows, strict=True)
+            )
             on_step(
                 NetworkStep(
                     before,
-                    current,
+                    trial.state,
                     MappingProxyType(fluxes),
-                    MappingProxyType(boundary_states),
+                    MappingProxyType(trial.boundary_states),
+                    windkessel_distal_flows=distal_flows,
                 )
             )
-        return current, timestep_limit
+        return trial.state, trial.timestep_limit
 
     def _trial_elastic(self, before: NetworkSnapshot, end: float, *, record: bool) -> _ElasticTrial:
         dt = end - before.time
         current = before
         boundary_states: dict[_Connection, JunctionEndpoint] | None = {} if record else None
         stage_fluxes = []
+        distal_flows = []
         for weight, time in (
             (1.0, nextafter(end, before.time)),
             (0.25, before.time + dt / 2),
@@ -585,6 +604,7 @@ class ElasticNetworkSolver:
             )
             if record:
                 stage_fluxes.append(fluxes)
+                distal_flows.append(self._distal_flows(current.capacitor_pressures))
             states = {}
             for name, vessel in self.vessels.items():
                 try:
@@ -617,7 +637,16 @@ class ElasticNetworkSolver:
         limit = min(
             self._timestep_limit(current), self._explicit_timestep_limit(self._reconstruct(current))
         )
-        return _ElasticTrial(current, limit, tuple(stage_fluxes), boundary_states)
+        return _ElasticTrial(
+            current, limit, tuple(stage_fluxes), boundary_states, tuple(distal_flows)
+        )
+
+    def _distal_flows(self, pressures: Mapping[str, float]) -> dict[str, float]:
+        return {
+            name: node.distal_flow(pressure)
+            for name, pressure in pressures.items()
+            if isinstance(node := self.nodes[name], WindkesselOutlet)
+        }
 
     def _require_explicit_timestep(
         self, cells: Mapping[str, tuple[ReconstructedCell, ...]], timestep: float
@@ -701,7 +730,9 @@ class ElasticNetworkSolver:
         return (
             _NetworkRates(transport, pressures, hearts),
             _NetworkRates(diffusion, {}, inertance),
-            _StageBoundary(fluxes, boundary, cardiac),
+            _StageBoundary(
+                fluxes, boundary, cardiac, self._distal_flows(stage.capacitor_pressures)
+            ),
         )
 
     def _predict(
@@ -840,6 +871,9 @@ class ElasticNetworkSolver:
                     MappingProxyType(stages[0][1].states),
                     MappingProxyType(ventricular_fluxes),
                     MappingProxyType(valve_events),
+                    _weighted_distal_flows(
+                        (weight, stage.windkessel_distal_flows) for weight, stage in stages
+                    ),
                 )
             )
         return after, limit
@@ -904,6 +938,15 @@ def _weighted_fluxes(stages: tuple[tuple[float, BoundaryFluxes], ...]) -> Bounda
             fsum(weight * flux.outlet.area for weight, flux in stages),
             fsum(weight * flux.outlet.flow for weight, flux in stages),
         ),
+    )
+
+
+def _weighted_distal_flows(
+    stages: Iterable[tuple[float, Mapping[str, float]]],
+) -> Mapping[str, float]:
+    rows = tuple(stages)
+    return MappingProxyType(
+        {name: fsum(weight * flows[name] for weight, flows in rows) for name in rows[0][1]}
     )
 
 
