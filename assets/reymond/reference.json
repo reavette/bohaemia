@@ -1,0 +1,21 @@
+{
+  "source": "https://doi.org/10.1152/ajpheart.00037.2009",
+  "flow_table_4_ml_per_s": {
+    "columns": ["systolic", "diastolic", "mean"],
+    "ascending_aorta": [420, -33, 96],
+    "thoracic_aorta": [235, 14, 71],
+    "infrarenal_abdominal_aorta": [87, -10, 18],
+    "iliac_artery": [34, -2.4, 7.8],
+    "femoral_artery": [17, -0.3, 3.8],
+    "common_carotid": [22, 0.7, 5.4],
+    "internal_carotid": [9.8, 2.7, 3.9],
+    "vertebral_artery": [2.9, 0.8, 1.2],
+    "middle_cerebral_artery": [2.7, 1.5, 1.9]
+  },
+  "pressure_table_5_mmhg": {
+    "columns": ["systolic", "diastolic", "mean", "pulse"],
+    "radial_artery": [125, 74, 90, 51],
+    "common_carotid": [115, 81, 97, 34],
+    "superficial_temporal_artery": [119, 79, 96, 40]
+  }
+}
