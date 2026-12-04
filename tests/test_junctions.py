@@ -126,6 +126,7 @@ def test_lossless_fluxes_drive_the_network(wall: ExponentialWaveSpeedWallLaw) ->
             'join': NetworkJunction(lossless_junction_fluxes),
             'terminal': TerminalImpedance.matched(wall),
         },
+        accuracy_order=1,
     )
     rest = (VesselState(wall.reference_area, 0),) * operator.grid.cell_count
     end = 0.035

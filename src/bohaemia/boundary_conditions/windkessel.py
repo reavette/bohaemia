@@ -64,6 +64,27 @@ class WindkesselOutlet:
         require_finite(capacitor_pressure=pressure)
         return pressure
 
+    def instantaneous_state(
+        self, wall: WallLaw, interior: VesselState, *, capacitor_pressure: float
+    ) -> VesselState:
+        """Resolve the outlet against the capacitor pressure at the current stage."""
+        return TerminalImpedance(self.proximal_resistance, capacitor_pressure).state(wall, interior)
+
+    def pressure_rate(self, capacitor_pressure: float, flow: float) -> float:
+        """Return the capacitor pressure derivative in Pa/s."""
+        return (flow - self.distal_flow(capacitor_pressure)) / self.compliance
+
+    def distal_flow(self, capacitor_pressure: float) -> float:
+        """Return the instantaneous flow through the distal resistance."""
+        return (capacitor_pressure - self.distal_pressure) / self.distal_resistance
+
+    def mean_distal_flow(self, capacitor_pressure: float, inflow: float, timestep: float) -> float:
+        """Average the distal flow under constant inflow over an exact pressure step."""
+        require_finite(timestep=timestep, positive=True)
+        scaled_time = timestep / self.time_constant
+        weight = -expm1(-scaled_time) / scaled_time if scaled_time else 1.0
+        return weight * self.distal_flow(capacitor_pressure) + (1 - weight) * inflow
+
     def step(
         self,
         wall: WallLaw,

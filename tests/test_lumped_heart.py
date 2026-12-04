@@ -1,3 +1,5 @@
+from collections import deque
+from dataclasses import replace
 from itertools import pairwise
 from math import exp, fsum
 from sys import stdout
@@ -43,7 +45,38 @@ def _heart(chamber: LeftVentricle, *, dynamic: bool) -> LumpedLeftHeart:
         aortic_valve=_dynamic_valve(3.5e-4) if dynamic else IdealValve(3e6),
         load=LOAD,
         atrial_pressure=lambda _: ATRIAL_PRESSURE,
+        accuracy_order=1,
     )
+
+
+@pytest.mark.parametrize('dynamic', [False, True])
+def test_third_order_lumped_load_converges(chamber: LeftVentricle, *, dynamic: bool) -> None:
+    heart = replace(_heart(chamber, dynamic=dynamic), accuracy_order=3)
+    start = LumpedHeartState(0.2, 95e-6, 10_000, ValveState(0.1, -1e-6), ValveState(0.9, 2e-4))
+
+    def pressure(timestep: float) -> float:
+        snapshots = heart.solve(start, end_time=0.2008, timestep=timestep)
+        return deque(snapshots, maxlen=1)[0].capacitor_pressure
+
+    reference = pressure(0.0000015625)
+    coarse_error = abs(pressure(0.0001) - reference)
+    fine_error = abs(pressure(0.00005) - reference)
+    minimum_reduction = 6
+    assert coarse_error > minimum_reduction * fine_error
+
+
+def test_third_order_lumped_load_resolves_ideal_valve_opening(chamber: LeftVentricle) -> None:
+    opening_time = 0.017
+    initial = LumpedHeartState(0.0, INITIAL.volume, 30_000)
+    heart = replace(
+        _heart(chamber, dynamic=False),
+        accuracy_order=3,
+        atrial_pressure=lambda t: chamber.pressure(t, initial.volume) + 1_000 * (t - opening_time),
+    )
+    states = list(heart.solve(initial, end_time=0.03, timestep=0.01))
+    crossing = min(states, key=lambda state: abs(state.time - opening_time))
+    assert crossing.time == pytest.approx(opening_time, abs=1e-9, rel=0)
+    assert states[-1].mitral.opening == 1
 
 
 @pytest.mark.parametrize('drop', [-300, 0, 300])

@@ -3,23 +3,42 @@ site_name = "BoHaemia"
 site_description = "One-dimensional arterial haemodynamics and wave intensity analysis"
 nav = [
     { "Overview" = "index.md" },
-    { "Vessel mechanics" = [
-        { "Elastic pulse" = "elastic-pulse.md" },
-        { "Method of characteristics" = "characteristics.md" },
-        { "Viscoelastic wall law" = "viscoelastic-wall.md" },
-        { "Vessel taper" = "vessel-taper.md" },
-        { "Fluid friction" = "fluid-friction.md" },
-        { "Wave intensity" = "wave-intensity.md" },
+    { "Solver documentation" = [
+        { "Run the solver" = "solver.md" },
+        { "Case configuration" = "network-cases.md" },
+        { "Results and diagnostics" = "network-results.md" },
+        { "Python API" = "python-api.md" },
+        { "Reproduce benchmarks" = "reproduce-benchmarks.md" },
     ] },
-    { "Boundary conditions" = [
-        { "Prescribed inlet flow" = "inlet-flow.md" },
-        { "Ventricular inflow" = "ventricular-inflow.md" },
-        { "Windkessel outlet" = "windkessel.md" },
-        { "Arterial bifurcations" = "bifurcations.md" },
-        { "Cardiac waveform benchmark" = "cardiac-benchmark.md" },
+    { "Theory and verification" = [
+        { "Read the theory" = "theory.md" },
+        { "Vessel mechanics" = [
+            { "Elastic pulse" = "elastic-pulse.md" },
+            { "Method of characteristics" = "characteristics.md" },
+            { "Viscoelastic wall law" = "viscoelastic-wall.md" },
+            { "Vessel taper" = "vessel-taper.md" },
+            { "Fluid friction" = "fluid-friction.md" },
+            { "Wave intensity" = "wave-intensity.md" },
+        ] },
+        { "Boundary conditions" = [
+            { "Prescribed inlet flow" = "inlet-flow.md" },
+            { "Ventricular inflow" = "ventricular-inflow.md" },
+            { "Arterial bifurcations" = "bifurcations.md" },
+            { "Windkessel outlet" = "windkessel.md" },
+        ] },
+        { "Numerical methods" = [
+            { "Finite-volume transport" = "finite-volume.md" },
+            { "Taper, friction and wall viscosity" = "numerical-sources.md" },
+            { "Time integration and stability" = "time-integration.md" },
+            { "Network coupling" = "network-coupling.md" },
+        ] },
+        { "Verification and benchmarks" = [
+            { "Evidence overview" = "verification.md" },
+            { "Analytical and manufactured checks" = "verification-cases.md" },
+            { "ADAN56 benchmark" = "adan56.md" },
+            { "Cardiac waveform benchmark" = "cardiac-benchmark.md" },
+        ] },
     ] },
-    { "Network cases" = "network-cases.md" },
-    { "ADAN56 benchmark" = "adan56.md" },
     { "References" = "references.md" },
 ]
 extra_css = ["assets/theme.css", "assets/pulse.css"]

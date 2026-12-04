@@ -2,6 +2,7 @@
 """Generate the cardiac benchmark and its single-beat restart fixtures."""
 
 import json
+from argparse import ArgumentParser
 from bisect import bisect_right
 from cmath import exp
 from collections import deque
@@ -11,6 +12,7 @@ from math import fsum, pi, sqrt
 from pathlib import Path
 from statistics import mean
 from sys import stdout
+from time import perf_counter
 from typing import TYPE_CHECKING
 
 from bohaemia.boundary_conditions import (
@@ -23,12 +25,14 @@ from bohaemia.case._json import read_document
 from bohaemia.discretisation import ElasticFiniteVolume, UniformGrid
 from bohaemia.heart import DoubleHillActivation, LeftVentricle, MynardValve, ValveState
 from bohaemia.network import ElasticNetworkSolver, NetworkSnapshot, NetworkVessel
-from bohaemia.vessel import ExponentialWaveSpeedWallLaw, VesselState
+from bohaemia.vessel import ExponentialWaveSpeedWallLaw, VesselEnd, VesselState
 from tools._cardiac_inputs import CardiacInputs, CardiacTraces
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Sequence
+    from collections.abc import Callable, Iterator, Sequence
+    from typing import Literal
 
+    from bohaemia.network import NetworkStep
     from tools._cardiac_inputs import Checkpoint, Protocol
 
 ASSETS = Path(__file__).resolve().parents[1] / 'assets'
@@ -59,17 +63,33 @@ class Benchmark:
     period: float
     initial_state: NetworkSnapshot
 
-    def solve(self, initial: NetworkSnapshot, end_time: float) -> Iterator[NetworkSnapshot]:
+    def solve(
+        self,
+        initial: NetworkSnapshot,
+        end_time: float,
+        *,
+        time_stops: Sequence[float] = (),
+        on_step: Callable[[NetworkStep], None] | None = None,
+    ) -> Iterator[NetworkSnapshot]:
         """Start the checkpoint at phase zero and advance to the specified time."""
         return self.solver.solve(
             initial.states,
             end_time=end_time,
             initial_capacitor_pressures=initial.capacitor_pressures,
             initial_ventricular_states=initial.ventricular_states,
+            time_stops=time_stops,
+            on_step=on_step,
         )
 
 
-def make_benchmark(settings: CardiacInputs, name: str, cfl: float) -> Benchmark:
+def make_benchmark(
+    settings: CardiacInputs,
+    name: str,
+    cfl: float,
+    *,
+    accuracy_order: Literal[1, 3] = 1,
+    wall_gamma: float | None = None,
+) -> Benchmark:
     """Convert the published inputs to SI and build one benchmark case."""
     case = settings.cases[name]
     chamber, activation = settings.ventricle, settings.activation
@@ -88,7 +108,7 @@ def make_benchmark(settings: CardiacInputs, name: str, cfl: float) -> Benchmark:
         wave_speed,
         density,
         alpha=arteries.wall_alpha,
-        gamma=arteries.wall_gamma_pa_s_per_m,
+        gamma=arteries.wall_gamma_pa_s_per_m if wall_gamma is None else wall_gamma,
     )
     outlet = WindkesselOutlet(
         proximal_resistance=impedance,
@@ -131,6 +151,7 @@ def make_benchmark(settings: CardiacInputs, name: str, cfl: float) -> Benchmark:
         {ARTERY: NetworkVessel(ElasticFiniteVolume(grid, wall), ROOT, OUTLET)},
         {ROOT: inlet, OUTLET: outlet},
         cfl=cfl,
+        accuracy_order=accuracy_order,
     )
     initial = NetworkSnapshot(
         0,
@@ -206,6 +227,28 @@ class Beat:
     events_s: dict[str, list[float]]
     periodic_residuals: dict[str, float]
     maximum_timestep_s: float
+    conservation: dict[str, float] | None = None
+
+
+def _beat_balance(model: Benchmark, steps: Sequence[NetworkStep]) -> dict[str, float]:
+    first, last = steps[0].before, steps[-1].after
+    mitral, aortic, distal = (
+        fsum((step.after.time - step.before.time) * flow(step) for step in steps)
+        for flow in (
+            lambda step: step.ventricular_fluxes[ROOT][0],
+            lambda step: step.ventricular_fluxes[ROOT][1],
+            lambda step: step.boundary_fluxes[ARTERY].outlet.area,
+        )
+    )
+    artery_change = model.solver.vessels[ARTERY].operator.grid.cell_width * fsum(
+        new.area - old.area
+        for old, new in zip(first.states[ARTERY], last.states[ARTERY], strict=True)
+    )
+    chamber_change = last.ventricular_states[ROOT].volume - first.ventricular_states[ROOT].volume
+    return {
+        'arterial_residual_m3': fsum((artery_change, -aortic, distal)),
+        'ventricular_residual_m3': fsum((chamber_change, -mitral, aortic)),
+    }
 
 
 def measure_beat(
@@ -215,26 +258,47 @@ def measure_beat(
 ) -> Beat:
     """Measure one cycle, using the accepted inlet flow and its conjugate pressure."""
     period = model.period
-    # The extra step supplies the boundary flux at the final phase-grid point.
-    trajectory = list(model.solve(initial, period))
-    final = trajectory[-1]
-    snapshots = model.solver.solve(
-        final.states,
-        start_time=period,
-        end_time=2 * period,
-        initial_capacitor_pressures=final.capacitor_pressures,
-        initial_ventricular_states=final.ventricular_states,
+    intervals = protocol.sample_intervals
+    phase_grid = [period * i / intervals for i in range(intervals + 1)]
+    third_order = model.solver.accuracy_order != 1
+    steps: list[NetworkStep] = []
+    trajectory = list(
+        model.solve(
+            initial,
+            period,
+            time_stops=phase_grid[1:-1] if third_order else (),
+            on_step=steps.append if third_order else None,
+        )
     )
-    next(snapshots)
-    after_cycle = next(snapshots)
     times = [snapshot.time for snapshot in trajectory]
     chambers = [snapshot.ventricular_states[ROOT] for snapshot in trajectory]
-    step_chambers = [*chambers[1:], after_cycle.ventricular_states[ROOT]]
-    aortic_flow = [state.aortic.flow for state in step_chambers]
-    roots = [
-        prescribed_inlet_state(model.wall, snapshot.states[ARTERY][0], flow=flow)
-        for snapshot, flow in zip(trajectory, aortic_flow, strict=True)
-    ]
+    if third_order:
+        inlet_key = (ARTERY, VesselEnd.INLET)
+        final_faces = model.solver.instantaneous_boundary_states(trajectory[-1])
+        roots = [
+            *(step.boundary_states[inlet_key].state for step in steps),
+            final_faces[inlet_key].state,
+        ]
+        aortic_flow = [root.flow for root in roots]
+        step_chambers = chambers
+    else:
+        # The extra step supplies the boundary flux at the final phase-grid point.
+        final = trajectory[-1]
+        snapshots = model.solver.solve(
+            final.states,
+            start_time=period,
+            end_time=2 * period,
+            initial_capacitor_pressures=final.capacitor_pressures,
+            initial_ventricular_states=final.ventricular_states,
+        )
+        next(snapshots)
+        after_cycle = next(snapshots)
+        step_chambers = [*chambers[1:], after_cycle.ventricular_states[ROOT]]
+        aortic_flow = [state.aortic.flow for state in step_chambers]
+        roots = [
+            prescribed_inlet_state(model.wall, snapshot.states[ARTERY][0], flow=flow)
+            for snapshot, flow in zip(trajectory, aortic_flow, strict=True)
+        ]
     raw = {
         'lv_volume_m3': [state.volume for state in chambers],
         'lv_pressure_pa': [
@@ -250,8 +314,6 @@ def measure_beat(
         'aortic_opening': [state.aortic.opening for state in chambers],
         'mitral_opening': [state.mitral.opening for state in chambers],
     }
-    intervals = protocol.sample_intervals
-    phase_grid = [period * i / intervals for i in range(intervals + 1)]
     traces = {
         'time_s': phase_grid,
         **{
@@ -283,7 +345,10 @@ def measure_beat(
     timesteps = [t1 - t0 for t0, t1 in pairwise(times)]
     volume = raw['lv_volume_m3']
     end_diastole = volume.index(max(volume))
-    net_aortic_volume = fsum(q * dt for q, dt in zip(aortic_flow[:-1], timesteps, strict=True))
+    integrated_flows = (
+        [step.ventricular_fluxes[ROOT][1] for step in steps] if third_order else aortic_flow[:-1]
+    )
+    net_aortic_volume = fsum(q * dt for q, dt in zip(integrated_flows, timesteps, strict=True))
     capacitor = raw['capacitor_pressure_pa']
     events = {
         name: _crossings(times, raw[name], 0.5) for name in ('aortic_opening', 'mitral_opening')
@@ -315,6 +380,7 @@ def measure_beat(
             'mitral_valve_flow_ml_per_s': (chambers[-1].mitral.flow - chambers[0].mitral.flow) / ML,
         },
         max(timesteps),
+        _beat_balance(model, steps) if third_order else None,
     )
 
 
@@ -336,33 +402,59 @@ def refinement_errors(beat: Beat, reference: Beat) -> dict[str, float]:
 
 def main() -> None:
     """Settle and refine both cases, then save the cross-language baseline."""
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument('--accuracy-order', type=int, choices=(1, 3), default=3)
+    parser.add_argument('--wall-gamma', type=float)
+    parser.add_argument('--output', type=Path)
+    args = parser.parse_args()
+    output = args.output
+    if output is None:
+        output = (
+            ASSETS / 'cardiac-benchmark-traces.json'
+            if args.accuracy_order == 1 and args.wall_gamma is None
+            else ASSETS.parent / 'build' / 'cardiac-benchmark-results.json'
+        )
     settings = read_inputs()
     protocol = settings.protocol
     cases = {}
     for name in settings.cases:
         runs = []
+        durations = []
         cfl_values = protocol.cfl
-        checkpoint = make_benchmark(settings, name, cfl_values[0]).initial_state
+        checkpoint = make_benchmark(
+            settings,
+            name,
+            cfl_values[0],
+            accuracy_order=args.accuracy_order,
+            wall_gamma=args.wall_gamma,
+        ).initial_state
         cold_start = encode_state(checkpoint)
         for i, cfl in enumerate(cfl_values):
-            model = make_benchmark(settings, name, cfl)
+            started = perf_counter()
+            model = make_benchmark(
+                settings, name, cfl, accuracy_order=args.accuracy_order, wall_gamma=args.wall_gamma
+            )
             beats = protocol.initial_beats if i == 0 else protocol.refinement_beats
             checkpoint = deque(model.solve(checkpoint, model.period * beats), maxlen=1)[0]
             beat = measure_beat(model, checkpoint, protocol)
             runs.append(beat)
-            stdout.write(f'{name}, CFL {cfl}: {beat.metrics}\n')
+            elapsed = perf_counter() - started
+            durations.append(elapsed)
+            stdout.write(f'{name}, CFL {cfl}, {elapsed:.2f} s: {beat.metrics}\n')
             stdout.flush()
         refinements = []
-        for cfl, run in zip(cfl_values, runs, strict=True):
-            refinements.append(
-                {
-                    'cfl': cfl,
-                    'maximum_timestep_s': run.maximum_timestep_s,
-                    'metrics': run.metrics,
-                    'periodic_residuals': run.periodic_residuals,
-                    'errors_against_finest': refinement_errors(run, beat),
-                }
-            )
+        for cfl, run, elapsed in zip(cfl_values, runs, durations, strict=True):
+            summary: dict[str, object] = {
+                'cfl': cfl,
+                'maximum_timestep_s': run.maximum_timestep_s,
+                'metrics': run.metrics,
+                'periodic_residuals': run.periodic_residuals,
+                'errors_against_finest': refinement_errors(run, beat),
+            }
+            if run.conservation is not None:
+                summary['conservation'] = run.conservation
+                summary['wall_time_s'] = elapsed
+            refinements.append(summary)
         cases[name] = {
             'cold_start': cold_start,
             'restart': encode_state(checkpoint),
@@ -377,7 +469,8 @@ def main() -> None:
         for column in case['traces_si'].values():
             expanded = json.dumps(column, indent=2).replace('\n', '\n        ')
             document = document.replace(expanded, json.dumps(column))
-    (ASSETS / 'cardiac-benchmark-traces.json').write_text(document + '\n', encoding='utf-8')
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(document + '\n', encoding='utf-8')
 
 
 if __name__ == '__main__':

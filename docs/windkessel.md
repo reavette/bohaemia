@@ -127,9 +127,13 @@ gives an effective outlet resistance of <var>R</var><sub>1</sub> +
 <var>w</var><var>R</var><sub>2</sub>. The outlet and compliance pressures both use the
 new time level. The finite-volume step uses the solved outlet flow as its
 boundary flux, and the compliance receives the same volume over the step.
-The overall coupling is first-order in time. The distal volume equals the
+This is the first-order coupling. The distal volume equals the
 integral of [Eq. (2)](#eq-rcr-distal-flow) as the compliance pressure changes
 over the step.
+
+The third-order integrator evaluates the proximal pressure drop and
+capacitor derivative at each Runge–Kutta stage. It applies the same
+stage flow to the artery and the compliance.
 
 ## Prescribed-flow experiment
 

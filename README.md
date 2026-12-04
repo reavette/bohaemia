@@ -52,11 +52,12 @@ def inlet_flow(time: float) -> float:
 inlet = NetworkInlet(flow=inlet_flow)
 ```
 
-### Network cases
+### Solver documentation
 
 The examples run a prescribed pulse through a tapered network and a ventricular
-beat coupled to the aorta and a Windkessel outlet. The [case format](docs/network-cases.md)
-defines the units, boundary states and probe locations.
+beat coupled to the aorta and a Windkessel outlet. The [solver guide](docs/solver.md)
+covers running cases, configuring the network and interpreting the results.
+The [theory manual](docs/theory.md) describes the models and their verification.
 
 ```sh
 task case:run -- examples/prescribed-flow.json

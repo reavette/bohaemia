@@ -70,7 +70,7 @@ def _solve_pulse(cells: int, cfl: float, load_ratio: float) -> PulseResult:
     )
     grid = UniformGrid(TUBE.length, cells)
     operator = ElasticFiniteVolume(grid, wall)
-    solver = ElasticVesselSolver(operator, cfl=cfl)
+    solver = ElasticVesselSolver(operator, cfl=cfl, accuracy_order=1)
     characteristics = ElasticCharacteristics(wall)
     matched = TerminalImpedance.matched(wall)
     outlet = replace(matched, impedance=load_ratio * matched.impedance)

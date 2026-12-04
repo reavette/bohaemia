@@ -90,7 +90,8 @@ computed with rates. Its peaks describe different features of the beat.
 
 ## Periodicity, refinement and Rust reference
 
-The eight-cell tube stays fixed as the CFL number decreases from 0.6 to
+The stored regression fixture uses first-order integration. The eight-cell tube
+stays fixed as the CFL number decreases from 0.6 to
 0.3 and 0.15. The first run advances ten cycles from the cold state, then
 each refinement settles for five further cycles. For each measured cycle,
 the ventricular volume and outlet capacitor pressure close within 0.01 mL
@@ -120,7 +121,4 @@ The solver states and these boundary values are interpolated to the common
 phase grid. The intensity at each sample uses the preceding interval,
 with the last interval also used at phase zero.
 
-```sh
-task benchmark:cardiac
-task test -- tests/test_cardiac_benchmark.py
-```
+See the [cardiac recipe](reproduce-benchmarks.md#coupled-cardiac-case) to regenerate the fixtures.

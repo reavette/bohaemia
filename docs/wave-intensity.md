@@ -123,18 +123,8 @@ timing and sign of the reflected increment.
 
 ## Synthetic verification cases
 
-The cases use ρ = 1,060 kg/m³, <var>c</var> = 6 m/s and
-<var>D</var> = 0.020 m. The increments refer to one common sampling interval
-of 5 ms. Both cases use Δ<var>P</var> = 636 Pa. The local elastic relation
-then gives Δ<var>D</var> ≈ 0.000166667 m.
-
-A forward compression has Δ<var>U</var> = +0.10 m/s. It gives forward
-pressure-based intensity +63.6 W/m² and forward diameter-based intensity
-approximately +1.66667 × 10⁻⁵ m²/s. Both backward components are zero.
-
-A backward compression has Δ<var>U</var> = −0.10 m/s. It gives backward
-pressure-based intensity −63.6 W/m² and backward diameter-based intensity
-approximately −1.66667 × 10⁻⁵ m²/s. Both forward components are zero.
+The [pure-wave checks](verification-cases.md#wave-intensity) give the expected
+signs and magnitudes for a forward and a backward compression.
 
 ## Reflection in the fitting interval
 

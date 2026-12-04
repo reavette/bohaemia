@@ -10,6 +10,7 @@ from bohaemia.vessel import VesselEnd
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from bohaemia.discretisation._runge_kutta import TimeKnots
     from bohaemia.vessel import VesselState, WallLaw
 
 
@@ -18,6 +19,7 @@ class NetworkInlet:
     """Prescribed volumetric inflow in m³/s as a function of time in seconds."""
 
     flow: Callable[[float], float]
+    knots: TimeKnots | None = None
 
 
 def prescribed_inlet_state(wall: WallLaw, interior: VesselState, *, flow: float) -> VesselState:

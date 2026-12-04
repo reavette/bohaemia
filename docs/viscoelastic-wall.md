@@ -181,21 +181,8 @@ equation.
   </div>
 </div>
 
-Each step advances the elastic finite-volume equations and applies any fluid
-friction before solving [Eq. (9)](#eq-wall-momentum-diffusion). The viscous
-substep freezes the updated area and uses backward Euler for flow. An interior
-face uses the centred flow gradient and the harmonic mean of Γ/√<var>A</var>
-in its adjacent cells. The resulting tridiagonal system dissipates discrete
-kinetic energy. The full update is first-order in time, and the elastic
-transport CFL condition sets the timestep. The implicit diffusion substep
-is stable for any positive step at fixed area.
-
-At an inlet, junction or terminal, each attached vessel has zero viscous
-pressure at its end face. This is a homogeneous Neumann condition on flow
-where Γ is positive. The hyperbolic step uses elastic characteristic and
-pressure relations, and the viscous step acts within each vessel. Wang et al.
-use the same type of homogeneous boundary condition in their parabolic
-subproblem ([Wang et al., 2015, section 3.6](references.md#wang-et-al-2015)).
+The [numerical source chapter](numerical-sources.md#kelvinvoigt-diffusion)
+describes the diffusion stencils, end conditions and implicit updates.
 
 Set `gamma` in Pa·s/m on `ExponentialWaveSpeedWallLaw` to enable the viscous
 step in either solver. `pressure(area)` returns the elastic pressure and
@@ -225,12 +212,7 @@ the viscous run and a matched elastic control.
   </div>
 </div>
 
-The verification tube is 0.3 m long with a reference radius of 0.01 m,
-reference wave speed of 6 m/s and density of 1060 kg/m³. At Γ = 2 × 10<sup>4</sup>
-Pa·s/m, the predicted amplitude ratio at 0.09 s is 0.192 and the phase shift
-relative to the elastic control is −0.246 rad. The errors decrease from
-32 to 64 to 128 cells. The finest-grid tolerances are 0.02 for the amplitude
-ratio and 0.02 rad for the phase shift, at both α = 0.5 and α = 1.5.
+The verification tube is described in the [harmonic attenuation and phase check](verification-cases.md#wall-viscosity).
 
 ## Pressure–diameter experiment
 

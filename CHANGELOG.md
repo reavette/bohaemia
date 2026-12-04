@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.5](https://github.com/reavette/bohaemia/releases/tag/v0.0.5) (2026-12-04)
+
+### Third-order reference solver
+
+- Add third-order integration with corrections for tapered-vessel pressure equilibrium, valve event timing and reconstructed-face CFL limits. ([#99](https://github.com/reavette/bohaemia/pull/99), [#100](https://github.com/reavette/bohaemia/pull/100), [#101](https://github.com/reavette/bohaemia/pull/101), [#102](https://github.com/reavette/bohaemia/pull/102))
+- Report Windkessel and network volume balances. ([#103](https://github.com/reavette/bohaemia/pull/103))
+- Split the theory and solver manuals, organise verification and benchmarks, and derive and illustrate the numerical methods. ([#104](https://github.com/reavette/bohaemia/pull/104), [#105](https://github.com/reavette/bohaemia/pull/105), [#106](https://github.com/reavette/bohaemia/pull/106), [#107](https://github.com/reavette/bohaemia/pull/107))
+
 ## [0.0.4](https://github.com/reavette/bohaemia/releases/tag/v0.0.4) (2026-12-04)
 
 ### Reproducible network cases and ADAN56

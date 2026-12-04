@@ -41,7 +41,9 @@ def _network(
     outlet: TerminalImpedance | WindkesselOutlet,
 ) -> ElasticNetworkSolver:
     return ElasticNetworkSolver(
-        {'tube': NetworkVessel(operator, 'root', 'outlet')}, {'root': inlet, 'outlet': outlet}
+        {'tube': NetworkVessel(operator, 'root', 'outlet')},
+        {'root': inlet, 'outlet': outlet},
+        accuracy_order=1,
     )
 
 

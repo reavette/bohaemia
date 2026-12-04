@@ -58,7 +58,7 @@ def _standing_mode(wall: ExponentialWaveSpeedWallLaw, cell_count: int, end_time:
             operator.interface_flux(right, VesselState(2 * area - right.area, right.flow)),
         )
 
-    solver = ElasticVesselSolver(operator)
+    solver = ElasticVesselSolver(operator, accuracy_order=1)
     states = initial
     for snapshot in solver.solve(initial, end_time=end_time, boundary_fluxes=reflect):
         states = snapshot.states
@@ -135,6 +135,7 @@ def test_viscous_network_preserves_rest(wall: ExponentialWaveSpeedWallLaw) -> No
             'join': NetworkJunction(lossless_junction_fluxes),
             'load': WindkesselOutlet(2e7, 6e7, 2e-9, wall.reference_pressure),
         },
+        accuracy_order=1,
     )
     for snapshot in network.solve(initial, end_time=0.03):
         assert snapshot.states == initial
@@ -160,7 +161,9 @@ def test_implicit_diffusion_smooths_flow_and_stays_bounded(
     updated = []
     for current in (elastic, operator):
         trajectory = list(
-            ElasticVesselSolver(current).solve(initial, end_time=end_time, boundary_fluxes=fluxes)
+            ElasticVesselSolver(current, accuracy_order=1).solve(
+                initial, end_time=end_time, boundary_fluxes=fluxes
+            )
         )
         assert [snapshot.time for snapshot in trajectory] == [0, end_time]
         updated.append(trajectory[-1].states)

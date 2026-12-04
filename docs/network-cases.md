@@ -8,19 +8,9 @@ contract for the future Rust reader. Two examples are available as
 example starts a single beat from the normal case’s cold state in the
 [cardiac waveform benchmark](cardiac-benchmark.md).
 
-```sh
-task case:run -- examples/prescribed-flow.json
-task case:run -- examples/ventricular-inlet.json
-task case:schema
-```
-
-In Python, `bohaemia.case.load_case(path)` returns a `NetworkCase` with the
-solver, initial snapshot, final time and named probes. Calling `case.solve()`
-yields the initial snapshot followed by each accepted step. The Task entry
-point runs the case to its final time and reports the number of steps.
-The schema command prints the document structure and field constraints for
-other readers. Connectivity and numerical validity are checked when building
-the solver.
+See [Run the solver](solver.md) for the Task workflow and
+[Python API](python-api.md) for loading a case in a script. The
+`task case:schema` command prints the version 1 JSON Schema.
 
 ## Units and time
 
@@ -35,7 +25,7 @@ positive from the atrium to the ventricle and from the ventricle to the aorta.
 | --- | --- |
 | `schema_version` | Integer `1`. |
 | `density_kg_per_m3` | Common positive fluid density for vessels and dynamic valves. |
-| `simulation` | `start_time_s`, `end_time_s` and `cfl`. The end time is at or after the start time and 0 < CFL ≤ 1. |
+| `simulation` | `start_time_s`, `end_time_s`, `cfl` and optional `accuracy_order`. The end time is at or after the start time and 0 < CFL ≤ 1. |
 | `vessels` | Object keyed by vessel identifier. |
 | `nodes` | Object keyed by node identifier. |
 | `probes` | Object keyed by probe name. It can be empty. |
@@ -45,6 +35,17 @@ in identifier order. Case fields shown below are required unless marked
 optional. Unsupported versions, unrecognised fields, duplicate JSON keys
 and non-finite values raise `CaseFormatError`. The error includes the
 file path and, where available, the location of the invalid field.
+
+## Integration order
+
+`simulation.accuracy_order` selects `3` (the default) or `1`.
+Third order requires at least three cells per vessel. Select first order
+for one- or two-cell vessels or to reproduce a first-order fixture.
+`simulation.cfl` sets the target Courant number.
+
+See [finite-volume transport](finite-volume.md) for reconstruction and
+[time integration and stability](time-integration.md) for the available
+schemes and the step limits.
 
 ## Vessels and initial states
 
@@ -90,8 +91,9 @@ fields at cell centres and faces. The optional `friction` object supplies
 The `initial` field takes one of two forms.
 
 - An object with `pressure_pa` and `flow_m3_per_s` applies constant flow and
-  pressure along the vessel. The initial area follows by inverting the
-  local wall law at each cell centre.
+  pressure along the vessel. The first-order scheme inverts the wall law
+  at each cell centre. The third-order scheme averages area within each
+  cell using two-point Gauss quadrature.
 - An array of objects with `area_m2` and `flow_m3_per_s` specifies one state
   per cell, ordered from inlet to outlet. This representation preserves a
   spatially varying state for a restart or a cross-language comparison.
@@ -143,50 +145,5 @@ equal to the vessel length selects the outlet.
 
 ## Network results
 
-```sh
-task case:run -- examples/ventricular-inlet.json --output results.json --sample-intervals 160
-```
-
-The version 1 result has a common `time_s` array in physical seconds. The
-requested number of equal intervals spans the case start and end times,
-with both ends included. The solver chooses adaptive timesteps independently
-of the output grid. Each probe, ventricular inlet and Windkessel has one
-sample per output time. The Python equivalent is
-`bohaemia.case.results.record_case(case, sample_intervals=160)`.
-
-For a probe inside a vessel, the finite-volume state is constant in space
-within its cell. A probe exactly on an interior face uses the downstream
-cell. Area and flow are interpolated linearly in time between accepted
-states. Diameter follows from the circular-equivalent area and the mean
-axial velocity is flow divided by area. The wall law gives pressure at
-the interpolated area. In a viscoelastic cell, the Kelvin–Voigt term uses
-the area change over the enclosing accepted step.
-
-Probes on resolved external faces use the characteristic boundary state,
-including its elastic pressure and flow. A junction probe uses the cell
-on the specified vessel’s side of the junction. Resolved face states and
-valve flows are held over the solver step that used them. At a shared step
-boundary the next step supplies these quantities, and the final sample
-uses the last accepted step.
-
-Ventricular volume and valve opening fractions are interpolated on the
-same clock. Chamber pressure follows from that time and volume. The
-ventricular trace and a probe on the aortic inlet face share the resolved
-aortic root pressure and velocity. Valve event times are obtained by
-interpolating each upward or downward crossing of half opening on the
-adaptive grid. Windkessel samples give the interpolated capacitor
-pressure, the accepted inflow and the distal resistor flow evaluated at
-the interpolated pressure.
-
-For a zero-duration case the report has one initial sample. Face probes
-use the initial adjacent cell state and its elastic pressure. Aortic root pressure and velocity
-and Windkessel inflow are `null` because there is no accepted boundary
-step.
-
-The conservation report integrates each accepted flow over its own
-timestep. It gives the storage change, cumulative signed inflow and
-outflow, and the residual Δstorage − inflow + outflow in m³ for each
-vessel, the arterial network and each ventricle. The arterial network
-balance uses its exterior flows. The junction residuals give cumulative
-inflow minus outflow at internal junctions. The output sampling interval
-does not enter these balances.
+See [Results and diagnostics](network-results.md) for the output clock,
+probe measurements and volume balances.
