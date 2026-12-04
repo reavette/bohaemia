@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "verification": {
+    "coarse": {"maximum_cell_width_m": 0.02, "cfl": 0.8, "duration_s": 8, "accuracy_order": 1, "sample_intervals": 1280},
+    "fine": {"maximum_cell_width_m": 0.01, "cfl": 0.8, "duration_s": 8, "accuracy_order": 1, "sample_intervals": 1280},
+    "lower_cfl": {"maximum_cell_width_m": 0.02, "cfl": 0.4, "duration_s": 1, "accuracy_order": 1, "sample_intervals": 160}
+  },
+  "order_comparison": {
+    "coarse": {"maximum_cell_width_m": 0.02, "cfl": 0.8, "duration_s": 8, "accuracy_order": 3, "sample_intervals": 1600},
+    "fine": {"maximum_cell_width_m": 0.01, "cfl": 0.8, "duration_s": 8, "accuracy_order": 3, "sample_intervals": 1600},
+    "lower_cfl": {"maximum_cell_width_m": 0.01, "cfl": 0.4, "duration_s": 8, "accuracy_order": 3, "sample_intervals": 1600},
+    "first_order": {"maximum_cell_width_m": 0.01, "cfl": 0.8, "duration_s": 8, "accuracy_order": 1, "sample_intervals": 1600, "mesh_accuracy_order": 3}
+  }
+}
