@@ -9,6 +9,8 @@ if TYPE_CHECKING:
 
 from bohaemia._validation import require_finite
 
+VALVE_EVENT_OPENING_FRACTION = 0.5
+
 
 @dataclass(frozen=True, slots=True)
 class ValveState:
