@@ -7,6 +7,7 @@ nav = [
         { "Elastic pulse" = "elastic-pulse.md" },
         { "Method of characteristics" = "characteristics.md" },
         { "Viscoelastic wall law" = "viscoelastic-wall.md" },
+        { "Wave intensity" = "wave-intensity.md" },
     ] },
     { "Boundary conditions" = [
         { "Prescribed inlet flow" = "inlet-flow.md" },
@@ -16,7 +17,7 @@ nav = [
     { "References" = "references.md" },
 ]
 extra_css = ["assets/theme.css", "assets/pulse.css"]
-extra_javascript = ["assets/pulse.mjs", "assets/junction.mjs", "assets/inlet.mjs", "assets/wall.mjs"]
+extra_javascript = ["assets/pulse.mjs", "assets/junction.mjs", "assets/inlet.mjs", "assets/wall.mjs", "assets/wave-intensity.mjs"]
 
 [project.theme]
 features = ["navigation.sections", "navigation.expand"]

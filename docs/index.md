@@ -57,6 +57,10 @@ changes to distinguish forward and backward wave contributions.
 
     Strain-stiffening and rate-dependent pressure under prescribed distension.
 
+- [Wave intensity](wave-intensity.md)
+
+    Directional wave intensity and local wave-speed estimates from synchronised probe traces.
+
 ## Boundary conditions { .overview-section }
 
 - [Prescribed inlet flow](inlet-flow.md)

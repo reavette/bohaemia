@@ -368,6 +368,9 @@ normalised by their incident-wave peaks. The white tracer starts at
 <var>x</var>/<var>L</var> = 0.40. Its first-order axial displacement is
 reported as a percentage of tube length.
 
+The [wave intensity chapter](wave-intensity.md) uses synchronised probe
+increments to separate forward and backward wave activity.
+
 <figure class="pulse-experiment" data-pulse-experiment>
   <div class="pulse-panel">
     <div class="pulse-legend" aria-hidden="true">
