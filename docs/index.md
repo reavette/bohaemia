@@ -3,16 +3,13 @@ hide:
   - toc
 ---
 
-# Arterial haemodynamics
+# BoHaemia
 
-BoHaemia documents one-dimensional models of arterial pressure and flow.
-The chapters derive wave propagation in elastic vessels and apply the
-same relations at inlets, bifurcations and terminal outlets.
+BoHaemia models pressure and flow in compliant arterial networks and supports
+analysis of forward and backward waves.
 
-The analytical experiments isolate wave reflection, transmission and
-volume storage under specified boundary conditions. They provide reference
-cases for wave intensity analysis, which uses local pressure and velocity
-changes to distinguish forward and backward wave contributions.
+- [Run the solver](solver.md) · Configure a network, record probe traces and interpret the results.
+- [Read the theory](theory.md) · Begin with <a id="vessel-mechanics" href="theory/#vessel-mechanics">vessel mechanics</a> or <a id="boundary-conditions" href="theory/#boundary-conditions">boundary conditions</a>, then explore the numerical methods and verification evidence.
 
 <figure class="pulse-experiment docs-schematic">
   <svg viewBox="0 0 580 202" role="img" aria-labelledby="overview-network-title" aria-describedby="overview-network-desc">
@@ -42,49 +39,3 @@ changes to distinguish forward and backward wave contributions.
   </svg>
   <figcaption>The arrows mark the two directions in which pressure and flow waves carry information along the parent vessel.</figcaption>
 </figure>
-
-## Vessel mechanics { .overview-section }
-
-- [Elastic pulse](elastic-pulse.md)
-
-    Conservation laws, the elastic wall law and pulse reflection in a uniform tube.
-
-- [Method of characteristics](characteristics.md)
-
-    Riemann invariants and local state reconstruction in space and time.
-
-- [Viscoelastic wall law](viscoelastic-wall.md)
-
-    Strain-stiffening and rate-dependent pressure under prescribed distension.
-
-- [Vessel taper](vessel-taper.md)
-
-    Spatial variation of wall properties and the finite-volume pressure balance.
-
-- [Fluid friction](fluid-friction.md)
-
-    Wall shear and velocity decay from a cross-sectional flow profile.
-
-- [Wave intensity](wave-intensity.md)
-
-    Directional wave intensity and local wave-speed estimates from synchronised probe traces.
-
-## Boundary conditions { .overview-section }
-
-- [Prescribed inlet flow](inlet-flow.md)
-
-    Inlet pressure in the presence of a returning wave and an imposed flow.
-
-- [Ventricular inflow](ventricular-inflow.md)
-
-    Chamber activation, valve coupling and the pressure–volume loop.
-
-- [Windkessel outlet](windkessel.md)
-
-    The instantaneous pressure drop and subsequent decay in a three-element outlet.
-
-- [Arterial bifurcations](bifurcations.md)
-
-    Pressure reflection and flow partition at a lossless junction.
-
-[References](references.md)
