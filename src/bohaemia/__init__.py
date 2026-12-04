@@ -2,7 +2,12 @@
 
 from bohaemia.boundaries import CharacteristicBoundaries, TerminalImpedance, prescribed_inlet_state
 from bohaemia.characteristics import CharacteristicPair, ElasticCharacteristics, VesselEnd
-from bohaemia.finite_volume import ConservedPair, ElasticFiniteVolume, UniformGrid
+from bohaemia.finite_volume import (
+    ConservedPair,
+    ElasticFiniteVolume,
+    TaperedElasticFiniteVolume,
+    UniformGrid,
+)
 from bohaemia.junctions import lossless_junction_fluxes, lossless_junction_states
 from bohaemia.network import (
     ElasticNetworkSolver,
@@ -34,6 +39,7 @@ __all__ = [
     'NetworkNode',
     'NetworkSnapshot',
     'NetworkVessel',
+    'TaperedElasticFiniteVolume',
     'TerminalImpedance',
     'UniformGrid',
     'VesselEnd',

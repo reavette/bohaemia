@@ -1,4 +1,4 @@
-"""CFL-controlled forward Euler integration of a uniform elastic vessel."""
+"""CFL-controlled forward Euler integration of an elastic vessel."""
 
 from dataclasses import dataclass
 from math import nextafter
@@ -10,7 +10,7 @@ from bohaemia.state import VesselState
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Sequence
 
-    from bohaemia.finite_volume import ConservedPair, ElasticFiniteVolume
+    from bohaemia.finite_volume import ConservedPair, ElasticOperator
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,11 +56,11 @@ def _next_time(time: float, end_time: float, timestep_limit: float) -> float:
     return next_time
 
 
-def _maximum_signal_speed(operator: ElasticFiniteVolume, snapshot: VesselSnapshot) -> float:
+def _maximum_signal_speed(operator: ElasticOperator, snapshot: VesselSnapshot) -> float:
     max_speed = 0.0
     for index, state in enumerate(snapshot.states):
         try:
-            signal_speed = operator.signal_speed(state)
+            signal_speed = operator.cell_signal_speed(index, state)
             require_finite(signal_speed=signal_speed, positive=True)
         except ValueError as error:
             msg = f'cell {index} at t={snapshot.time:g}: {error}'
@@ -70,7 +70,7 @@ def _maximum_signal_speed(operator: ElasticFiniteVolume, snapshot: VesselSnapsho
 
 
 def _advance_vessel(
-    operator: ElasticFiniteVolume,
+    operator: ElasticOperator,
     snapshot: VesselSnapshot,
     next_time: float,
     fluxes: BoundaryFluxes,
@@ -98,7 +98,7 @@ def _advance_vessel(
 class ElasticVesselSolver:
     """Advance an elastic finite-volume operator with an explicit CFL limit."""
 
-    operator: ElasticFiniteVolume
+    operator: ElasticOperator
     cfl: float = 0.5
 
     def __post_init__(self) -> None:

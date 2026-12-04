@@ -12,7 +12,7 @@ from bohaemia.state import VesselState
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from bohaemia.finite_volume import ElasticFiniteVolume
+    from bohaemia.finite_volume import ElasticOperator
     from bohaemia.solver import VesselSnapshot
     from bohaemia.wall import ExponentialWaveSpeedWallLaw
 
@@ -184,17 +184,20 @@ class TerminalImpedance:
 class CharacteristicBoundaries:
     """Boundary callback coupling a prescribed inflow and a terminal impedance."""
 
-    operator: ElasticFiniteVolume
+    operator: ElasticOperator
     inlet_flow: Callable[[float], float]
     outlet: TerminalImpedance
 
     def __call__(self, snapshot: VesselSnapshot) -> BoundaryFluxes:
         """Return physical fluxes evaluated at the reconstructed vessel ends."""
-        wall = self.operator.wall
-        inlet = prescribed_inlet_state(
-            wall, snapshot.states[0], flow=self.inlet_flow(snapshot.time)
+        inlet_operator, inlet_interior = self.operator.endpoint(VesselEnd.INLET, snapshot.states[0])
+        outlet_operator, outlet_interior = self.operator.endpoint(
+            VesselEnd.OUTLET, snapshot.states[-1]
         )
-        outlet = self.outlet.state(wall, snapshot.states[-1])
+        inlet = prescribed_inlet_state(
+            inlet_operator.wall, inlet_interior, flow=self.inlet_flow(snapshot.time)
+        )
+        outlet = self.outlet.state(outlet_operator.wall, outlet_interior)
         return BoundaryFluxes(
-            self.operator.physical_flux(inlet), self.operator.physical_flux(outlet)
+            inlet_operator.physical_flux(inlet), outlet_operator.physical_flux(outlet)
         )

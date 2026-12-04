@@ -1,5 +1,12 @@
 # References
 
+## Delestre et al. (2016) { #delestre-et-al-2016 }
+
+Delestre, O., Ghigo, A. R., Fullana, J.-M., and Lagrée, P.-Y. (2016).
+A shallow water with variable pressure model for blood flow simulation.
+*Networks and Heterogeneous Media*, 11(1), 69–87.
+[DOI 10.3934/nhm.2016.11.69](https://doi.org/10.3934/nhm.2016.11.69).
+
 ## Feng and Khir (2010) { #feng-khir-2010 }
 
 Feng, J., and Khir, A. W. (2010). Determination of wave speed and wave
