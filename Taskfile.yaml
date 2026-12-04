@@ -58,6 +58,11 @@ tasks:
     cmds:
       - uv run --locked python -m tools.cardiac_benchmark
 
+  benchmark:adan56:
+    desc: Build an ADAN56 case, extract reference traces or compare ADAN56 runs
+    cmds:
+      - uv run --locked python -m tools.adan56_benchmark {{.CLI_ARGS}}
+
   case:run:
     desc: Run a versioned JSON network case
     cmds:
@@ -88,6 +93,9 @@ tasks:
       - cp assets/cardiac-benchmark.json assets/cardiac-benchmark-traces.json docs/assets/
       - cp examples/prescribed-flow.json docs/assets/prescribed-flow-case.json
       - cp examples/ventricular-inlet.json docs/assets/ventricular-inlet-case.json
+      - cp examples/adan56.json docs/assets/adan56-case.json
+      - cp assets/adan56/fvm-reference.json docs/assets/adan56-fvm-reference.json
+      - cp assets/adan56/verification.json docs/assets/adan56-verification.json
 
   docs:render:pulse:
     desc: Render the elastic pulse film and its poster

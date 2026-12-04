@@ -14,3 +14,4 @@ __pycache__/
 /docs/assets/cardiac-benchmark*.json
 /docs/assets/prescribed-flow-case.json
 /docs/assets/ventricular-inlet-case.json
+/docs/assets/adan56-*.json

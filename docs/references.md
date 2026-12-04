@@ -8,6 +8,16 @@ analysis using one-dimensional computational model. *International Journal for
 Numerical Methods in Biomedical Engineering*, 37(11), e3312.
 [DOI 10.1002/cnm.3312](https://doi.org/10.1002/cnm.3312).
 
+## Boileau et al. (2015) { #boileau-et-al-2015 }
+
+Boileau E, Nithiarasu P, Blanco PJ, Müller LO, Fossan FE, Hellevik LR,
+Donders WP, Huberts W, Willemet M, Alastruey J. A benchmark study of
+numerical schemes for one-dimensional arterial blood flow modelling.
+*International Journal for Numerical Methods in Biomedical Engineering*.
+2015, 31(10), e02732.
+[Article](https://doi.org/10.1002/cnm.2732).
+[Version 1 benchmark dataset](https://doi.org/10.6084/m9.figshare.1586944.v1).
+
 ## Delestre et al. (2016) { #delestre-et-al-2016 }
 
 Delestre, O., Ghigo, A. R., Fullana, J.-M., and Lagrée, P.-Y. (2016).
