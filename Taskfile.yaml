@@ -75,6 +75,14 @@ tasks:
       - task: benchmark:adan56
         vars: {CLI_ARGS: 'study order-comparison build/adan56-orders'}
 
+  benchmark:adan56:cardiac:
+    desc: Compare ventricular ejection against single-tube and full ADAN56 loads
+    vars:
+      OUTPUT: '{{.OUTPUT | default "build/adan56-cardiac"}}'
+    cmds:
+      - uv run --locked python -u -m tools.adan56_cardiac {{.CLI_ARGS}} --output {{shellQuote .OUTPUT}}
+      - uv run --locked python -m tools.adan56_cardiac_plot {{shellQuote .OUTPUT}}
+
   case:run:
     desc: Run a versioned JSON network case
     cmds:

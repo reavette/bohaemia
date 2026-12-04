@@ -45,3 +45,27 @@ The default benchmark task writes third-order traces to
 `build/cardiac-benchmark-results.json`. The optional `--wall-gamma`
 argument sets the Kelvin–Voigt coefficient in Pa·s/m for a coupled
 viscoelastic run, and `--output` selects the result file.
+
+### Ventricular inflow on ADAN56
+
+```sh
+task benchmark:adan56:cardiac
+```
+
+The recipe in `assets/adan56/cardiac-study.json` specifies the 10 mm mesh,
+third-order integration and acceptance limits. The same ventricular model
+drives the single tube and all 77 ADAN56 segments at 70 beats/min. The
+fixed-pressure runs use the same atrial pressure and fluid density for each
+pair. When the ADAN56 net aortic volume differs from the target by more than
+0.5 mL per beat, the study also adjusts atrial pressure to match output.
+
+Outputs in `build/adan56-cardiac` include the per-beat checkpoints,
+half-CFL replays, comparisons and a shared-scale waveform figure. Rerun the
+same Task command to resume from completed beats. `OUTPUT=build/another-run`
+selects a separate directory. Use `-- --case normal` or
+`-- --case reduced_contractility` to run one contractility case.
+
+The ventricular runs use ADAN56 as an arterial load. The literature
+comparison still uses the prescribed-inlet [ADAN56 cases](adan56.md), and
+the [cardiac study](cardiac-benchmark.md) supplies the published ventricular
+and aortic waveform measures.

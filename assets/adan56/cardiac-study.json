@@ -1,0 +1,12 @@
+{
+  "maximum_cell_width_m": 0.01,
+  "cfl": 0.8,
+  "accuracy_order": 3,
+  "maximum_settling_beats": 25,
+  "sample_intervals": 200,
+  "target_net_volume_ml": 65,
+  "target_tolerance_ml": 0.5,
+  "pressure_rms_limit_pa": 15,
+  "flow_rms_limit_ml_per_s": 0.05,
+  "conservation_limit_m3": 1e-14
+}
