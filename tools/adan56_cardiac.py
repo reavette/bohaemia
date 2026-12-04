@@ -2,15 +2,18 @@
 """Run the same ventricular inlet against two arterial loads."""
 
 import json
+import os
 import platform
 from argparse import ArgumentParser
 from collections import deque
+from contextlib import suppress
 from dataclasses import asdict, replace
 from hashlib import sha256
 from math import sqrt
 from pathlib import Path
 from statistics import mean
 from sys import stdout
+from tempfile import NamedTemporaryFile
 from time import perf_counter
 from typing import TYPE_CHECKING, Literal
 
@@ -48,11 +51,22 @@ class Recipe(StrictDocument):
     conservation_limit_m3: float = Field(gt=0)
 
 
-def _write(path: Path, value: object) -> None:
+def _write(path: Path, value: object, *, create_only: bool = False) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix('.partial')
-    temporary.write_text(json.dumps(value, allow_nan=False, separators=(',', ':')) + '\n')
-    temporary.replace(path)
+    with NamedTemporaryFile(
+        mode='w', dir=path.parent, prefix=f'.{path.name}.', delete=False
+    ) as file:
+        temporary = Path(file.name)
+        try:
+            file.write(json.dumps(value, allow_nan=False, separators=(',', ':')) + '\n')
+            file.close()
+            if create_only:
+                with suppress(FileExistsError):
+                    os.link(temporary, path)
+            else:
+                temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
 
 
 def _checkpoint(snapshot: NetworkSnapshot) -> dict[str, object]:
@@ -342,10 +356,10 @@ def run(output: Path, recipe_path: Path, selected: Sequence[str]) -> None:
         'sources': {str(path.resolve()): sha256(path.read_bytes()).hexdigest() for path in sources},
     }
     manifest_path = output / 'manifest.json'
-    if manifest_path.exists() and json.loads(manifest_path.read_text()) != manifest:
+    _write(manifest_path, manifest, create_only=True)
+    if json.loads(manifest_path.read_text()) != manifest:
         msg = f'{output} contains checkpoints for other inputs or a different solver'
         raise RuntimeError(msg)
-    _write(manifest_path, manifest)
     settings = read_inputs()
     network_path = output / 'adan56-base.json'
     _write(

@@ -1,6 +1,7 @@
 """Check that the ventricular inlet can drive the full ADAN56 network."""
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING
 
 import pytest
@@ -8,11 +9,36 @@ import pytest
 from bohaemia.boundary_conditions import VentricularInlet
 from bohaemia.case import load_case
 from tools.adan56_benchmark import case_document
-from tools.adan56_cardiac import Recipe, _checkpoint, _record, _restore, _validate, make_case
+from tools.adan56_cardiac import (
+    Recipe,
+    _checkpoint,
+    _record,
+    _restore,
+    _validate,
+    _write,
+    make_case,
+)
 from tools.cardiac_benchmark import ASSETS, ROOT, read_inputs
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+
+def test_parallel_cardiac_study_starts_preserve_one_manifest(tmp_path: Path) -> None:
+    manifest = tmp_path / 'manifest.json'
+    candidates = [{'recipe': 'first'}, {'recipe': 'second'}]
+    with ThreadPoolExecutor(max_workers=len(candidates)) as pool:
+        writes = [
+            pool.submit(_write, manifest, candidate, create_only=True) for candidate in candidates
+        ]
+        for write in writes:
+            write.result()
+
+    saved = json.loads(manifest.read_text())
+    assert saved in candidates
+    _write(manifest, {'recipe': 'third'}, create_only=True)
+    assert json.loads(manifest.read_text()) == saved
+    assert list(tmp_path.iterdir()) == [manifest]
 
 
 @pytest.mark.parametrize('name', ['normal', 'reduced_contractility'])
