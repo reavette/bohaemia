@@ -94,10 +94,27 @@ class VentricularInlet:
             raise ValueError(msg)
         return valve
 
+    def resolve_mitral(
+        self, state: VentricularInletState, time: float, pressure: float, diagonal: float = 0.0
+    ) -> ValveStage:
+        """Resolve the same filling law for integration and instantaneous samples."""
+        model = self.ventricle
+        if isinstance(model, ReymondVentricle):
+            drop = model.filling_pressure - pressure
+            flow = max(0.0, drop / model.filling_resistance)
+            return ValveStage(ValveState(float(flow > 0), flow), ValveRates(), drop)
+        return valve_stage(
+            self.mitral_valve, state.mitral, self.atrial_pressure(time) - pressure, diagonal
+        )
+
     def _reymond_stage(
-        self, endpoint: JunctionEndpoint, model: ReymondVentricle, time: float, volume: float
+        self,
+        endpoint: JunctionEndpoint,
+        model: ReymondVentricle,
+        time: float,
+        state: VentricularInletState,
     ) -> VentricularStage:
-        pressure, resistance = model.pressure_drop_coefficients(time, volume)
+        pressure, resistance = model.pressure_drop_coefficients(time, state.volume)
         wall = endpoint.operator.wall
         closed = prescribed_inlet_state(wall, endpoint.state, flow=0.0)
         driving_drop = pressure - wall.pressure(closed.area)
@@ -106,12 +123,7 @@ class VentricularInlet:
             boundary = pressure_flow_state(
                 wall, endpoint.state, VesselEnd.INLET, pressure, resistance
             )
-        filling = model.filling_flow(time, volume)
-        mitral = ValveStage(
-            ValveState(float(filling > 0), filling),
-            ValveRates(),
-            model.filling_pressure - pressure,
-        )
+        mitral = self.resolve_mitral(state, time, pressure)
         aortic = ValveStage(
             ValveState(float(boundary.flow > 0), boundary.flow), ValveRates(), driving_drop
         )
@@ -122,11 +134,9 @@ class VentricularInlet:
     ) -> VentricularStage:
         """Resolve the characteristic boundary and both valve flows for a stage."""
         if isinstance(self.ventricle, ReymondVentricle):
-            return self._reymond_stage(endpoint, self.ventricle, time, state.volume)
+            return self._reymond_stage(endpoint, self.ventricle, time, state)
         pressure = self.ventricle.pressure(time, state.volume)
-        mitral = valve_stage(
-            self.mitral_valve, state.mitral, self.atrial_pressure(time) - pressure, diagonal
-        )
+        mitral = self.resolve_mitral(state, time, pressure, diagonal)
         valve = self._standard_aortic_valve()
         wall = endpoint.operator.wall
         if isinstance(valve, IdealValve):
@@ -175,7 +185,7 @@ class VentricularInlet:
             msg = 'ventricular boundary requires a vessel inlet'
             raise ValueError(msg)
         if isinstance(self.ventricle, ReymondVentricle):
-            stage = self._reymond_stage(endpoint, self.ventricle, time, state.volume)
+            stage = self._reymond_stage(endpoint, self.ventricle, time, state)
             mitral, aortic = stage.mitral.state, stage.aortic.state
             volume = state.volume + timestep * (mitral.flow - aortic.flow)
             return stage.boundary, VentricularInletState(volume, mitral, aortic)

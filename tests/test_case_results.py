@@ -13,6 +13,8 @@ from bohaemia.case import NetworkCase, Probe, load_case
 from bohaemia.case.__main__ import main
 from bohaemia.case.results import CaseResult, record_case
 from bohaemia.discretisation import ElasticFiniteVolume, TaperedElasticFiniteVolume, UniformGrid
+from bohaemia.heart import IdealValve
+from bohaemia.heart.reymond import ReymondVentricle
 from bohaemia.network import ElasticNetworkSolver, NetworkSnapshot, NetworkVessel
 from bohaemia.vessel import SquareRootWallLaw, VesselEnd, VesselState
 
@@ -201,3 +203,32 @@ def test_case_cli_writes_a_versioned_report(
     record = CaseResult.model_validate_json(output.read_bytes())
     assert record.schema_version == 1
     assert record.time_s == pytest.approx([0, 0.03, 0.06, 0.09, 0.12])
+
+
+def test_first_order_windkessel_samples_follow_exact_step_response() -> None:
+    case = load_case(EXAMPLES / 'ventricular-inlet.json')
+    load = WindkesselOutlet(5e6, 1e8, 5e-13, 0)
+    solver = replace(case.solver, accuracy_order=1, nodes={**case.solver.nodes, 'outlet': load})
+    result = record_case(replace(case, solver=solver, end_time=0.0002), sample_intervals=2)
+    initial, middle, _ = result.windkessels['outlet']
+    assert result.accepted_steps == 1
+    assert initial.inflow_m3_per_s is not None
+    expected = load.advance_pressure(
+        capacitor_pressure=initial.capacitor_pressure_pa,
+        flow=initial.inflow_m3_per_s,
+        timestep=result.time_s[1],
+    )
+    assert middle.capacitor_pressure_pa == pytest.approx(expected)
+
+
+def test_reymond_python_api_reports_its_integrated_filling_law() -> None:
+    case = load_case(EXAMPLES / 'ventricular-inlet.json')
+    heart = ReymondVentricle(lambda _: 5e6, 1e-5, 1500, 1e8, 500)
+    inlet = VentricularInlet(heart, IdealValve(1e8), None, lambda _: 0)
+    solver = replace(case.solver, nodes={**case.solver.nodes, 'root': inlet})
+    result = record_case(replace(case, solver=solver, end_time=0.0002), sample_intervals=2)
+    for time, sample in zip(result.time_s, result.ventricles['root'].samples, strict=True):
+        assert sample.mitral_flow_m3_per_s == pytest.approx(
+            heart.filling_flow(time, sample.volume_m3)
+        )
+    assert result.conservation.ventricles['root'].inflow_m3 > 0

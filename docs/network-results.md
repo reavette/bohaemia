@@ -27,8 +27,9 @@ over a first-order step and the reconstructed axial flow gradient at
 the sample time in third order.
 
 Probes on resolved external faces use the characteristic boundary state,
-including its elastic pressure and flow. A junction probe uses the cell
-on the specified vessel’s side of the junction. In first-order runs,
+including its elastic pressure and flow. A static-pressure junction
+supplies its resolved face state. A lossless total-pressure junction uses
+the cell on the specified vessel’s side. In first-order runs,
 resolved face states and valve flows are held over the step that used them.
 At a shared step boundary the next step supplies these quantities, and the
 final sample uses the last accepted step. In third-order runs, resolved
@@ -43,6 +44,8 @@ events at an opening fraction of 0.5. First-order runs interpolate each
 crossing of half opening on the adaptive grid. Windkessel samples give the
 capacitor pressure, outlet inflow and distal resistor flow. The inflow is
 held over a first-order step and evaluated at the sample time in a third-order run.
+The first-order capacitor pressure follows the exact response to that held
+inflow over the elapsed part of the step.
 
 For a zero-duration case the report has one initial sample. Face probes
 use the initial adjacent cell average or reconstructed face state,
