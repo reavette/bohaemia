@@ -116,5 +116,54 @@ and separate `mitral` and `aortic` state objects. Each state specifies
 
 Each probe supplies a `vessel` identifier and `position_m` measured from
 that vessel’s inlet. A position of zero selects the inlet and a position
-equal to the vessel length selects the outlet. The case records these
-locations for subsequent sampling and analysis.
+equal to the vessel length selects the outlet.
+
+## Network results
+
+```sh
+task case:run -- examples/ventricular-inlet.json --output results.json --sample-intervals 160
+```
+
+The version 1 result has a common `time_s` array in physical seconds. The
+requested number of equal intervals spans the case start and end times,
+with both ends included. The solver chooses adaptive timesteps independently
+of the output grid. Each probe, ventricular inlet and Windkessel has one
+sample per output time. The Python equivalent is
+`bohaemia.case.results.record_case(case, sample_intervals=160)`.
+
+For a probe inside a vessel, the finite-volume state is constant in space
+within its cell. A probe exactly on an interior face uses the downstream
+cell. Area and flow are interpolated linearly in time between accepted
+states. Diameter follows from the circular-equivalent area and the mean
+axial velocity is flow divided by area. The wall law gives pressure at
+the interpolated area. In a viscoelastic cell, the Kelvin–Voigt term uses
+the area change over the enclosing accepted step.
+
+Probes on resolved external faces use the characteristic boundary state,
+including its elastic pressure and flow. A junction probe uses the cell
+on the specified vessel’s side of the junction. Resolved face states and
+valve flows are held over the solver step that used them. At a shared step
+boundary the next step supplies these quantities, and the final sample
+uses the last accepted step.
+
+Ventricular volume and valve opening fractions are interpolated on the
+same clock. Chamber pressure follows from that time and volume. The
+ventricular trace and a probe on the aortic inlet face share the resolved
+aortic root pressure and velocity. Valve event times are obtained by
+interpolating each upward or downward crossing of half opening on the
+adaptive grid. Windkessel samples give the interpolated capacitor
+pressure, the accepted inflow and the distal resistor flow evaluated at
+the interpolated pressure.
+
+For a zero-duration case the report has one initial sample. Face probes
+use the initial adjacent cell state and its elastic pressure. Aortic root pressure and velocity
+and Windkessel inflow are `null` because there is no accepted boundary
+step.
+
+The conservation report integrates each accepted flow over its own
+timestep. It gives the storage change, cumulative signed inflow and
+outflow, and the residual Δstorage − inflow + outflow in m³ for each
+vessel, the arterial network and each ventricle. The arterial network
+balance uses its exterior flows. The junction residuals give cumulative
+inflow minus outflow at internal junctions. The output sampling interval
+does not enter these balances.
