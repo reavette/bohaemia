@@ -7,6 +7,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, cast
 
+from bohaemia._periodic import phase_time
 from bohaemia.boundary_conditions import (
     NetworkInlet,
     NetworkJunction,
@@ -110,7 +111,7 @@ class NetworkCase:
 def _signal(value: Signal) -> Callable[[float], float]:
     if isinstance(value, PeriodicSignal):
         waveform = _signal(value.knots)
-        return lambda time: waveform(time % value.period_s)
+        return lambda time: waveform(phase_time(time, value.period_s))
     if not isinstance(value, list):
         constant = float(value)
         return lambda _: constant

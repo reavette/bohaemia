@@ -8,11 +8,12 @@ from typing import TYPE_CHECKING, NamedTuple
 from bohaemia.boundary_conditions._subcritical import (
     SUBCRITICAL_SHIFT_LIMIT,
     branch_states,
+    pressure_branch,
     subcritical_speed,
 )
 from bohaemia.vessel.characteristics import VesselEnd
 from bohaemia.vessel.state import VesselState
-from bohaemia.vessel.wall import ReymondElasticWallLaw, SquareRootWallLaw
+from bohaemia.vessel.wall import SquareRootWallLaw
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -299,43 +300,26 @@ def _local_static_states(
     data = []
     for name, endpoint in endpoints.items():
         wall, state = endpoint.operator.wall, endpoint.state
-        speed = wall.wave_speed(state.area)
-        if not abs(state.velocity) < speed:
+        try:
+            branch = pressure_branch(wall, state, endpoint.end)
+        except ValueError:
             return None
         sign = 1 if endpoint.end is VesselEnd.INLET else -1
-        origin_pressure = wall.pressure(state.area)
-        origin_integral = (
-            0.0
-            if isinstance(wall, ReymondElasticWallLaw)
-            else wall.characteristic_integral(state.area)
-        )
-        data.append(
-            (name, wall, sign, state.velocity, origin_pressure, origin_integral, state.area * speed)
-        )
+        data.append((name, wall.density, sign, branch, state.area * branch.speed))
 
-    pressure = data[0][4]
+    pressure = data[0][3].pressure
     tolerance = _FLOW_ROUNDOFF * fsum(row[-1] for row in data)
     for _ in range(_LOCAL_NEWTON_STEPS):
         states = {}
         flows, derivatives = [], []
-        for name, wall, sign, origin_velocity, origin_pressure, origin_integral, _ in data:
-            try:
-                area = wall.area(pressure)
-                if isinstance(wall, ReymondElasticWallLaw):
-                    increment = wall.characteristic_change(origin_pressure, pressure)
-                    speed = wall.speed_at_pressure(area, pressure)
-                else:
-                    increment = wall.characteristic_integral(area) - origin_integral
-                    speed = wall.wave_speed(area)
-                velocity = origin_velocity + sign * increment
-            except ValueError:
+        for name, density, sign, branch, _ in data:
+            candidate = branch.sample(pressure)
+            if candidate is None:
                 return None
-            if abs(velocity) >= speed:
-                return None
-            state = VesselState(area, area * velocity)
+            state, speed = candidate
             states[name] = state
             flows.append(sign * state.flow)
-            derivatives.append(area / (wall.density * speed) * (1 + sign * velocity / speed))
+            derivatives.append(state.area / (density * speed) * (1 + sign * state.velocity / speed))
         balance = fsum(flows)
         if abs(balance) <= tolerance:
             return states

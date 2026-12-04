@@ -131,6 +131,10 @@ class ReymondWall:
             _COMPLIANCE_FLOOR + _COMPLIANCE_HEIGHT / (1 + ratio * ratio)
         )
 
+    def compliance_bound(self, lower: float, upper: float) -> float:
+        """Return the largest compliance on the given transmural pressure interval."""
+        return self.compliance(min(upper, max(lower, _COMPLIANCE_PEAK_PA)))
+
     def integrated_elastic_area(self, pressure: float) -> float:
         """Return the integral of elastic area from reference to transmural pressure."""
         dp = pressure - self.reference_pressure
