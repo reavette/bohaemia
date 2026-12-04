@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from math import floor, pi
 from typing import TYPE_CHECKING, NamedTuple
 
+from bohaemia._periodic import phase_time
 from bohaemia._validation import require_finite
 
 if TYPE_CHECKING:
@@ -14,6 +15,7 @@ _ASYMPTOTIC_THRESHOLD = 34
 _ASYMPTOTIC_TERMS = 18
 _SERIES_TOLERANCE = 1e-16
 _MIN_PHASE_SAMPLES = 4
+_SMALL_ARGUMENT = 1e-3
 
 
 def _scaled_bessel_i(order: int, z: complex) -> complex:
@@ -62,11 +64,18 @@ class WomersleyMode:
             positive=True,
         )
         z = self.radius * sqrt(2j * pi * self.frequency_hz * self.density / self.dynamic_viscosity)
+        object.__setattr__(self, '_argument', z)
+        if abs(z) < _SMALL_ARGUMENT:
+            area = pi * self.radius**2
+            shear = -4 * self.dynamic_viscosity / (self.radius * area) * (1 + z * z / 24)
+            object.__setattr__(self, '_shear', shear)
+            object.__setattr__(self, '_normalisation', 2 / area)
+            object.__setattr__(self, '_scaled_i0', 1 + 0j)
+            return
         i0 = _scaled_bessel_i(0, z)
         ratio = _scaled_bessel_i(1, z) / i0
         normalisation = 1 / (pi * self.radius**2 * (1 - 2 * ratio / z))
         shear = -self.dynamic_viscosity * z / self.radius * ratio * normalisation
-        object.__setattr__(self, '_argument', z)
         object.__setattr__(self, '_scaled_i0', i0)
         object.__setattr__(self, '_normalisation', normalisation)
         object.__setattr__(self, '_shear', shear)
@@ -76,6 +85,14 @@ class WomersleyMode:
         if not 0 <= radius_fraction <= 1:
             msg = 'radius_fraction must lie between zero and one'
             raise ValueError(msg)
+        if abs(self._argument) < _SMALL_ARGUMENT:
+            radius_squared = radius_fraction**2
+            return (
+                self._normalisation
+                * (1 - radius_squared)
+                * (1 + self._argument**2 * (3 * radius_squared - 1) / 48)
+                * flow
+            )
         absolute = self._argument * radius_fraction
         ratio = exp(absolute - self._argument) * _scaled_bessel_i(0, absolute) / self._scaled_i0
         return self._normalisation * (1 - ratio) * flow
@@ -148,7 +165,7 @@ class WomersleyForcing:
 
     def at(self, time: float) -> tuple[tuple[float, ...], tuple[float, ...]]:
         """Interpolate the previous beat at the current stage's phase."""
-        phase = ((time - self.origin) % self.period) / self.period
+        phase = phase_time(time - self.origin, self.period) / self.period
         return (
             tuple(_interpolate_periodic(row, phase) for row in self.face_momentum),
             tuple(_interpolate_periodic(row, phase) for row in self.cell_force),

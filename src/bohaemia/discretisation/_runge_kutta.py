@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from math import inf, nextafter, ulp
 from typing import TYPE_CHECKING
 
+from bohaemia._periodic import cycle_index
 from bohaemia.discretisation._stepping import next_time
 
 if TYPE_CHECKING:
@@ -33,11 +34,10 @@ class TimeKnots:
         if period is None:
             index = bisect_right(self.times, time)
             return self.times[index] if index < len(self.times) else inf
-        phase = time % period
-        cycle = time - phase
-        for shift in (0.0, period):
+        index = cycle_index(time, period)
+        for cycle in (index * period, (index + 1) * period):
             for knot in self.times:
-                candidate = cycle + shift + knot
+                candidate = cycle + knot
                 if candidate > time:
                     return candidate
         return inf

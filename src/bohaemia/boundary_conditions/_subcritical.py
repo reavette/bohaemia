@@ -1,7 +1,7 @@
 """Connected subcritical characteristic branches for vessel-end conditions."""
 
 from math import inf, isfinite
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from bohaemia._validation import require_finite
 from bohaemia.vessel import ExponentialWaveSpeedWallLaw, SquareRootWallLaw, VesselEnd, VesselState
@@ -14,6 +14,7 @@ if TYPE_CHECKING:
 
 _BISECTION_STEPS = 80
 _NEWTON_STEPS = 8
+_BRANCH_SUBDIVISIONS = 16
 SUBCRITICAL_SHIFT_LIMIT = 6.0
 
 
@@ -86,6 +87,51 @@ def _square_root_branch(mach: float, velocity_sign: int) -> Callable[[float], bo
     return lambda shift: abs(mach + velocity_sign * shift) < 1 + shift / 4
 
 
+def _analytic_branch(
+    wall: WallLaw, speed: float, mach: float, sign: int
+) -> Callable[[float], bool] | None:
+    if isinstance(wall, SquareRootWallLaw):
+        return _square_root_branch(mach, sign)
+    if isinstance(wall, ExponentialWaveSpeedWallLaw):
+        return _exponential_branch(wall, speed, mach, sign)
+    return None
+
+
+def _reymond_connected(
+    wall: ReymondElasticWallLaw,
+    origin: tuple[float, VesselState],
+    target: tuple[float, VesselState],
+    sign: int,
+) -> bool:
+    """Certify subcriticality between the states using monotonic area and velocity."""
+
+    def certify(
+        left: tuple[float, VesselState], right: tuple[float, VesselState], depth: int
+    ) -> bool:
+        lo, first = left
+        hi, last = right
+        compliance = wall.material.compliance_bound(
+            lo - wall.external_pressure, hi - wall.external_pressure
+        )
+        if (
+            max(abs(first.velocity), abs(last.velocity)) ** 2 * wall.density * compliance
+            < first.area
+        ):
+            return True
+        pressure = lo + (hi - lo) / 2
+        if depth == 0 or pressure in (lo, hi):
+            return False
+        area = wall.area(pressure)
+        velocity = first.velocity + sign * wall.characteristic_change(lo, pressure)
+        if abs(velocity) >= wall.speed_at_pressure(area, pressure):
+            return False
+        middle = pressure, VesselState(area, area * velocity)
+        return certify(left, middle, depth - 1) and certify(middle, right, depth - 1)
+
+    left, right = (origin, target) if origin[0] <= target[0] else (target, origin)
+    return certify(left, right, _BRANCH_SUBDIVISIONS)
+
+
 def branch_states(
     wall: WallLaw, interior: VesselState, end: VesselEnd, speed: float
 ) -> Callable[[float], VesselState | None]:
@@ -93,12 +139,8 @@ def branch_states(
     mach = velocity / speed
     velocity_sign = 1 if end is VesselEnd.INLET else -1
     integral = wall.characteristic_integral(interior.area)
-    if isinstance(wall, SquareRootWallLaw):
-        connected = _square_root_branch(mach, velocity_sign)
-    elif isinstance(wall, ExponentialWaveSpeedWallLaw):
-        connected = _exponential_branch(wall, speed, mach, velocity_sign)
-    else:
-        connected = None
+    connected = _analytic_branch(wall, speed, mach, velocity_sign)
+    origin_pressure = wall.pressure(interior.area) if connected is None else 0.0
 
     def state_at_shift(shift: float) -> VesselState | None:
         if shift == 0:
@@ -108,13 +150,72 @@ def branch_states(
         try:
             area = wall.area_from_characteristic_integral(integral + speed * shift)
             branch_velocity = velocity + velocity_sign * speed * shift
-            if connected is None and abs(branch_velocity) >= wall.wave_speed(area):
+            state = VesselState(area, area * branch_velocity)
+            if isinstance(wall, ReymondElasticWallLaw) and not _reymond_connected(
+                wall, (origin_pressure, interior), (wall.pressure(area), state), velocity_sign
+            ):
                 return None
-            return VesselState(area, area * branch_velocity)
         except ValueError:
             return None
+        return state
 
     return state_at_shift
+
+
+class PressureBranch(NamedTuple):
+    """Origin data and a pressure evaluator on the connected characteristic."""
+
+    pressure: float
+    speed: float
+    sample: Callable[[float], tuple[VesselState, float] | None]
+
+
+def pressure_branch(wall: WallLaw, interior: VesselState, end: VesselEnd) -> PressureBranch:
+    """Evaluate pressure states on the same connected branch used by the bracketed solve."""
+    sign = 1 if end is VesselEnd.INLET else -1
+    origin_pressure = wall.pressure(interior.area)
+    if isinstance(wall, ReymondElasticWallLaw):
+        speed = wall.speed_at_pressure(interior.area, origin_pressure)
+        if not abs(interior.velocity) < speed:
+            msg = f'{end.value} boundary requires a subcritical interior state'
+            raise ValueError(msg)
+        density_compliance_bound = wall.density * wall.material.maximum_compliance
+    else:
+        speed = subcritical_speed(wall, interior, end)
+        density_compliance_bound = 0.0
+    origin_velocity = interior.velocity
+    analytic = _analytic_branch(wall, speed, origin_velocity / speed, sign)
+    origin_integral = wall.characteristic_integral(interior.area) if analytic else 0.0
+
+    def sample(pressure: float) -> tuple[VesselState, float] | None:
+        if pressure == origin_pressure:
+            return interior, speed
+        try:
+            area = wall.area(pressure)
+            if isinstance(wall, ReymondElasticWallLaw):
+                increment = wall.characteristic_change(origin_pressure, pressure)
+                wave_speed = wall.speed_at_pressure(area, pressure)
+            else:
+                increment = wall.characteristic_integral(area) - origin_integral
+                wave_speed = wall.wave_speed(area)
+            velocity = origin_velocity + sign * increment
+            if abs(velocity) >= wave_speed or (analytic and not analytic(increment / speed)):
+                return None
+            state = VesselState(area, area * velocity)
+            if (
+                isinstance(wall, ReymondElasticWallLaw)
+                and max(abs(origin_velocity), abs(velocity)) ** 2 * density_compliance_bound
+                >= min(interior.area, area)
+                and not _reymond_connected(
+                    wall, (origin_pressure, interior), (pressure, state), sign
+                )
+            ):
+                return None
+        except ValueError:
+            return None
+        return state, wave_speed
+
+    return PressureBranch(origin_pressure, speed, sample)
 
 
 def solve_boundary_state(
@@ -159,34 +260,20 @@ def pressure_flow_state(
 ) -> VesselState:
     """Solve a linear pressure-flow line on a subcritical characteristic."""
     sign = 1 if end is VesselEnd.INLET else -1
-    subcritical_speed(wall, interior, end)
-    origin_pressure = wall.pressure(interior.area)
-    origin_integral = (
-        0.0
-        if isinstance(wall, ReymondElasticWallLaw)
-        else wall.characteristic_integral(interior.area)
-    )
+    origin_pressure, _, sample = pressure_branch(wall, interior, end)
     pressure = origin_pressure
     tolerance = 2e-13 * max(abs(pressure), abs(pressure_offset), 1.0)
     for _ in range(_NEWTON_STEPS):
-        try:
-            area = wall.area(pressure)
-            if isinstance(wall, ReymondElasticWallLaw):
-                increment = wall.characteristic_change(origin_pressure, pressure)
-                speed = wall.speed_at_pressure(area, pressure)
-            else:
-                increment = wall.characteristic_integral(area) - origin_integral
-                speed = wall.wave_speed(area)
-            velocity = interior.velocity + sign * increment
-        except ValueError:
+        candidate = sample(pressure)
+        if candidate is None:
             break
-        if abs(velocity) >= speed:
-            break
-        flow = area * velocity
-        residual = pressure - pressure_offset + sign * impedance * flow
+        state, speed = candidate
+        residual = pressure - pressure_offset + sign * impedance * state.flow
         if abs(residual) <= tolerance:
-            return VesselState(area, flow)
-        derivative = 1 + impedance * area / (wall.density * speed) * (1 + sign * velocity / speed)
+            return state
+        derivative = 1 + impedance * state.area / (wall.density * speed) * (
+            1 + sign * state.velocity / speed
+        )
         pressure -= residual / derivative
 
     return solve_boundary_state(

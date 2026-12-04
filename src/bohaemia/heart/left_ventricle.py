@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 from math import exp, log
 
+from bohaemia._periodic import phase_time
 from bohaemia._validation import require_finite
 
 _PEAK_SEARCH_STEPS = 80
@@ -79,7 +80,7 @@ class DoubleHillActivation:
     def __call__(self, time: float) -> float:
         """Return activation between zero and one at a time in seconds."""
         require_finite(time=time)
-        return min(1.0, self._unnormalised(time % self.period) / self._peak)
+        return min(1.0, self._unnormalised(phase_time(time, self.period)) / self._peak)
 
 
 @dataclass(frozen=True, slots=True)
