@@ -10,6 +10,11 @@ from bohaemia._validation import require_finite
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from bohaemia.vessel.reymond import ReymondWall
+
+_LOCAL_CHARACTERISTIC_INTERVAL_PA = 500
+_LOCAL_CHARACTERISTIC_MINIMUM_OFFSET_PA = -3000
+
 _LOG1P_MAX_RELATIVE_OFFSET = 0.5
 _QUADRATURE_RELATIVE_TOLERANCE = 1e-12
 _QUADRATURE_ABSOLUTE_TOLERANCE = 1e-14
@@ -315,4 +320,160 @@ class SquareRootWallLaw:
         return area
 
 
-type WallLaw = ExponentialWaveSpeedWallLaw | SquareRootWallLaw
+@dataclass(frozen=True, slots=True)
+class ReymondElasticWallLaw:
+    """Reymond's pressure-area relation with memory held fixed during a flux solve."""
+
+    material: ReymondWall
+    external_pressure: float = 0.0
+    creep_area: float = 0.0
+    gamma: ClassVar[float] = 0.0
+
+    def __post_init__(self) -> None:
+        """Require finite pressure surrounding the vessel."""
+        require_finite(external_pressure=self.external_pressure, creep_area=self.creep_area)
+        require_finite(reference_area=self.reference_area, positive=True)
+
+    @property
+    def reference_area(self) -> float:
+        """Return the area at the reference pressure."""
+        return self.material.reference_area + self.creep_area
+
+    @property
+    def reference_pressure(self) -> float:
+        """Return the luminal reference pressure."""
+        return self.material.reference_pressure + self.external_pressure
+
+    @property
+    def reference_wave_speed(self) -> float:
+        """Return the wave speed at the reference area."""
+        return self.wave_speed(self.reference_area)
+
+    @property
+    def density(self) -> float:
+        """Return the blood density."""
+        return self.material.density
+
+    def area(self, pressure: float) -> float:
+        """Compute the elastic area at the specified pressure."""
+        area = self.material.elastic_area(pressure - self.external_pressure) + self.creep_area
+        require_finite(area=area, positive=True)
+        return area
+
+    def pressure(self, area: float) -> float:
+        """Recover luminal pressure for a fixed accumulated creep area."""
+        require_finite(area=area, positive=True)
+        return self.material.pressure_from_elastic_area(area - self.creep_area) + (
+            self.external_pressure
+        )
+
+    def pressure_derivative(self, area: float) -> float:
+        """Return the local inverse area compliance."""
+        return 1 / self.material.compliance(self.pressure(area) - self.external_pressure)
+
+    def wave_speed(self, area: float) -> float:
+        """Return the speed of elastic waves."""
+        return sqrt(area / self.density * self.pressure_derivative(area))
+
+    def viscous_pressure(self, area: float, *, area_rate: float) -> float:
+        """Return zero viscous pressure for the elastic control."""
+        require_finite(area=area, area_rate=area_rate)
+        return 0.0
+
+    def pressure_flux_primitive(self, area: float) -> float:
+        """Integrate the pressure flux using pressure as the integration variable."""
+        return self.pressure_flux_at_pressure(self.pressure(area))
+
+    def pressure_flux_at_pressure(self, luminal_pressure: float) -> float:
+        """Return the pressure primitive at an already resolved luminal pressure."""
+        pressure = luminal_pressure - self.external_pressure
+        return (
+            self.material.integrated_elastic_area(pressure)
+            + self.creep_area * (pressure - self.material.reference_pressure)
+        ) / self.density
+
+    def characteristic_integral(self, area: float) -> float:
+        """Integrate elastic wave speed divided by area from the reference area."""
+        require_finite(area=area, positive=True)
+        if area >= self.reference_area / 4:
+            return self.characteristic_at_pressure(self.pressure(area))
+        root = sqrt(self.reference_area)
+        increment = sqrt(area) - root
+        integral = _integrate_unit_interval(
+            lambda fraction: sqrt(
+                self.pressure_derivative((root + increment * fraction) ** 2) / self.density
+            )
+        )
+        return 2 * increment * integral
+
+    def characteristic_at_pressure(self, pressure: float) -> float:
+        """Evaluate the characteristic integral using pressure as the coordinate."""
+        return self.characteristic_change(self.reference_pressure, pressure)
+
+    def characteristic_change(self, start: float, end: float) -> float:
+        """Integrate a characteristic directly between two luminal pressures."""
+        reference = start - self.external_pressure
+        increment = end - start
+        if (
+            abs(increment) <= _LOCAL_CHARACTERISTIC_INTERVAL_PA
+            and min(start, end) >= self.reference_pressure + _LOCAL_CHARACTERISTIC_MINIMUM_OFFSET_PA
+        ):
+            midpoint = reference + increment / 2
+            width = increment / 2
+            return width * (
+                0.6521451548625461
+                * (
+                    self._characteristic_derivative(midpoint - 0.3399810435848563 * width)
+                    + self._characteristic_derivative(midpoint + 0.3399810435848563 * width)
+                )
+                + 0.3478548451374539
+                * (
+                    self._characteristic_derivative(midpoint - 0.8611363115940526 * width)
+                    + self._characteristic_derivative(midpoint + 0.8611363115940526 * width)
+                )
+            )
+        integral = _integrate_unit_interval(
+            lambda fraction: self._characteristic_derivative(reference + increment * fraction)
+        )
+        return increment * integral
+
+    def speed_at_pressure(self, area: float, luminal_pressure: float) -> float:
+        """Return the characteristic speed at a consistent area and luminal pressure."""
+        compliance = self.material.compliance(luminal_pressure - self.external_pressure)
+        return sqrt(area / (self.density * compliance))
+
+    def _characteristic_derivative(self, pressure: float) -> float:
+        area = self.material.elastic_area(pressure) + self.creep_area
+        return sqrt(self.material.compliance(pressure) / (self.density * area))
+
+    def area_from_characteristic_integral(self, integral: float) -> float:
+        """Invert the monotonically increasing elastic characteristic integral."""
+        require_finite(integral=integral)
+        if integral == 0:
+            return self.reference_area
+        # Compliance is bounded above by its peak value at all pressures. This
+        # gives an upper bound on the square-root area displacement.
+        compliance = self.material.maximum_compliance
+        reference = sqrt(self.reference_area)
+        bound = reference + integral * sqrt(self.density * compliance) / 2
+        lower, upper = sorted((reference, max(sqrt(max(0.0, self.creep_area)), bound)))
+        root = (lower + upper) / 2
+        for _ in range(70):
+            if root in (lower, upper):
+                break
+            area = root**2
+            residual = self.characteristic_integral(area) - integral
+            if abs(residual) <= 1e-12 * max(1.0, abs(integral)):
+                return area
+            if residual < 0:
+                lower = root
+            else:
+                upper = root
+            slope = 2 * sqrt(self.pressure_derivative(area) / self.density)
+            candidate = root - residual / slope
+            root = candidate if lower < candidate < upper else (lower + upper) / 2
+        msg = 'characteristic integral is outside the representable Reymond area range'
+        raise ValueError(msg)
+
+
+type WallLaw = ExponentialWaveSpeedWallLaw | SquareRootWallLaw | ReymondElasticWallLaw

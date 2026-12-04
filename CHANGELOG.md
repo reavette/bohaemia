@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.7](https://github.com/reavette/bohaemia/releases/tag/v0.0.7) (2026-12-04)
+
+### Reymond arterial reconstruction
+
+- Record the published Reymond arterial data, implement the required arterial physics and reconstruct the network and cardiac inputs. ([#110](https://github.com/reavette/bohaemia/pull/110), [#111](https://github.com/reavette/bohaemia/pull/111), [#112](https://github.com/reavette/bohaemia/pull/112))
+- Run the reconstruction over repeated cardiac cycles and checkpoint complete beats with their diagnostics. ([#113](https://github.com/reavette/bohaemia/pull/113), [#116](https://github.com/reavette/bohaemia/pull/116))
+- Correct connected characteristics, periodic phases and the reporting of filling and Windkessel capacitor laws. ([#114](https://github.com/reavette/bohaemia/pull/114), [#115](https://github.com/reavette/bohaemia/pull/115))
+
 ## [0.0.6](https://github.com/reavette/bohaemia/releases/tag/v0.0.6) (2026-12-04)
 
 ### Repeatable ADAN56 studies

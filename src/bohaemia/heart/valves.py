@@ -213,10 +213,10 @@ class ValveStage(NamedTuple):
 
 
 def predict_valve(
-    valve: CardiacValve, state: ValveState, terms: Iterable[tuple[float, ValveRates]]
+    valve: CardiacValve | None, state: ValveState, terms: Iterable[tuple[float, ValveRates]]
 ) -> ValveState:
     """Combine Runge-Kutta derivatives for the valve's differential variables."""
-    if isinstance(valve, IdealValve):
+    if not isinstance(valve, MynardValve):
         return state
     terms = tuple(terms)
     opening = state.opening + fsum(scale * rate.opening for scale, rate in terms)
@@ -228,7 +228,9 @@ def predict_valve(
     return predicted if valve.area(predicted) else ValveState(predicted.opening, 0.0)
 
 
-def stiff_valve_state(valve: CardiacValve, predicted: ValveState, stage: ValveState) -> ValveState:
+def stiff_valve_state(
+    valve: CardiacValve | None, predicted: ValveState, stage: ValveState
+) -> ValveState:
     """Combine the explicit opening with the stiffly accurate final flow."""
     if isinstance(valve, MynardValve):
         return ValveState(predicted.opening, stage.flow if valve.area(predicted) else 0.0)

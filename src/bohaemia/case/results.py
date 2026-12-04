@@ -1,7 +1,6 @@
 """Record synchronised probes, boundary states and volume balances."""
 
 from bisect import bisect_right
-from collections import deque
 from dataclasses import dataclass, field
 from itertools import pairwise
 from math import fsum, isfinite, pi, sqrt
@@ -13,11 +12,11 @@ from bohaemia.boundary_conditions import NetworkJunction, VentricularInlet, Wind
 from bohaemia.case._json import StrictDocument
 from bohaemia.discretisation import ElasticFiniteVolume
 from bohaemia.discretisation._quadratic import THIRD_ORDER
-from bohaemia.heart.valves import VALVE_EVENT_OPENING_FRACTION, IdealValve, valve_stage
+from bohaemia.heart.valves import VALVE_EVENT_OPENING_FRACTION, MynardValve
 from bohaemia.vessel import VesselEnd
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Callable, Mapping
 
     from bohaemia.boundary_conditions import JunctionEndpoint
     from bohaemia.case import NetworkCase, Probe
@@ -237,13 +236,13 @@ class _SampleTime:
                 )
         before = self.before.states[location.probe.vessel]
         if location.offset is not None:
-            state = solver.reconstructed_probe_state(
+            state, wall = solver.reconstructed_probe_state(
                 location.probe.vessel,
-                before,
+                self.before,
                 (location.index, location.offset),
                 location.wall,
             )
-            pressure = location.wall.pressure(state.area) + solver.viscous_pressure(
+            pressure = wall.pressure(state.area) + solver.viscous_pressure(
                 location.probe.vessel, before, location.probe.position_m
             )
             return _probe_sample(state.area, state.flow, pressure)
@@ -263,26 +262,21 @@ class _SampleTime:
         old, new = self.before.ventricular_states[name], self.after.ventricular_states[name]
         volume = _lerp(old.volume, new.volume, self.weight)
         root = self.boundary(trace.vessel, VesselEnd.INLET)
-        pressure = trace.inlet.ventricle.pressure(self.time, volume)
+        isovolumic_pressure = trace.inlet.ventricle.pressure(self.time, volume)
         mitral_flow, aortic_flow = new.mitral.flow, new.aortic.flow
         mitral_opening = _lerp(old.mitral.opening, new.mitral.opening, self.weight)
         aortic_opening = _lerp(old.aortic.opening, new.aortic.opening, self.weight)
         if instantaneous:
-            mitral = valve_stage(
-                trace.inlet.mitral_valve,
-                old.mitral,
-                trace.inlet.atrial_pressure(self.time) - pressure,
-                0,
-            ).state
+            mitral = trace.inlet.resolve_mitral(old, self.time, isovolumic_pressure).state
             mitral_flow, mitral_opening = mitral.flow, mitral.opening
             aortic_flow = root.state.flow if root is not None else old.aortic.flow
             aortic_opening = (
-                float(aortic_flow > 0)
-                if isinstance(trace.inlet.aortic_valve, IdealValve)
-                else old.aortic.opening
+                old.aortic.opening
+                if isinstance(trace.inlet.aortic_valve, MynardValve)
+                else float(aortic_flow > 0)
             )
         return {
-            'pressure_pa': pressure,
+            'pressure_pa': trace.inlet.reported_pressure(self.time, volume, aortic_flow),
             'volume_m3': volume,
             'mitral_flow_m3_per_s': mitral_flow,
             'aortic_flow_m3_per_s': aortic_flow,
@@ -295,16 +289,20 @@ class _SampleTime:
         }
 
     def outlet(
-        self, name: str, vessel: str, load: WindkesselOutlet, *, instantaneous: bool
+        self, name: str, vessel: str, solver: ElasticNetworkSolver, *, instantaneous: bool
     ) -> dict[str, float | None]:
-        pressure = _lerp(
-            self.before.capacitor_pressures[name], self.after.capacitor_pressures[name], self.weight
-        )
+        reference_pressure = self.before.capacitor_pressures[name]
+        load, pressure = solver.windkessel_state(name, reference_pressure, self.time)
         if instantaneous:
             boundary = self.boundary(vessel, VesselEnd.OUTLET)
             flux = boundary.state.flow if boundary is not None else None
         else:
             flux = self.step.boundary_fluxes[vessel].outlet.area if self.step is not None else None
+            elapsed = self.time - self.before.time
+            if flux is not None and elapsed > 0:
+                pressure = load.advance_pressure(
+                    capacitor_pressure=pressure, flow=flux, timestep=elapsed
+                )
         return {
             'capacitor_pressure_pa': pressure,
             'inflow_m3_per_s': flux,
@@ -402,9 +400,9 @@ class _Recorder:
             self.probe_samples[name].append(sample.probe(probe, self.case.solver))
         for name, trace in self.ventricles.items():
             trace.samples.append(sample.ventricular(name, trace, instantaneous=self.quadratic))
-        for name, (vessel, load) in self.outlets.items():
+        for name, (vessel, _) in self.outlets.items():
             self.outlet_samples[name].append(
-                sample.outlet(name, vessel, load, instantaneous=self.quadratic)
+                sample.outlet(name, vessel, self.case.solver, instantaneous=self.quadratic)
             )
         self.index += 1
 
@@ -513,6 +511,17 @@ class _Recorder:
 
 def record_case(case: NetworkCase, *, sample_intervals: int = 160) -> CaseResult:
     """Run the case and sample it on an evenly spaced grid including both endpoints."""
+    result, _ = record_case_with_state(case, sample_intervals=sample_intervals)
+    return result
+
+
+def record_case_with_state(
+    case: NetworkCase,
+    *,
+    sample_intervals: int = 160,
+    on_phase: Callable[[NetworkSnapshot], None] | None = None,
+) -> tuple[CaseResult, NetworkSnapshot]:
+    """Return the recorded result and the last snapshot for a restart or another beat."""
     if (
         isinstance(sample_intervals, bool)
         or not isinstance(sample_intervals, int)
@@ -532,5 +541,12 @@ def record_case(case: NetworkCase, *, sample_intervals: int = 160) -> CaseResult
         raise ValueError(msg)
     recorder = _Recorder(case, times)
     stops = times[1:-1] if recorder.quadratic else ()
-    final = deque(case.solve(on_step=recorder.accept, time_stops=stops), maxlen=1)[0]
-    return recorder.finish(final)
+    if on_phase is not None and not recorder.quadratic:
+        msg = 'accepted phase sampling requires third-order integration'
+        raise ValueError(msg)
+    phase_times = set(times) if on_phase is not None else set()
+    final = case.initial
+    for final in case.solve(on_step=recorder.accept, time_stops=stops):
+        if on_phase is not None and final.time in phase_times:
+            on_phase(final)
+    return recorder.finish(final), final

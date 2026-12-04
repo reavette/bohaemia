@@ -69,3 +69,20 @@ The ventricular runs use ADAN56 as an arterial load. The literature
 comparison still uses the prescribed-inlet [ADAN56 cases](adan56.md), and
 the [cardiac study](cardiac-benchmark.md) supplies the published ventricular
 and aortic waveform measures.
+
+## Reymond arterial network
+
+```sh
+task benchmark:reymond
+```
+
+The recipe in `assets/reymond/study.json` defines the mesh widths, coronary
+sensitivity cases, harmonics and periodicity tolerance. The study writes its
+base case, input manifest and complete beat records under
+`build/reymond-study-v2`. Each record contains the restart state, sampled
+profiles and result. Comparison figures are written per beat under `reports`.
+The study regenerates the last complete report when it resumes. You can
+increase `maximum_beats` on resume.
+Changes to numerical inputs or solver code require a separate output directory.
+The [Reymond benchmark](reymond-benchmark.md) documents the arterial geometry,
+model equations and comparison criteria.

@@ -68,7 +68,24 @@ class SquareRootWallInput(_ReferenceWallInput):
     kind: Literal['square_root']
 
 
-type WallInput = ExponentialWallInput | SquareRootWallInput
+class ReymondElasticWallInput(StrictDocument):
+    kind: Literal['reymond_elastic', 'reymond_viscoelastic']
+    reference_area_m2: float
+    reference_pressure_pa: float
+    reference_distensibility_per_pa: float
+    external_pressure_pa: float = 0.0
+    creep_coefficient: Annotated[float, Field(ge=0)] = 0.0
+
+    @model_validator(mode='after')
+    def check_creep(self) -> ReymondElasticWallInput:
+        """Require a positive creep coefficient for the memory-dependent wall."""
+        if (self.kind == 'reymond_viscoelastic') != (self.creep_coefficient > 0):
+            msg = 'positive creep_coefficient requires kind reymond_viscoelastic'
+            raise ValueError(msg)
+        return self
+
+
+type WallInput = ExponentialWallInput | SquareRootWallInput | ReymondElasticWallInput
 
 
 class PressureInitial(StrictDocument):
@@ -154,13 +171,35 @@ class VentricularInput(StrictDocument):
     initial: VentricularInitial
 
 
+class ReymondVentricularInput(StrictDocument):
+    kind: Literal['reymond_ventricular_inlet']
+    elastance_pa_per_m3: PeriodicSignal
+    dead_volume_m3: Annotated[float, Field(ge=0)]
+    filling_pressure_pa: float
+    filling_resistance_pa_s_per_m3: Annotated[float, Field(gt=0)]
+    resistance_coefficient_s_per_m3: Annotated[float, Field(ge=0)]
+    initial_volume_m3: Annotated[float, Field(gt=0)]
+
+    @model_validator(mode='after')
+    def check_elastance(self) -> ReymondVentricularInput:
+        """Require positive, continuous periodic isovolumic elastance."""
+        knots = self.elastance_pa_per_m3.knots
+        if knots[0][1] != knots[-1][1] or any(value <= 0 for _, value in knots):
+            msg = 'isovolumic elastance must be positive and match at both ends of the period'
+            raise ValueError(msg)
+        if self.initial_volume_m3 <= self.dead_volume_m3:
+            msg = 'initial ventricular volume must exceed the dead volume'
+            raise ValueError(msg)
+        return self
+
+
 class PrescribedInput(StrictDocument):
     kind: Literal['prescribed_flow']
     flow_m3_per_s: Signal
 
 
 class JunctionInput(StrictDocument):
-    kind: Literal['lossless_junction']
+    kind: Literal['lossless_junction', 'static_pressure_junction']
 
 
 class ImpedanceInput(StrictDocument):
@@ -180,7 +219,12 @@ class WindkesselInput(StrictDocument):
 
 
 type NodeInput = Annotated[
-    PrescribedInput | VentricularInput | JunctionInput | ImpedanceInput | WindkesselInput,
+    PrescribedInput
+    | VentricularInput
+    | ReymondVentricularInput
+    | JunctionInput
+    | ImpedanceInput
+    | WindkesselInput,
     Field(discriminator='kind'),
 ]
 

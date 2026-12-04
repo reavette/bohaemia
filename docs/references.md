@@ -32,6 +32,14 @@ separation in the arteries using diameter and velocity. *Journal of
 Biomechanics*, 43(3), 455–462.
 [DOI 10.1016/j.jbiomech.2009.09.046](https://doi.org/10.1016/j.jbiomech.2009.09.046).
 
+## Hughes et al. (2020) { #hughes-et-al-2020 }
+
+Hughes, A. D., Park, C., Ramakrishnan, A., Mayet, J., Chaturvedi, N., and
+Parker, K. H. (2020). Feasibility of estimation of aortic wave intensity
+using non-invasive pressure recordings in the absence of flow velocity
+in man. *Frontiers in Physiology*, 11, 550.
+[DOI 10.3389/fphys.2020.00550](https://doi.org/10.3389/fphys.2020.00550).
+
 ## Kadry et al. (2020) { #kadry-et-al-2020 }
 
 Kadry, K., Pagoulatou, S., Mercier, Q., Rovas, G., Bikia, V., Müller, H.,
@@ -92,6 +100,19 @@ diameter–velocity methods in a virtual population of adult subjects.
 *Proceedings of the Institution of Mechanical Engineers, Part H: Journal of
 Engineering in Medicine*, 234(11), 1260–1276.
 [DOI 10.1177/0954411920926094](https://doi.org/10.1177/0954411920926094).
+
+## Reymond et al. (2009) { #reymond-et-al-2009 }
+
+Reymond P, Merenda F, Perren F, Rüfenacht D and Stergiopulos N.
+Validation of a one-dimensional model of the systemic arterial tree.
+*American Journal of Physiology-Heart and Circulatory Physiology*
+297, H208–H222. [DOI](https://doi.org/10.1152/ajpheart.00037.2009)
+
+## Rowland and Weinberg (2026) { #rowland-weinberg-2026 }
+
+Rowland, E. M., and Weinberg, P. D. (2026). Simple non-invasive methods
+for obtaining the intensity and timing of arterial pulse waves.
+[arXiv:2602.17866](https://arxiv.org/abs/2602.17866), preprint.
 
 ## Stergiopulos et al. (1996) { #stergiopulos-et-al-1996 }
 
