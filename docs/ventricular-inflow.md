@@ -66,6 +66,54 @@ Passive stiffness changes the relaxed pressure at a given volume.
 These mechanisms can be varied separately in a model
 ([Kadry et al., 2020](references.md#kadry-et-al-2020)).
 
+### Fixed-volume chamber verification
+
+The Python model evaluates pressure and the local pressure–volume slope
+at any specified time and volume. `DoubleHillActivation` repeats the beat
+with period <var>T</var>. For continuity across the beat boundary, the
+implementation subtracts the end-of-beat value of the falling Hill factor
+from that factor before multiplication and normalisation. The corrected
+product starts and ends at zero and reaches one at its normalised peak.
+
+The baseline uses the high-contractility chamber parameters of
+Pagoulatou et al. and the human activation shape factors of Stergiopulos
+et al. The heart rate is 70 beats per minute and the fixed reference volume
+is 97 mL. The example converts the published values to SI.
+([Pagoulatou et al., 2021, Table 1](references.md#pagoulatou-et-al-2021) ·
+[Stergiopulos et al., 1996, Table 1](references.md#stergiopulos-et-al-1996)).
+
+```python
+from bohaemia.heart import DoubleHillActivation, LeftVentricle
+
+period = 60 / 70
+pa_per_mmhg = 133.322
+m3_per_ml = 1e-6
+
+activation = DoubleHillActivation(
+    period=period,
+    rise_time=0.303 * period,
+    decay_time=0.508 * period,
+    rise_exponent=1.32,
+    decay_exponent=21.9,
+)
+ventricle = LeftVentricle(
+    activation=activation,
+    end_systolic_elastance=3.0 * pa_per_mmhg / m3_per_ml,
+    dead_volume=-2.0 * m3_per_ml,
+    passive_pressure_scale=2.3 * pa_per_mmhg,
+    passive_stiffness=0.013 / m3_per_ml,
+)
+reference_volume = 97 * m3_per_ml
+diastolic_pressure = ventricle.pressure(0.0, reference_volume)
+peak_pressure = ventricle.pressure(activation.peak_time, reference_volume)
+```
+
+At fixed volume the chamber starts at approximately 8.12 mmHg, reaches
+297 mmHg at peak activation near 0.367 s and returns to the initial
+pressure. Holding volume fixed tests the constitutive law under
+isovolumic conditions. Increasing the activation decay time delays
+relaxation and preserves the passive pressure–volume curve.
+
 ## Volume balance and valves
 
 Positive mitral flow <var>Q</var><sub>m</sub> enters the chamber.
@@ -140,6 +188,51 @@ The rate of change during closure is <var>K</var><sub>c</sub>ζΔ<var>P</var>
 for a negative drop. Both rate coefficients use Pa⁻¹·s⁻¹. A fully
 sealed valve has zero flow.
 
+### Verification against a lumped arterial load
+
+`LumpedLeftHeart` couples a `LeftVentricle` and two valves to a
+[three-element Windkessel](windkessel.md#outlet-equations). The prescribed
+atrial pressure supplies mitral filling. Aortic flow enters the Windkessel
+and determines its proximal pressure drop and compliance pressure. The
+mitral drop is atrial minus ventricular pressure, and the aortic drop is
+ventricular minus load inlet pressure.
+
+The solver holds atrial and ventricular pressure at their values at the
+start of each step. The Windkessel gives an affine relation between the
+end-of-step load inlet pressure and aortic flow. For the dynamic valve,
+the solver evaluates the pressure drop at the previous flow and advances
+the opening fraction analytically at that drop. It then uses the updated
+area to solve the signed inertial flow equation by backward Euler. The
+same step flows advance chamber volume in [Eq. (4)](#eq-lv-volume) and
+charge the Windkessel. The coupled update is first-order in time.
+
+The verification uses the fixed-volume chapter’s chamber parameters, with
+an initial volume of 97 mL and initial capacitor pressure of 10,000 Pa.
+Both valves start sealed at zero flow. The filling pressure is 1,600 Pa
+and the distal pressure is 0 Pa, all relative to a common datum. The load
+has proximal resistance 5.3 × 10<sup>6</sup> Pa·s/m³, distal resistance
+1.57 × 10<sup>8</sup> Pa·s/m³ and compliance 6.6 × 10<sup>−9</sup> m³/Pa.
+The ideal valve resistances are both 3 × 10<sup>6</sup> Pa·s/m³. The dynamic
+valves use sealed areas of zero, maximum mitral and aortic areas of
+5.0 and 3.5 cm², effective lengths of 0.01 m, density 1,060 kg/m³ and
+opening and closure coefficients of 0.12 Pa⁻¹·s⁻¹.
+
+The ideal valves give constant volume whenever both valves are closed.
+At a 2 ms timestep, the net mitral and aortic volumes agree within
+0.01 mL in both models by beat 20. The dynamic valve transfers about
+80.67 mL per beat at that point and the ideal valve about 73.56 mL.
+
+Opening and closure times for the dynamic valves are measured at the
+upward and downward crossings of ζ = 0.5. On the 0.25 ms reference
+grid, the first-beat aortic crossings are approximately 70.54 and
+404.75 ms and the mitral crossings are 511.22 and 777.18 ms. The timing
+errors decrease at 4, 2 and 1 ms timesteps, with all crossings within
+2 ms of the reference at the finest of those three steps.
+
+```sh
+task test -- -n 0 -q -s tests/test_lumped_heart.py
+```
+
 ## Aortic characteristic coupling
 
 The [returning characteristic](inlet-flow.md#eq-inlet-area) supplies
@@ -168,6 +261,44 @@ At fixed chamber state and flow, a positive returning pressure increment
 raises aortic pressure and reduces the pressure drop across the valve.
 In a coupled model the flow and valve state respond to that change.
 
+### Coupled root verification
+
+`VentricularInlet` supplies the inlet condition for the 1D network.
+Each step holds the atrial and ventricular pressures at their values at
+the start of the step. The boundary solve preserves the outgoing elastic
+characteristic and finds the area at which the wall pressure and valve
+relation give the same signed flow. For a dynamic valve, a first solve
+with the previous opening estimates the transvalvular pressure drop.
+The opening advances at this drop, then a second solve uses the updated
+opening and the backward-Euler inertial flow relation. The same aortic
+flow leaves the ventricle and enters the first arterial cell.
+
+Supply the initial chamber volume and valve states through
+`initial_ventricular_states`, keyed by inlet node. The network snapshots
+store these states in `ventricular_states` alongside the artery and
+Windkessel states. Each snapshot after the initial one holds the valve
+flows used over the step ending at that snapshot.
+
+In the single-tube reflection case, the reference tube is 0.3 m long
+with an elastic wave speed of 6 m/s. Doubling the matched terminal
+impedance produces a positive returning pressure wave. With the same
+chamber and filling parameters, its effect at the inlet is detected
+about 92 ms after ejection onset, within 25 ms of the 100 ms linear
+round-trip time. The additional returning pressure reduces the ejection
+flow while the aortic valve is open.
+
+A separate run with a Windkessel terminal replays the coupled aortic
+flow through a prescribed inlet using the original step-start times.
+Both runs start with the same arterial and capacitor states. The three
+arterial probes agree to within 10<sup>−5</sup> Pa and 10<sup>−9</sup>
+m/s, and the time grids agree to within 10<sup>−12</sup> s. These
+tolerances apply to replay on the original times with the flow held
+constant over each step.
+
+```sh
+task test -- -n 0 -q -s tests/test_ventricular_inlet.py
+```
+
 ## Interpreting model perturbations
 
 Holding the atrial pressure waveform and arterial load fixed isolates
@@ -179,8 +310,8 @@ activation decay probes the timing of pressure relaxation. Changing
 A separate design can adjust the imposed filling conditions between
 cases to match stroke volume. Pagoulatou and colleagues illustrate
 this by comparing two systolic relations and adjusting preload.
-This comparison tests differences in the emitted pressure wave at
-matched stroke volume
+The [coupled waveform benchmark](cardiac-benchmark.md) compares the
+emitted pressure waves at matched net cardiac output
 ([Pagoulatou et al., 2021, Table 1](references.md#pagoulatou-et-al-2021)).
 
 A closed circulation is needed to study how a chamber change

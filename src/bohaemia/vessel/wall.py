@@ -14,6 +14,20 @@ _LOG1P_MAX_RELATIVE_OFFSET = 0.5
 _QUADRATURE_RELATIVE_TOLERANCE = 1e-12
 _QUADRATURE_ABSOLUTE_TOLERANCE = 1e-14
 _QUADRATURE_MAX_DEPTH = 32
+_BASE_STRAIN_STIFFENING = 0.5
+_STRAIN_STIFFENING_LENGTH = 0.004  # m
+
+
+def estimate_strain_stiffening(reference_diameter: float) -> float:
+    """Estimate dimensionless alpha from the full diastolic lumen diameter in metres.
+
+    Use the inverse-diameter relation of Reavette et al. (2020), Eq. 10,
+    with a length coefficient of 0.004 m.
+    """
+    require_finite(reference_diameter=reference_diameter, positive=True)
+    alpha = _BASE_STRAIN_STIFFENING + _STRAIN_STIFFENING_LENGTH / reference_diameter
+    require_finite(alpha=alpha)
+    return alpha
 
 
 def _integrate_unit_interval(function: Callable[[float], float]) -> float:
@@ -48,10 +62,11 @@ def _integrate_unit_interval(function: Callable[[float], float]) -> float:
 
 @dataclass(frozen=True, slots=True)
 class ExponentialWaveSpeedWallLaw:
-    """Zero-viscosity component of the exponential wave-speed wall model.
+    """Exponential wave-speed wall law with optional Kelvin-Voigt wall viscosity.
 
     Reference area, pressure, wave speed and density use SI units.
     The dimensionless parameter alpha controls strain stiffening.
+    The coefficient gamma scales the viscous pressure and is in Pa·s/m.
     Its domain is positive area with ``1 - alpha * log(area / reference_area) > 0``.
     """
 
@@ -59,7 +74,8 @@ class ExponentialWaveSpeedWallLaw:
     reference_pressure: float
     reference_wave_speed: float
     density: float
-    alpha: float = 0.5
+    alpha: float = _BASE_STRAIN_STIFFENING
+    gamma: float = 0.0
     _pressure_scale: float = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -70,7 +86,12 @@ class ExponentialWaveSpeedWallLaw:
             density=self.density,
             positive=True,
         )
-        require_finite(reference_pressure=self.reference_pressure, alpha=self.alpha)
+        require_finite(
+            reference_pressure=self.reference_pressure, alpha=self.alpha, gamma=self.gamma
+        )
+        if self.gamma < 0:
+            msg = 'gamma must be non-negative'
+            raise ValueError(msg)
         pressure_scale = self.density * self.reference_wave_speed * self.reference_wave_speed
         require_finite(pressure_scale=pressure_scale, positive=True)
         object.__setattr__(self, '_pressure_scale', pressure_scale)
@@ -107,6 +128,14 @@ class ExponentialWaveSpeedWallLaw:
             # The quotient tends to one as alpha tends to zero.
             log_ratio *= log1p(kappa_offset) / kappa_offset
         return self.reference_pressure + self._pressure_scale * log_ratio
+
+    def viscous_pressure(self, area: float, *, area_rate: float) -> float:
+        """Return the Kelvin-Voigt pressure in Pa for an area rate in m²/s."""
+        self._area_coordinates(area)
+        require_finite(area_rate=area_rate)
+        pressure = self.gamma / sqrt(area) * area_rate
+        require_finite(viscous_pressure=pressure)
+        return pressure
 
     def area(self, pressure: float) -> float:
         """Return the area in m² for an elastic pressure in Pa."""

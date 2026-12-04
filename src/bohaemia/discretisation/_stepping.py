@@ -4,6 +4,7 @@ from math import nextafter
 from typing import TYPE_CHECKING
 
 from bohaemia._validation import require_finite
+from bohaemia.discretisation._wall_viscosity import advance_wall_viscosity
 from bohaemia.vessel import VesselState
 
 if TYPE_CHECKING:
@@ -65,7 +66,7 @@ def advance_cells(
     time_interval: tuple[float, float],
     friction: FluidFriction | None = None,
 ) -> tuple[VesselState, ...]:
-    """Apply the finite-volume update followed by the local friction source."""
+    """Apply transport, fluid friction and Kelvin-Voigt wall diffusion in sequence."""
     time, end_time = time_interval
     timestep = end_time - time
     residuals = operator.residual(states, inlet_flux=fluxes.inlet, outlet_flux=fluxes.outlet)
@@ -84,4 +85,4 @@ def advance_cells(
         except ValueError as error:
             msg = f'cell {index} at t={end_time:g}: {error}'
             raise ValueError(msg) from error
-    return tuple(updated)
+    return advance_wall_viscosity(operator, tuple(updated), timestep)

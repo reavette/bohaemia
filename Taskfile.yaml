@@ -46,12 +46,17 @@ tasks:
   test:
     desc: Run the Python tests
     cmds:
-      - uv run --locked pytest
+      - uv run --locked python -m pytest {{.CLI_ARGS}}
 
   test:coverage:
     desc: Run the Python tests and report branch coverage
     cmds:
-      - uv run --locked pytest --cov=bohaemia --cov-branch --cov-report=term-missing
+      - uv run --locked python -m pytest --cov=bohaemia --cov-branch --cov-report=term-missing
+
+  benchmark:cardiac:
+    desc: Regenerate the coupled cardiac and arterial benchmark traces
+    cmds:
+      - uv run --locked python -m tools.cardiac_benchmark
 
   docs:build:
     desc: Build the documentation site and fail on validation warnings
@@ -69,6 +74,7 @@ tasks:
     internal: true
     cmds:
       - cp assets/pulse-reference.json docs/assets/pulse-reference.json
+      - cp assets/cardiac-benchmark.json assets/cardiac-benchmark-traces.json docs/assets/
 
   docs:render:pulse:
     desc: Render the elastic pulse film and its poster

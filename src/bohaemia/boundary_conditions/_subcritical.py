@@ -101,6 +101,7 @@ def solve_boundary_state(
     end: VesselEnd,
     residual: Callable[[VesselState], float],
 ) -> VesselState:
+    """Find the zero of an increasing residual on the connected subcritical branch."""
     speed = subcritical_speed(wall, interior, end)
     initial_residual = residual(interior)
     require_finite(boundary_residual=initial_residual)
@@ -120,8 +121,6 @@ def solve_boundary_state(
             return None
         return state, value
 
-    # On this branch the inlet residual derivative is u+c, and the outlet
-    # residual derivative is dP/dA - impedance*(u-c). Both are positive.
     state = _bisect_boundary_residual(interior, initial_residual, sample)
     if state is None or not abs(state.velocity) < wall.wave_speed(state.area):
         msg = f'{end.value} condition has no solution on the connected subcritical branch'

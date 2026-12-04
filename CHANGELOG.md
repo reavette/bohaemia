@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.3](https://github.com/reavette/bohaemia/releases/tag/v0.0.3) (2026-12-04)
+
+### Viscoelastic walls and ventricular inflow
+
+- Estimate strain stiffening from vessel diameter and model Kelvin–Voigt wall viscosity. ([#77](https://github.com/reavette/bohaemia/pull/77), [#78](https://github.com/reavette/bohaemia/pull/78))
+- Model the left ventricle as a lumped chamber, couple its valves to lumped and distributed arterial loads, and verify coupled cardiac waveforms. ([#79](https://github.com/reavette/bohaemia/pull/79), [#80](https://github.com/reavette/bohaemia/pull/80), [#81](https://github.com/reavette/bohaemia/pull/81), [#82](https://github.com/reavette/bohaemia/pull/82))
+
 ## [0.0.2](https://github.com/reavette/bohaemia/releases/tag/v0.0.2) (2026-12-04)
 
 ### Arterial networks

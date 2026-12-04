@@ -18,7 +18,7 @@ task check
 
 Run `task lint` for Ruff, `task typecheck` for ty and `task test` for
 pytest. The test tasks and CI use pytest-xdist with up to four workers. Use
-`uv run --locked pytest -n 0` for a serial run. Use `task format` to apply
+`task test -- -n 0` for a serial run. Use `task format` to apply
 formatting. Run `task docs:build` to render the site with strict validation.
 Run `task docs:serve` to preview the site at [localhost:8001](http://localhost:8001).
 
@@ -32,6 +32,7 @@ repository contains them.
 ### Python package layout
 
 - `bohaemia.vessel` contains vessel state, wall laws, fluid friction and characteristic relations.
+- `bohaemia.heart` contains lumped chambers, valves and their coupling to an arterial load.
 - `bohaemia.discretisation` contains grids, finite-volume fluxes and time integration for a single vessel.
 - `bohaemia.boundary_conditions` contains prescribed inflow, terminal loads and junctions.
 - `bohaemia.network` assembles vessels and boundary nodes and advances them on a shared time grid.

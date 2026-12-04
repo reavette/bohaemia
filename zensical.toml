@@ -16,6 +16,7 @@ nav = [
         { "Ventricular inflow" = "ventricular-inflow.md" },
         { "Windkessel outlet" = "windkessel.md" },
         { "Arterial bifurcations" = "bifurcations.md" },
+        { "Cardiac waveform benchmark" = "cardiac-benchmark.md" },
     ] },
     { "References" = "references.md" },
 ]

@@ -133,9 +133,8 @@ every α. The quadratic terms coincide at α = 0.5
 The empirical estimate uses the full reference lumen diameter
 <var>D</var><sub>d</sub> = 2√(<var>A</var><sub>d</sub>/π)
 ([Reavette et al., 2020, Eq. 10](references.md#reavette-2020)).
-At each reference location it sets a fixed material parameter for
-subsequent distension.
-A directly specified α can also be used in [Eq. (1)](#eq-wall-elastic-pressure).
+The coefficient 0.4 cm is 0.004 m in SI units. At each reference location
+the estimate sets a fixed material parameter for subsequent distension.
 
 <div class="docs-equation">
   <div class="equation-row" id="eq-wall-alpha-estimate">
@@ -152,6 +151,86 @@ aorta and 0.114 cm² for the right radial artery give diameters of 3.030 cm
 and 0.381 cm, respectively. Substitution gives α ≈ 0.632 and 1.550. These
 estimates use the published inlet geometry
 ([Reavette et al., 2020, Table 1](references.md#reavette-2020)).
+
+With the same reference pressure, wave speed and density, these two
+elastic curves share a tangent at <var>D</var>/<var>D</var><sub>d</sub> = 1.
+At <var>D</var>/<var>D</var><sub>d</sub> = 1.18, the pressure rise in units
+of ρ<var>c</var><sub>d</sub>² is 0.371 for the aortic estimate and 0.464
+for the radial estimate.
+
+`estimate_strain_stiffening` in `bohaemia.vessel` accepts the reference
+diameter in metres and returns the dimensionless α. Pass the result as
+`alpha` when constructing `ExponentialWaveSpeedWallLaw`. A prescribed
+α can be supplied through the same argument.
+
+## Numerical wall viscosity
+
+Substituting continuity into [Eq. (3)](#eq-wall-viscous-pressure) gives
+<var>P</var><sub>v</sub> = −Γ(∂<var>Q</var>/∂<var>x</var>)/√<var>A</var>.
+The viscous pressure gradient contributes the following term to the flow
+equation.
+
+<div class="docs-equation">
+  <div class="equation-row" id="eq-wall-momentum-diffusion">
+    <math display="block">
+      <msub><mrow><mo>(</mo><mfrac><mrow><mo>∂</mo><mi>Q</mi></mrow><mrow><mo>∂</mo><mi>t</mi></mrow></mfrac><mo>)</mo></mrow><mi mathvariant="normal">v</mi></msub><mo>=</mo>
+      <mfrac><mi>A</mi><mi>ρ</mi></mfrac><mfrac><mo>∂</mo><mrow><mo>∂</mo><mi>x</mi></mrow></mfrac>
+      <mo>(</mo><mfrac><mi>Γ</mi><msqrt><mi>A</mi></msqrt></mfrac><mfrac><mrow><mo>∂</mo><mi>Q</mi></mrow><mrow><mo>∂</mo><mi>x</mi></mrow></mfrac><mo>)</mo>
+    </math>
+    <a class="equation-label" href="#eq-wall-momentum-diffusion" aria-label="Equation 9">(9)</a>
+  </div>
+</div>
+
+Each step advances the elastic finite-volume equations and applies any fluid
+friction before solving [Eq. (9)](#eq-wall-momentum-diffusion). The viscous
+substep freezes the updated area and uses backward Euler for flow. An interior
+face uses the centred flow gradient and the harmonic mean of Γ/√<var>A</var>
+in its adjacent cells. The resulting tridiagonal system dissipates discrete
+kinetic energy. The full update is first-order in time, and the elastic
+transport CFL condition sets the timestep. The implicit diffusion substep
+is stable for any positive step at fixed area.
+
+At an inlet, junction or terminal, each attached vessel has zero viscous
+pressure at its end face. This is a homogeneous Neumann condition on flow
+where Γ is positive. The hyperbolic step uses elastic characteristic and
+pressure relations, and the viscous step acts within each vessel. Wang et al.
+use the same type of homogeneous boundary condition in their parabolic
+subproblem ([Wang et al., 2015, section 3.6](references.md#wang-et-al-2015)).
+
+Set `gamma` in Pa·s/m on `ExponentialWaveSpeedWallLaw` to enable the viscous
+step in either solver. `pressure(area)` returns the elastic pressure and
+`viscous_pressure(area, area_rate=...)` returns the pressure contribution
+from a specified area rate. Γ = 0 recovers the elastic trajectory exactly.
+
+### Harmonic verification
+
+The verification starts with a cosine flow mode of wavenumber
+<var>k</var> = π/<var>L</var> and uniform reference area. The endpoints have
+zero elastic pressure perturbation and zero flow gradient. In the linear
+limit, the viscosity gives the mode decay rate
+<var>b</var> = Γ√<var>A</var><sub>d</sub><var>k</var>²/(2ρ) and angular
+frequency <var>ω</var><sub>Γ</sub> = √[(<var>c</var><sub>d</sub><var>k</var>)² − <var>b</var>²].
+The complex modal amplitudes <var>z</var><sub>Γ</sub> and
+<var>z</var><sub>0</sub> are recovered from the area and flow projections in
+the viscous run and a matched elastic control.
+
+<div class="docs-equation">
+  <div class="equation-row" id="eq-wall-harmonic-transfer">
+    <math display="block">
+      <mo>|</mo><mfrac><msub><mi>z</mi><mi>Γ</mi></msub><msub><mi>z</mi><mn>0</mn></msub></mfrac><mo>|</mo><mo>=</mo><mi>exp</mi><mo stretchy="false">(</mo><mo>−</mo><mi>b</mi><mi>t</mi><mo stretchy="false">)</mo><mo>,</mo><mspace width="1em"/>
+      <mi>arg</mi><mo>(</mo><mfrac><msub><mi>z</mi><mi>Γ</mi></msub><msub><mi>z</mi><mn>0</mn></msub></mfrac><mo>)</mo><mo>=</mo>
+      <mo stretchy="false">(</mo><msub><mi>ω</mi><mi>Γ</mi></msub><mo>−</mo><msub><mi>ω</mi><mn>0</mn></msub><mo stretchy="false">)</mo><mi>t</mi>
+    </math>
+    <a class="equation-label" href="#eq-wall-harmonic-transfer" aria-label="Equation 10">(10)</a>
+  </div>
+</div>
+
+The verification tube is 0.3 m long with a reference radius of 0.01 m,
+reference wave speed of 6 m/s and density of 1060 kg/m³. At Γ = 2 × 10<sup>4</sup>
+Pa·s/m, the predicted amplitude ratio at 0.09 s is 0.192 and the phase shift
+relative to the elastic control is −0.246 rad. The errors decrease from
+32 to 64 to 128 cells. The finest-grid tolerances are 0.02 for the amplitude
+ratio and 0.02 rad for the phase shift, at both α = 0.5 and α = 1.5.
 
 ## Pressure–diameter experiment
 
