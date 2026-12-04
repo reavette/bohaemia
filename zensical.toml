@@ -26,6 +26,12 @@ nav = [
             { "Arterial bifurcations" = "bifurcations.md" },
             { "Windkessel outlet" = "windkessel.md" },
         ] },
+        { "Numerical methods" = [
+            { "Finite-volume transport" = "finite-volume.md" },
+            { "Taper, friction and wall viscosity" = "numerical-sources.md" },
+            { "Time integration and stability" = "time-integration.md" },
+            { "Network coupling" = "network-coupling.md" },
+        ] },
         { "ADAN56 benchmark" = "adan56.md" },
         { "Cardiac waveform benchmark" = "cardiac-benchmark.md" },
     ] },

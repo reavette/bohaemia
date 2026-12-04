@@ -22,6 +22,15 @@ Network models use [prescribed flow](inlet-flow.md) or a
 junctions. A [Windkessel](windkessel.md) represents distal resistance and
 compliance at a terminal outlet.
 
+## Numerical methods
+
+[Finite-volume transport](finite-volume.md) introduces conserved cell
+averages and face fluxes. [Taper, friction and wall viscosity](numerical-sources.md)
+describes the source discretisations. [Time integration and stability](time-integration.md)
+explains stage updates and step selection, while
+[network coupling](network-coupling.md) follows the exchange of
+information between vessels and their boundary models.
+
 ## Benchmark cases
 
 [ADAN56](adan56.md) compares pressure and flow in an arterial network against
