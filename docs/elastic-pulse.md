@@ -460,54 +460,10 @@ increments to separate forward and backward wave activity.
 
 ## Numerical verification
 
-The Python finite-volume solver starts from rest with α = 0.5 and Γ = 0.
-The inlet prescribes only the forward characteristic and retains the
-outgoing characteristic from the first cell. This admits the 600 Pa incident
-pulse and lets the reflected wave leave through the inlet. The
-[reference fixture](assets/pulse-reference.json) records the model inputs,
-probe location, linear expectations and verification tolerances.
-
-The time series at <var>x</var>/<var>L</var> = 0.60 uses linear interpolation
-of area and flow between adjacent cell centres. The outlet series uses the
-reconstructed boundary state. The pressure separation uses the reference
-impedance from [Eq. (19)](#eq-tube-impedance). Each extremum is measured within
-15 ms of its expected peak. Subtracting the 10 ms inlet peak time estimates
-the travel time without depending on a threshold for first arrival.
-
-With 320 cells and a target Courant number of 0.5, the one-way transit to the
-outlet is about 49.14 ms, against the linear value of 50 ms. The incident peak
-at the probe is 571.8 Pa, compared with the 600 Pa input. Half, matched and
-double outlet impedance give reflected probe peaks of −173.6, +3.2 and
-+180.6 Pa, respectively. The corresponding linear predictions are −200, 0
-and +200 Pa. Across all runs, the largest discrepancy between the change in
-vessel volume and the integrated boundary fluxes is 2.29 × 10<sup>−19</sup> m³.
+The [pulse verification case](verification-cases.md#pulse-transit-and-reflection)
+reports transit time, probe peaks and conservation for this configuration.
 
 ### Spatial and temporal refinement
 
-The following runs use double outlet impedance. The spatial sweep holds the
-target Courant number at 0.5. The temporal sweep holds the grid at 80 cells.
-
-| Cells | Target Courant number | Largest step (ms) | Incident peak at probe (Pa) | Reflected peak at probe (Pa) |
-| ---: | ---: | ---: | ---: | ---: |
-| 40 | 0.500 | 0.6250 | 420.18 | +107.07 |
-| 80 | 0.500 | 0.3125 | 492.65 | +135.88 |
-| 160 | 0.500 | 0.1562 | 542.49 | +161.78 |
-| 320 | 0.500 | 0.0781 | 571.78 | +180.59 |
-| 80 | 0.250 | 0.1562 | 454.10 | +119.39 |
-| 80 | 0.125 | 0.0781 | 437.65 | +113.06 |
-
-The first-order Rusanov flux reduces to upwinding for each characteristic
-linearised about rest. The leading numerical diffusion scales with cell
-width and with one minus the Courant number
-([LeVeque, 2002, section 8.6](references.md#leveque-2002)). Refining the grid at
-fixed Courant number reduces peak attenuation. At 80 cells, reducing the
-time step increases the diffusion of the fully discrete scheme. The two
-runs with a maximum step of 0.0781 ms show the effect of spatial resolution
-at the same maximum time step.
-
-Running the verification tests in a single process displays the peak times,
-amplitudes and volume balance for every run.
-
-```sh
-task test -- -n 0 -q -s tests/test_pulse_reference.py
-```
+See the [pulse refinement results](verification-cases.md#spatial-and-temporal-refinement)
+for the effects of cell width and timestep on peak attenuation.

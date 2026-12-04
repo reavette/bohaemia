@@ -12,7 +12,7 @@ From the repository root, install the locked dependencies and run the case.
 
 ```sh
 task install
-task case:run -- examples/prescribed-flow.json --output build/prescribed-flow.json --sample-intervals 24
+task case:run -- examples/prescribed-flow.json --output prescribed-flow-results.json --sample-intervals 24
 ```
 
 The command reports the output path and sample count. The JSON contains

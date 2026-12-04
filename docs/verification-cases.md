@@ -1,0 +1,190 @@
+# Analytical and manufactured checks
+
+## Pulse transit and reflection
+
+The Python finite-volume solver starts from rest with α = 0.5 and Γ = 0.
+The inlet prescribes only the forward characteristic and retains the
+outgoing characteristic from the first cell. This admits the 600 Pa incident
+pulse and lets the reflected wave leave through the inlet. The
+[reference fixture](assets/pulse-reference.json) records the model inputs,
+probe location, linear expectations and verification tolerances.
+
+The time series at <var>x</var>/<var>L</var> = 0.60 uses linear interpolation
+of area and flow between adjacent cell centres. The outlet series uses the
+reconstructed boundary state. The pressure separation uses the
+[reference impedance](elastic-pulse.md#eq-tube-impedance). Each extremum is measured within
+15 ms of its expected peak. Subtracting the 10 ms inlet peak time estimates
+the travel time without depending on a threshold for first arrival.
+
+With 320 cells and a target Courant number of 0.5, the one-way transit to the
+outlet is about 49.14 ms, against the linear value of 50 ms. The incident peak
+at the probe is 571.8 Pa, compared with the 600 Pa input. Half, matched and
+double outlet impedance give reflected probe peaks of −173.6, +3.2 and
++180.6 Pa, respectively. The corresponding linear predictions are −200, 0
+and +200 Pa. Across all runs, the largest discrepancy between the change in
+vessel volume and the integrated boundary fluxes is 2.29 × 10<sup>−19</sup> m³.
+
+### Spatial and temporal refinement
+
+The following runs use double outlet impedance. The spatial sweep holds the
+target Courant number at 0.5. The temporal sweep holds the grid at 80 cells.
+
+| Cells | Target Courant number | Largest step (ms) | Incident peak at probe (Pa) | Reflected peak at probe (Pa) |
+| ---: | ---: | ---: | ---: | ---: |
+| 40 | 0.500 | 0.6250 | 420.18 | +107.07 |
+| 80 | 0.500 | 0.3125 | 492.65 | +135.88 |
+| 160 | 0.500 | 0.1562 | 542.49 | +161.78 |
+| 320 | 0.500 | 0.0781 | 571.78 | +180.59 |
+| 80 | 0.250 | 0.1562 | 454.10 | +119.39 |
+| 80 | 0.125 | 0.0781 | 437.65 | +113.06 |
+
+The first-order Rusanov flux reduces to upwinding for each characteristic
+linearised about rest. The leading numerical diffusion scales with cell
+width and with one minus the Courant number
+([LeVeque, 2002, section 8.6](references.md#leveque-2002)). Refining the grid at
+fixed Courant number reduces peak attenuation. At 80 cells, reducing the
+time step increases the diffusion of the fully discrete scheme. The two
+runs with a maximum step of 0.0781 ms show the effect of spatial resolution
+at the same maximum time step.
+
+## Tapered equilibrium and smooth transport
+
+The third-order equilibrium check starts with zero flow in a tapered vessel
+at 10 or 14 kPa and couples it to a Windkessel. Both the square-root and
+exponential wall laws preserve the cell areas and the imposed pressure
+at the probes to floating-point accuracy. A separate smooth travelling-wave
+test and a manufactured area profile check third-order spatial convergence
+in uniform and tapered vessels.
+
+## Wall viscosity
+
+The verification tube is 0.3 m long with a reference radius of 0.01 m,
+reference wave speed of 6 m/s and density of 1060 kg/m³. At Γ = 2 × 10<sup>4</sup>
+Pa·s/m, the predicted amplitude ratio at 0.09 s is 0.192 and the phase shift
+relative to the elastic control is −0.246 rad. The errors decrease from
+32 to 64 to 128 cells. The finest-grid tolerances are 0.02 for the amplitude
+ratio and 0.02 rad for the phase shift, at both α = 0.5 and α = 1.5.
+
+This test uses the [linear harmonic prediction](viscoelastic-wall.md#eq-wall-harmonic-transfer).
+Manufactured checks also compare the third-order diffusion rates in uniform
+and tapered vessels with the cell integrals of a smooth reference solution.
+The discrete energy balance near nonzero steady flow remains under
+investigation. [Issue #92](https://github.com/reavette/bohaemia/issues/92#issuecomment-7388979829)
+
+## Wave intensity
+
+The cases use ρ = 1,060 kg/m³, <var>c</var> = 6 m/s and
+<var>D</var> = 0.020 m. The increments refer to one common sampling interval
+of 5 ms. Both cases use Δ<var>P</var> = 636 Pa. The local elastic relation
+then gives Δ<var>D</var> ≈ 0.000166667 m.
+
+A forward compression has Δ<var>U</var> = +0.10 m/s. It gives forward
+pressure-based intensity +63.6 W/m² and forward diameter-based intensity
+approximately +1.66667 × 10⁻⁵ m²/s. Both backward components are zero.
+
+A backward compression has Δ<var>U</var> = −0.10 m/s. It gives backward
+pressure-based intensity −63.6 W/m² and backward diameter-based intensity
+approximately −1.66667 × 10⁻⁵ m²/s. Both forward components are zero.
+
+## Fixed-volume chamber
+
+The Python model evaluates pressure and the local pressure–volume slope
+at any specified time and volume. `DoubleHillActivation` repeats the beat
+with period <var>T</var>. For continuity across the beat boundary, the
+implementation subtracts the end-of-beat value of the falling Hill factor
+from that factor before multiplication and normalisation. The corrected
+product starts and ends at zero and reaches one at its normalised peak.
+
+The baseline uses the high-contractility chamber parameters of
+Pagoulatou et al. and the human activation shape factors of Stergiopulos
+et al. The heart rate is 70 beats per minute and the fixed reference volume
+is 97 mL. The example converts the published values to SI.
+([Pagoulatou et al., 2021, Table 1](references.md#pagoulatou-et-al-2021) ·
+[Stergiopulos et al., 1996, Table 1](references.md#stergiopulos-et-al-1996)).
+
+```python
+from bohaemia.heart import DoubleHillActivation, LeftVentricle
+
+period = 60 / 70
+pa_per_mmhg = 133.322
+m3_per_ml = 1e-6
+
+activation = DoubleHillActivation(
+    period=period,
+    rise_time=0.303 * period,
+    decay_time=0.508 * period,
+    rise_exponent=1.32,
+    decay_exponent=21.9,
+)
+ventricle = LeftVentricle(
+    activation=activation,
+    end_systolic_elastance=3.0 * pa_per_mmhg / m3_per_ml,
+    dead_volume=-2.0 * m3_per_ml,
+    passive_pressure_scale=2.3 * pa_per_mmhg,
+    passive_stiffness=0.013 / m3_per_ml,
+)
+reference_volume = 97 * m3_per_ml
+diastolic_pressure = ventricle.pressure(0.0, reference_volume)
+peak_pressure = ventricle.pressure(activation.peak_time, reference_volume)
+```
+
+At fixed volume the chamber starts at approximately 8.12 mmHg, reaches
+297 mmHg at peak activation near 0.367 s and returns to the initial
+pressure. Holding volume fixed tests the constitutive law under
+isovolumic conditions. Increasing the activation decay time delays
+relaxation and preserves the passive pressure–volume curve.
+
+## Lumped heart and load
+
+The first-order verification uses the fixed-volume check’s chamber parameters, with
+an initial volume of 97 mL and initial capacitor pressure of 10,000 Pa.
+Both valves start sealed at zero flow. The filling pressure is 1,600 Pa
+and the distal pressure is 0 Pa, all relative to a common datum. The load
+has proximal resistance 5.3 × 10<sup>6</sup> Pa·s/m³, distal resistance
+1.57 × 10<sup>8</sup> Pa·s/m³ and compliance 6.6 × 10<sup>−9</sup> m³/Pa.
+The ideal valve resistances are both 3 × 10<sup>6</sup> Pa·s/m³. The dynamic
+valves use sealed areas of zero, maximum mitral and aortic areas of
+5.0 and 3.5 cm², effective lengths of 0.01 m, density 1,060 kg/m³ and
+opening and closure coefficients of 0.12 Pa⁻¹·s⁻¹.
+
+The ideal valves give constant volume whenever both valves are closed.
+At a 2 ms timestep, the net mitral and aortic volumes agree within
+0.01 mL in both models by beat 20. The dynamic valve transfers about
+80.67 mL per beat at that point and the ideal valve about 73.56 mL.
+
+Opening and closure times for the dynamic valves are measured at the
+upward and downward crossings of ζ = 0.5. On the 0.25 ms reference
+grid, the first-beat aortic crossings are approximately 70.54 and
+404.75 ms and the mitral crossings are 511.22 and 777.18 ms. The timing
+errors decrease at 4, 2 and 1 ms timesteps, with all crossings within
+2 ms of the reference at the finest of those three steps.
+
+## Coupled root
+
+In the single-tube reflection case, the reference tube is 0.3 m long
+with an elastic wave speed of 6 m/s. Doubling the matched terminal
+impedance produces a positive returning pressure wave. With the same
+chamber and filling parameters, its effect at the inlet is detected
+about 92 ms after ejection onset, within 25 ms of the 100 ms linear
+round-trip time. The additional returning pressure reduces the ejection
+flow while the aortic valve is open.
+
+A separate run with a Windkessel terminal replays the coupled aortic
+flow through a prescribed inlet using the original step-start times.
+Both runs start with the same arterial and capacitor states. The three
+arterial probes agree to within 10<sup>−5</sup> Pa and 10<sup>−9</sup>
+m/s, and the time grids agree to within 10<sup>−12</sup> s. These
+tolerances apply to replay on the original times with the flow held
+constant over each step.
+
+## Valve timing and volume conservation
+
+A manufactured mitral pressure crossing checks opening at 0 or 20 ms and
+closure at 40 ms across several output cadences. Prescribed-flow and
+ventricular cases check the arterial, chamber, Windkessel and whole-network
+volume budgets in each order using accepted fluxes. Separate inlet, outlet
+and junction tests cover the component boundary relations.
+
+```sh
+task test -- tests/test_pulse_reference.py tests/test_third_order.py tests/test_wall_viscosity.py tests/test_left_ventricle.py tests/test_lumped_heart.py tests/test_ventricular_inlet.py tests/test_high_order_coupling.py tests/test_case_results.py tests/test_junctions.py tests/test_windkessel.py
+```

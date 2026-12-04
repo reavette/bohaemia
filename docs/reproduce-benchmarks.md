@@ -22,27 +22,38 @@ task case:run -- build/adan56-lower-cfl.json --output build/adan56-lower-cfl-res
 task benchmark:adan56 -- compare build/adan56-coarse-results.json build/adan56-fine-results.json build/adan56-lower-cfl-results.json build/adan56-verification.json
 ```
 
-The benchmark generator defaults to BoHaemia’s
-[third-order integrator](network-cases.md#integration-order). It uses at
-least three cells per computational segment for the quadratic
-reconstruction. The original verification fixture contains the
-first-order runs.
+### Third-order comparison
+
+Generate the cases at the stated maximum widths and CFL values. The
+[third-order reconstruction](finite-volume.md#face-reconstruction) uses
+at least three cells per segment.
 
 ```sh
-task benchmark:adan56 -- case build/adan56-third-order.json
-task case:run -- build/adan56-third-order.json --output build/adan56-third-order-results.json --sample-intervals 1600
+task benchmark:adan56 -- case build/adan56-order-comparison/coarse.json --maximum-cell-width-m 0.02 --cfl 0.8 --accuracy-order 3
+task benchmark:adan56 -- case build/adan56-order-comparison/fine.json --maximum-cell-width-m 0.01 --cfl 0.8 --accuracy-order 3
+task benchmark:adan56 -- case build/adan56-order-comparison/fine-low.json --maximum-cell-width-m 0.01 --cfl 0.4 --accuracy-order 3
 ```
 
-For a refinement comparison, use 20 and 10 mm maximum cell widths at
-CFL 0.8, repeat the 10 mm case at CFL 0.4, and duplicate the 10 mm case at
-CFL 0.8 with `simulation.accuracy_order` set to `1`. Each case runs eight
-beats with 1,600 output intervals. The shared cell counts in the last case
-control for the finer subdivision of short vessels used by third order.
-The comparison reports the final beat at all 12 probes together with
-cycle-to-cycle, spatial and timestep differences.
+Save a copy of `fine.json` as `first.json` and set
+`simulation.accuracy_order` to `1` in that copy. This gives the same cell
+counts for the order comparison. Run eight beats with 1,600 intervals in
+each case, then compare the final beat at all 12 probes.
 
 ```sh
+task case:run -- build/adan56-order-comparison/coarse.json --output build/adan56-order-comparison/coarse-results.json --sample-intervals 1600
+task case:run -- build/adan56-order-comparison/fine.json --output build/adan56-order-comparison/fine-results.json --sample-intervals 1600
+task case:run -- build/adan56-order-comparison/fine-low.json --output build/adan56-order-comparison/fine-low-results.json --sample-intervals 1600
+task case:run -- build/adan56-order-comparison/first.json --output build/adan56-order-comparison/first-results.json --sample-intervals 1600
 task benchmark:adan56 -- compare-orders build/adan56-order-comparison/coarse-results.json build/adan56-order-comparison/fine-results.json build/adan56-order-comparison/fine-low-results.json build/adan56-order-comparison/first-results.json build/adan56-order-comparison/comparison.json
+```
+
+To run the 5 mm configuration from the [mesh study](adan56.md#historical-mesh-refinement),
+specify its maximum cell width, solver order, CFL and duration explicitly.
+For historical reproduction, use the solver revision cited in that study.
+
+```sh
+task benchmark:adan56 -- case build/adan56-5mm.json --maximum-cell-width-m 0.005 --accuracy-order 3 --cfl 0.8 --duration-s 8
+task case:run -- build/adan56-5mm.json --output build/adan56-5mm-results.json --sample-intervals 1600
 ```
 
 The `reference` subcommand regenerates the FVM fixture from

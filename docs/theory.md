@@ -31,11 +31,11 @@ explains stage updates and step selection, while
 [network coupling](network-coupling.md) follows the exchange of
 information between vessels and their boundary models.
 
-## Benchmark cases
+## Verification and benchmarks
 
-[ADAN56](adan56.md) compares pressure and flow in an arterial network against
-published finite-volume traces. The [coupled cardiac case](cardiac-benchmark.md)
-examines ventricular pressure–volume loops and proximal aortic waveforms.
+The [evidence overview](verification.md) brings together analytical and
+manufactured checks, comparisons with published waveforms, and reference
+fixtures for regression.
 
 The [solver documentation](solver.md) describes case files, Task commands
 and recorded outputs.

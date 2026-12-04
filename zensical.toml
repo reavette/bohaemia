@@ -32,8 +32,12 @@ nav = [
             { "Time integration and stability" = "time-integration.md" },
             { "Network coupling" = "network-coupling.md" },
         ] },
-        { "ADAN56 benchmark" = "adan56.md" },
-        { "Cardiac waveform benchmark" = "cardiac-benchmark.md" },
+        { "Verification and benchmarks" = [
+            { "Evidence overview" = "verification.md" },
+            { "Analytical and manufactured checks" = "verification-cases.md" },
+            { "ADAN56 benchmark" = "adan56.md" },
+            { "Cardiac waveform benchmark" = "cardiac-benchmark.md" },
+        ] },
     ] },
     { "References" = "references.md" },
 ]
