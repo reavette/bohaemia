@@ -93,8 +93,8 @@ tasks:
     desc: Render the elastic pulse film and its poster
     cmds:
       - >-
-        uv run --locked --only-group docs-media
-        manim render --disable_caching --renderer cairo --media_dir build/pulse
+        uv run --locked --no-default-groups --group docs-media
+        python -m manim render --disable_caching --renderer cairo --media_dir build/pulse
         --resolution 1200,676 --fps 24 -o elastic-pulse
         tools/render_pulse.py ElasticPulse
       - >-

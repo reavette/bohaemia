@@ -11,7 +11,7 @@ from math import fsum, pi, sqrt
 from pathlib import Path
 from statistics import mean
 from sys import stdout
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from bohaemia.boundary_conditions import (
     VentricularInlet,
@@ -19,13 +19,17 @@ from bohaemia.boundary_conditions import (
     WindkesselOutlet,
     prescribed_inlet_state,
 )
+from bohaemia.case._json import read_document
 from bohaemia.discretisation import ElasticFiniteVolume, UniformGrid
 from bohaemia.heart import DoubleHillActivation, LeftVentricle, MynardValve, ValveState
 from bohaemia.network import ElasticNetworkSolver, NetworkSnapshot, NetworkVessel
 from bohaemia.vessel import ExponentialWaveSpeedWallLaw, VesselState
+from tools._cardiac_inputs import CardiacInputs, CardiacTraces
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
+
+    from tools._cardiac_inputs import Checkpoint, Protocol
 
 ASSETS = Path(__file__).resolve().parents[1] / 'assets'
 MMHG = 133.322
@@ -35,9 +39,14 @@ ARTERY = 'aorta'
 OUTLET = 'outlet'
 
 
-def read_inputs() -> dict[str, Any]:
+def read_inputs() -> CardiacInputs:
     """Read the versioned parameters shared by the benchmark cases."""
-    return json.loads((ASSETS / 'cardiac-benchmark.json').read_text(encoding='utf-8'))
+    return read_document(CardiacInputs, ASSETS / 'cardiac-benchmark.json')
+
+
+def read_reference() -> CardiacTraces:
+    """Read the recorded benchmark runs and restart states."""
+    return read_document(CardiacTraces, ASSETS / 'cardiac-benchmark-traces.json')
 
 
 @dataclass(frozen=True)
@@ -60,62 +69,62 @@ class Benchmark:
         )
 
 
-def make_benchmark(settings: dict[str, Any], name: str, cfl: float) -> Benchmark:
+def make_benchmark(settings: CardiacInputs, name: str, cfl: float) -> Benchmark:
     """Convert the published inputs to SI and build one benchmark case."""
-    case = settings['cases'][name]
-    chamber, activation = settings['ventricle'], settings['activation']
-    arteries, valves = settings['arteries'], settings['valves']
-    period = 60 / settings['heart_rate_bpm']
+    case = settings.cases[name]
+    chamber, activation = settings.ventricle, settings.activation
+    arteries, valves = settings.arteries, settings.valves
+    period = 60 / settings.heart_rate_bpm
 
-    wave_speed = arteries['reference_wave_speed_m_per_s']
-    density = arteries['density_kg_per_m3']
-    impedance = arteries['characteristic_impedance_mmhg_s_per_ml'] * MMHG / ML
-    compliance = arteries['arterial_compliance_ml_per_mmhg'] * ML / MMHG
+    wave_speed = arteries.reference_wave_speed_m_per_s
+    density = arteries.density_kg_per_m3
+    impedance = arteries.characteristic_impedance_mmhg_s_per_ml * MMHG / ML
+    compliance = arteries.arterial_compliance_ml_per_mmhg * ML / MMHG
     area = density * wave_speed / impedance
-    grid = UniformGrid(compliance * impedance * wave_speed, arteries['cells'])
+    grid = UniformGrid(compliance * impedance * wave_speed, arteries.cells)
     wall = ExponentialWaveSpeedWallLaw(
         area,
-        arteries['reference_pressure_pa'],
+        arteries.reference_pressure_pa,
         wave_speed,
         density,
-        alpha=arteries['wall_alpha'],
-        gamma=arteries['wall_gamma_pa_s_per_m'],
+        alpha=arteries.wall_alpha,
+        gamma=arteries.wall_gamma_pa_s_per_m,
     )
     outlet = WindkesselOutlet(
         proximal_resistance=impedance,
-        distal_resistance=arteries['systemic_resistance_mmhg_s_per_ml'] * MMHG / ML - impedance,
-        compliance=arteries['outlet_compliance_ml_per_mmhg'] * ML / MMHG,
-        distal_pressure=arteries['distal_pressure_pa'],
+        distal_resistance=arteries.systemic_resistance_mmhg_s_per_ml * MMHG / ML - impedance,
+        compliance=arteries.outlet_compliance_ml_per_mmhg * ML / MMHG,
+        distal_pressure=arteries.distal_pressure_pa,
     )
     ventricle = LeftVentricle(
         DoubleHillActivation(
             period,
-            activation['rise_fraction'] * period,
-            activation['decay_fraction'] * period,
-            activation['rise_exponent'],
-            activation['decay_exponent'],
+            activation.rise_fraction * period,
+            activation.decay_fraction * period,
+            activation.rise_exponent,
+            activation.decay_exponent,
         ),
-        end_systolic_elastance=case['end_systolic_elastance_mmhg_per_ml'] * MMHG / ML,
-        dead_volume=case['systolic_volume_intercept_ml'] * ML,
-        passive_pressure_scale=chamber['passive_pressure_scale_mmhg'] * MMHG,
-        passive_stiffness=chamber['passive_stiffness_per_ml'] / ML,
+        end_systolic_elastance=case.end_systolic_elastance_mmhg_per_ml * MMHG / ML,
+        dead_volume=case.systolic_volume_intercept_ml * ML,
+        passive_pressure_scale=chamber.passive_pressure_scale_mmhg * MMHG,
+        passive_stiffness=chamber.passive_stiffness_per_ml / ML,
     )
 
     def valve(maximum_area: float) -> MynardValve:
         return MynardValve(
-            valves['minimum_area_m2'],
+            valves.minimum_area_m2,
             maximum_area,
-            valves['effective_length_m'],
+            valves.effective_length_m,
             density,
-            valves['opening_rate_per_pa_s'],
-            valves['closing_rate_per_pa_s'],
+            valves.opening_rate_per_pa_s,
+            valves.closing_rate_per_pa_s,
         )
 
-    atrial_pressure = case['atrial_pressure_pa']
+    atrial_pressure = case.atrial_pressure_pa
     inlet = VentricularInlet(
         ventricle,
-        valve(valves['mitral_maximum_area_m2']),
-        valve(valves['aortic_maximum_area_m2']),
+        valve(valves.mitral_maximum_area_m2),
+        valve(valves.aortic_maximum_area_m2),
         atrial_pressure=lambda _: atrial_pressure,
     )
     solver = ElasticNetworkSolver(
@@ -127,12 +136,12 @@ def make_benchmark(settings: dict[str, Any], name: str, cfl: float) -> Benchmark
         0,
         {ARTERY: (VesselState(area, 0),) * grid.cell_count},
         {OUTLET: wall.reference_pressure},
-        {ROOT: VentricularInletState(case['published']['end_diastolic_volume_ml'] * ML)},
+        {ROOT: VentricularInletState(case.published.end_diastolic_volume_ml * ML)},
     )
     return Benchmark(solver, inlet, wall, period, initial)
 
 
-def encode_state(snapshot: NetworkSnapshot) -> dict[str, Any]:
+def encode_state(snapshot: NetworkSnapshot) -> dict[str, object]:
     """Write a phase-zero restart with every vessel cell and lumped state in SI."""
     return {
         'time_s': 0,
@@ -142,18 +151,18 @@ def encode_state(snapshot: NetworkSnapshot) -> dict[str, Any]:
     }
 
 
-def decode_state(data: dict[str, Any]) -> NetworkSnapshot:
+def decode_state(data: Checkpoint) -> NetworkSnapshot:
     """Read a phase-zero restart in SI."""
-    ventricle = data['ventricle']
+    ventricle = data.ventricle
     return NetworkSnapshot(
-        data['time_s'],
-        {ARTERY: tuple(VesselState(**cell) for cell in data['aorta'])},
-        {OUTLET: data['capacitor_pressure_pa']},
+        data.time_s,
+        {ARTERY: tuple(VesselState(cell.area, cell.flow) for cell in data.aorta)},
+        {OUTLET: data.capacitor_pressure_pa},
         {
             ROOT: VentricularInletState(
-                ventricle['volume'],
-                ValveState(**ventricle['mitral']),
-                ValveState(**ventricle['aortic']),
+                ventricle.volume,
+                ValveState(ventricle.mitral.opening, ventricle.mitral.flow),
+                ValveState(ventricle.aortic.opening, ventricle.aortic.flow),
             )
         },
     )
@@ -202,7 +211,7 @@ class Beat:
 def measure_beat(
     model: Benchmark,
     initial: NetworkSnapshot,
-    protocol: dict[str, Any],
+    protocol: Protocol,
 ) -> Beat:
     """Measure one cycle, using the accepted inlet flow and its conjugate pressure."""
     period = model.period
@@ -241,7 +250,7 @@ def measure_beat(
         'aortic_opening': [state.aortic.opening for state in chambers],
         'mitral_opening': [state.mitral.opening for state in chambers],
     }
-    intervals = protocol['sample_intervals']
+    intervals = protocol.sample_intervals
     phase_grid = [period * i / intervals for i in range(intervals + 1)]
     traces = {
         'time_s': phase_grid,
@@ -265,7 +274,7 @@ def measure_beat(
         intensity.append(((dp + rho_c * du) / (2 * step)) ** 2 / rho_c)
     traces['forward_intensity_w_per_m2_per_s2'] = [intensity[-1], *intensity]
 
-    ejection = _crossings(times, aortic_flow, protocol['ejection_threshold_ml_per_s'] * ML)
+    ejection = _crossings(times, aortic_flow, protocol.ejection_threshold_ml_per_s * ML)
     onset, end = ejection[0], ejection[-1]
     ejection_indices = [i for i, t in enumerate(phase_grid) if onset <= t <= end]
     forward_index = max(ejection_indices, key=traces['forward_pressure_pa'].__getitem__)
@@ -328,16 +337,16 @@ def refinement_errors(beat: Beat, reference: Beat) -> dict[str, float]:
 def main() -> None:
     """Settle and refine both cases, then save the cross-language baseline."""
     settings = read_inputs()
-    protocol = settings['protocol']
+    protocol = settings.protocol
     cases = {}
-    for name in settings['cases']:
+    for name in settings.cases:
         runs = []
-        cfl_values = protocol['cfl']
+        cfl_values = protocol.cfl
         checkpoint = make_benchmark(settings, name, cfl_values[0]).initial_state
         cold_start = encode_state(checkpoint)
         for i, cfl in enumerate(cfl_values):
             model = make_benchmark(settings, name, cfl)
-            beats = protocol['initial_beats'] if i == 0 else protocol['refinement_beats']
+            beats = protocol.initial_beats if i == 0 else protocol.refinement_beats
             checkpoint = deque(model.solve(checkpoint, model.period * beats), maxlen=1)[0]
             beat = measure_beat(model, checkpoint, protocol)
             runs.append(beat)
