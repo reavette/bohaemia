@@ -67,6 +67,10 @@ changes to distinguish forward and backward wave contributions.
 
     Inlet pressure in the presence of a returning wave and an imposed flow.
 
+- [Ventricular inflow](ventricular-inflow.md)
+
+    Chamber activation, valve coupling and the pressure–volume loop.
+
 - [Windkessel outlet](windkessel.md)
 
     The instantaneous pressure drop and subsequent decay in a three-element outlet.

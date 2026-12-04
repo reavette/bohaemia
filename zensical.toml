@@ -11,13 +11,21 @@ nav = [
     ] },
     { "Boundary conditions" = [
         { "Prescribed inlet flow" = "inlet-flow.md" },
+        { "Ventricular inflow" = "ventricular-inflow.md" },
         { "Windkessel outlet" = "windkessel.md" },
         { "Arterial bifurcations" = "bifurcations.md" },
     ] },
     { "References" = "references.md" },
 ]
 extra_css = ["assets/theme.css", "assets/pulse.css"]
-extra_javascript = ["assets/pulse.mjs", "assets/junction.mjs", "assets/inlet.mjs", "assets/wall.mjs", "assets/wave-intensity.mjs"]
+extra_javascript = [
+    "assets/pulse.mjs",
+    "assets/junction.mjs",
+    "assets/inlet.mjs",
+    "assets/wall.mjs",
+    "assets/wave-intensity.mjs",
+    "assets/ventricle.mjs",
+]
 
 [project.theme]
 features = ["navigation.sections", "navigation.expand"]
