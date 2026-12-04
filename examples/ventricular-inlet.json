@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "density_kg_per_m3": 1060,
+  "simulation": {"start_time_s": 0, "end_time_s": 0.8571428571428571, "cfl": 0.6},
+  "vessels": {
+    "aorta": {
+      "inlet": "root",
+      "outlet": "outlet",
+      "length_m": 0.14880000000000002,
+      "cells": 8,
+      "wall": {
+        "reference_area_m2": 0.0011926013711165448,
+        "reference_pressure_pa": 10000,
+        "reference_wave_speed_m_per_s": 6,
+        "alpha": 0.5,
+        "gamma_pa_s_per_m": 0
+      },
+      "initial": {"pressure_pa": 10000, "flow_m3_per_s": 0}
+    }
+  },
+  "nodes": {
+    "root": {
+      "kind": "ventricular_inlet",
+      "atrial_pressure_pa": 1173,
+      "ventricle": {
+        "activation": {
+          "period_s": 0.8571428571428571,
+          "rise_time_s": 0.2597142857142857,
+          "decay_time_s": 0.4354285714285714,
+          "rise_exponent": 1.32,
+          "decay_exponent": 21.9
+        },
+        "end_systolic_elastance_pa_per_m3": 399966000,
+        "systolic_volume_intercept_m3": -0.000002,
+        "passive_pressure_scale_pa": 306.6406,
+        "passive_stiffness_per_m3": 13000
+      },
+      "mitral_valve": {
+        "kind": "mynard",
+        "minimum_area_m2": 0,
+        "maximum_area_m2": 0.0005,
+        "effective_length_m": 0.01,
+        "opening_rate_per_pa_s": 0.12,
+        "closing_rate_per_pa_s": 0.12
+      },
+      "aortic_valve": {
+        "kind": "mynard",
+        "minimum_area_m2": 0,
+        "maximum_area_m2": 0.00035,
+        "effective_length_m": 0.01,
+        "opening_rate_per_pa_s": 0.12,
+        "closing_rate_per_pa_s": 0.12
+      },
+      "initial": {
+        "volume_m3": 0.000097,
+        "mitral": {"opening": 0, "flow_m3_per_s": 0},
+        "aortic": {"opening": 0, "flow_m3_per_s": 0}
+      }
+    },
+    "outlet": {
+      "kind": "windkessel",
+      "proximal_resistance_pa_s_per_m3": 5332880.000000001,
+      "distal_resistance_pa_s_per_m3": 157319960,
+      "compliance_m3_per_pa": 1.9501657640899476e-9,
+      "distal_pressure_pa": 0,
+      "initial_capacitor_pressure_pa": 10000
+    }
+  },
+  "probes": {
+    "root": {"vessel": "aorta", "position_m": 0},
+    "aortic_midpoint": {"vessel": "aorta", "position_m": 0.0744}
+  }
+}

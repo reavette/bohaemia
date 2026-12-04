@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "density_kg_per_m3": 1060,
+  "simulation": {"start_time_s": 0, "end_time_s": 0.12, "cfl": 0.5},
+  "vessels": {
+    "proximal": {
+      "inlet": "inflow",
+      "outlet": "join",
+      "length_m": 0.18,
+      "cells": 12,
+      "wall": {
+        "reference_area_m2": 0.0006,
+        "reference_pressure_pa": 10000,
+        "reference_wave_speed_m_per_s": 6,
+        "alpha": 0.5,
+        "gamma_pa_s_per_m": 0.2
+      },
+      "outlet_wall": {
+        "reference_area_m2": 0.00045,
+        "reference_pressure_pa": 10000,
+        "reference_wave_speed_m_per_s": 6,
+        "alpha": 0.6,
+        "gamma_pa_s_per_m": 0.2
+      },
+      "friction": {"dynamic_viscosity_pa_s": 0.004, "profile_exponent": 9},
+      "initial": {"pressure_pa": 10000, "flow_m3_per_s": 0}
+    },
+    "distal": {
+      "inlet": "join",
+      "outlet": "terminal",
+      "length_m": 0.12,
+      "cells": 8,
+      "wall": {
+        "reference_area_m2": 0.00045,
+        "reference_pressure_pa": 10000,
+        "reference_wave_speed_m_per_s": 6,
+        "alpha": 0.6,
+        "gamma_pa_s_per_m": 0
+      },
+      "initial": {"pressure_pa": 10000, "flow_m3_per_s": 0}
+    }
+  },
+  "nodes": {
+    "inflow": {
+      "kind": "prescribed_flow",
+      "flow_m3_per_s": [[0, 0], [0.02, 0.000025], [0.04, 0], [0.12, 0]]
+    },
+    "join": {"kind": "lossless_junction"},
+    "terminal": {
+      "kind": "terminal_impedance",
+      "impedance_pa_s_per_m3": 14133333.33333333,
+      "reference_pressure_pa": 10000,
+      "reference_flow_m3_per_s": 0
+    }
+  },
+  "probes": {
+    "inlet": {"vessel": "proximal", "position_m": 0},
+    "distal_midpoint": {"vessel": "distal", "position_m": 0.06}
+  }
+}

@@ -36,6 +36,7 @@ repository contains them.
 - `bohaemia.discretisation` contains grids, finite-volume fluxes and time integration for a single vessel.
 - `bohaemia.boundary_conditions` contains prescribed inflow, terminal loads and junctions.
 - `bohaemia.network` assembles vessels and boundary nodes and advances them on a shared time grid.
+- `bohaemia.case` loads versioned JSON network cases.
 
 Import public names from their owning modules. The inlet callable takes time
 in seconds and returns signed volumetric flow in m³/s.
@@ -49,6 +50,17 @@ def inlet_flow(time: float) -> float:
 
 
 inlet = NetworkInlet(flow=inlet_flow)
+```
+
+### Network cases
+
+The examples run a prescribed pulse through a tapered network and a ventricular
+beat coupled to the aorta and a Windkessel outlet. The [case format](docs/network-cases.md)
+defines the units, boundary states and probe locations.
+
+```sh
+task case:run -- examples/prescribed-flow.json
+task case:run -- examples/ventricular-inlet.json
 ```
 
 ### Documentation media

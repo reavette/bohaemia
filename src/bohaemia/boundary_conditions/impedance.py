@@ -8,7 +8,7 @@ from bohaemia.boundary_conditions._subcritical import solve_boundary_state
 from bohaemia.vessel import VesselEnd
 
 if TYPE_CHECKING:
-    from bohaemia.vessel import ExponentialWaveSpeedWallLaw, VesselState
+    from bohaemia.vessel import VesselState, WallLaw
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,12 +34,12 @@ class TerminalImpedance:
             raise ValueError(msg)
 
     @classmethod
-    def matched(cls, wall: ExponentialWaveSpeedWallLaw) -> TerminalImpedance:
+    def matched(cls, wall: WallLaw) -> TerminalImpedance:
         """Match the linear forward-wave impedance at the wall reference state at rest."""
         impedance = wall.density * wall.reference_wave_speed / wall.reference_area
         return cls(impedance, wall.reference_pressure)
 
-    def state(self, wall: ExponentialWaveSpeedWallLaw, interior: VesselState) -> VesselState:
+    def state(self, wall: WallLaw, interior: VesselState) -> VesselState:
         """Solve the outlet state at the specified impedance and fixed W+."""
 
         def residual(state: VesselState) -> float:

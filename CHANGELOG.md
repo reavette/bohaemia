@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.4](https://github.com/reavette/bohaemia/releases/tag/v0.0.4) (2026-12-04)
+
+### Reproducible network cases and ADAN56
+
+- Load versioned network cases, validate case and reference inputs with Pydantic and record synchronised network measurements. ([#83](https://github.com/reavette/bohaemia/pull/83), [#84](https://github.com/reavette/bohaemia/pull/84), [#85](https://github.com/reavette/bohaemia/pull/85), [#86](https://github.com/reavette/bohaemia/pull/86))
+- Add the square-root elastic wall law and compare the reference solver with the published ADAN56 network. ([#87](https://github.com/reavette/bohaemia/pull/87), [#88](https://github.com/reavette/bohaemia/pull/88))
+
 ## [0.0.3](https://github.com/reavette/bohaemia/releases/tag/v0.0.3) (2026-12-04)
 
 ### Viscoelastic walls and ventricular inflow

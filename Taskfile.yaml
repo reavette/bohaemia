@@ -58,6 +58,22 @@ tasks:
     cmds:
       - uv run --locked python -m tools.cardiac_benchmark
 
+  benchmark:adan56:
+    desc: Build an ADAN56 case, extract reference traces or compare ADAN56 runs
+    cmds:
+      - uv run --locked python -m tools.adan56_benchmark {{.CLI_ARGS}}
+
+  case:run:
+    desc: Run a versioned JSON network case
+    cmds:
+      - uv run --locked python -m bohaemia.case {{.CLI_ARGS}}
+
+  case:schema:
+    desc: Print the version 1 network case JSON Schema
+    silent: true
+    cmds:
+      - uv run --locked python -m bohaemia.case --schema
+
   docs:build:
     desc: Build the documentation site and fail on validation warnings
     deps: [docs:stage-assets]
@@ -75,13 +91,18 @@ tasks:
     cmds:
       - cp assets/pulse-reference.json docs/assets/pulse-reference.json
       - cp assets/cardiac-benchmark.json assets/cardiac-benchmark-traces.json docs/assets/
+      - cp examples/prescribed-flow.json docs/assets/prescribed-flow-case.json
+      - cp examples/ventricular-inlet.json docs/assets/ventricular-inlet-case.json
+      - cp examples/adan56.json docs/assets/adan56-case.json
+      - cp assets/adan56/fvm-reference.json docs/assets/adan56-fvm-reference.json
+      - cp assets/adan56/verification.json docs/assets/adan56-verification.json
 
   docs:render:pulse:
     desc: Render the elastic pulse film and its poster
     cmds:
       - >-
-        uv run --locked --only-group docs-media
-        manim render --disable_caching --renderer cairo --media_dir build/pulse
+        uv run --locked --no-default-groups --group docs-media
+        python -m manim render --disable_caching --renderer cairo --media_dir build/pulse
         --resolution 1200,676 --fps 24 -o elastic-pulse
         tools/render_pulse.py ElasticPulse
       - >-

@@ -3,10 +3,8 @@
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 from math import pi, sin, sqrt
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from manim import (
@@ -24,20 +22,18 @@ from manim import (
     linear,
 )
 
+from tools._pulse_inputs import read_pulse_reference
+
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-REFERENCE = json.loads(
-    (Path(__file__).resolve().parents[1] / 'assets/pulse-reference.json').read_text(
-        encoding='utf-8',
-    ),
-)
-TUBE = REFERENCE['tube']
-PULSE_DURATION = REFERENCE['experiment']['pulseDuration']
-TRACER = REFERENCE['experiment']['tracer']
-AMPLITUDE = TUBE['peakPressure'] / (TUBE['density'] * TUBE['waveSpeed'] ** 2)
-LENGTH_MM = TUBE['length'] * 1000
-TRANSIT_MS = LENGTH_MM / TUBE['waveSpeed']
+REFERENCE = read_pulse_reference()
+TUBE = REFERENCE.tube
+PULSE_DURATION = REFERENCE.experiment.pulse_duration
+TRACER = REFERENCE.experiment.tracer
+AMPLITUDE = TUBE.peak_pressure / (TUBE.density * TUBE.wave_speed**2)
+LENGTH_MM = TUBE.length * 1000
+TRANSIT_MS = LENGTH_MM / TUBE.wave_speed
 WALL_SCALE = 40
 
 BACKGROUND = '#101113'
