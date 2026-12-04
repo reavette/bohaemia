@@ -63,6 +63,26 @@ tasks:
     cmds:
       - uv run --locked python -m tools.adan56_benchmark {{.CLI_ARGS}}
 
+  benchmark:adan56:verify:
+    desc: Run the first-order ADAN56 verification recipe and write its comparison
+    cmds:
+      - task: benchmark:adan56
+        vars: {CLI_ARGS: 'study verification build/adan56-verification'}
+
+  benchmark:adan56:orders:
+    desc: Run the matched-mesh ADAN56 order comparison recipe
+    cmds:
+      - task: benchmark:adan56
+        vars: {CLI_ARGS: 'study order-comparison build/adan56-orders'}
+
+  benchmark:adan56:cardiac:
+    desc: Compare ventricular ejection against single-tube and full ADAN56 loads
+    vars:
+      OUTPUT: '{{.OUTPUT | default "build/adan56-cardiac"}}'
+    cmds:
+      - uv run --locked python -u -m tools.adan56_cardiac {{.CLI_ARGS}} --output {{shellQuote .OUTPUT}}
+      - uv run --locked python -m tools.adan56_cardiac_plot {{shellQuote .OUTPUT}}
+
   case:run:
     desc: Run a versioned JSON network case
     cmds:
@@ -96,6 +116,7 @@ tasks:
       - cp examples/adan56.json docs/assets/adan56-case.json
       - cp assets/adan56/fvm-reference.json docs/assets/adan56-fvm-reference.json
       - cp assets/adan56/verification.json docs/assets/adan56-verification.json
+      - cp assets/adan56/recipes.json docs/assets/adan56-recipes.json
 
   docs:render:pulse:
     desc: Render the elastic pulse film and its poster

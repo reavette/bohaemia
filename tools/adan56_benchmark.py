@@ -7,11 +7,16 @@ from bisect import bisect_right
 from hashlib import sha256
 from math import ceil, exp, fsum, isfinite, pi, sqrt
 from pathlib import Path
+from sys import stdout
 from typing import Literal
 from zipfile import ZipFile
 
+from pydantic import Field, PositiveFloat, PositiveInt
+
+from bohaemia.case import load_case
+from bohaemia.case.__main__ import _write_result
 from bohaemia.case._json import StrictDocument, read_document
-from bohaemia.case.results import CaseResult
+from bohaemia.case.results import CaseResult, record_case
 from bohaemia.discretisation._quadratic import QUADRATIC_MIN_CELLS, THIRD_ORDER
 
 SOURCE = Path(__file__).resolve().parents[1] / 'assets' / 'adan56'
@@ -57,6 +62,31 @@ class _PublishedReference(StrictDocument):
     probes: dict[str, _PublishedProbe]
 
 
+class _RunRecipe(StrictDocument):
+    maximum_cell_width_m: PositiveFloat
+    cfl: float = Field(gt=0, le=1)
+    duration_s: PositiveFloat
+    accuracy_order: Literal[1, 3]
+    sample_intervals: PositiveInt
+    mesh_accuracy_order: Literal[1, 3] | None = None
+
+
+class _VerificationRecipe(StrictDocument):
+    coarse: _RunRecipe
+    fine: _RunRecipe
+    lower_cfl: _RunRecipe
+
+
+class _OrderRecipe(_VerificationRecipe):
+    first_order: _RunRecipe
+
+
+class _Recipes(StrictDocument):
+    schema_version: Literal[1]
+    verification: _VerificationRecipe
+    order_comparison: _OrderRecipe
+
+
 def _wall(radius_cm: float) -> dict[str, float | str]:
     thickness_ratio = 0.2802 * exp(-5.053 * radius_cm) + 0.1324 * exp(-0.1114 * radius_cm)
     return {
@@ -83,6 +113,7 @@ def case_document(
     cfl: float,
     duration_s: float,
     accuracy_order: Literal[1, 3] = THIRD_ORDER,
+    mesh_accuracy_order: Literal[1, 3] | None = None,
 ) -> dict[str, object]:
     """Convert the Boileau et al. tables to the version 1 network case format in SI."""
     if not isfinite(maximum_cell_width_m) or maximum_cell_width_m <= 0:
@@ -104,7 +135,7 @@ def case_document(
         length = length_cm * CM_TO_M
         # An odd number of cells puts every published midpoint at a cell centre.
         cells = 2 * ceil((length / maximum_cell_width_m - 1) / 2) + 1
-        if accuracy_order == THIRD_ORDER:
+        if (mesh_accuracy_order or accuracy_order) == THIRD_ORDER:
             cells = max(QUADRATIC_MIN_CELLS, cells)
         vessel: dict[str, object] = {
             'inlet': inlet,
@@ -322,6 +353,47 @@ def compare_orders(
     }
 
 
+def _recipe_case(run: _RunRecipe) -> dict[str, object]:
+    return case_document(
+        maximum_cell_width_m=run.maximum_cell_width_m,
+        cfl=run.cfl,
+        duration_s=run.duration_s,
+        accuracy_order=run.accuracy_order,
+        mesh_accuracy_order=run.mesh_accuracy_order,
+    )
+
+
+def run_study(name: Literal['verification', 'order-comparison'], output: Path) -> None:
+    """Run a registered ADAN56 recipe and save the resolved cases and comparison."""
+    recipes = read_document(_Recipes, SOURCE / 'recipes.json')
+    recipe = recipes.verification if name == 'verification' else recipes.order_comparison
+    runs = {'coarse': recipe.coarse, 'fine': recipe.fine, 'lower_cfl': recipe.lower_cfl}
+    if isinstance(recipe, _OrderRecipe):
+        runs['first_order'] = recipe.first_order
+
+    output.mkdir(exist_ok=True, parents=True)
+    _write_result(output / 'recipe.json', recipe.model_dump_json(indent=2) + '\n')
+    results = {}
+    for role, run in runs.items():
+        case_path = output / f'{role}.json'
+        _write_result(case_path, json.dumps(_recipe_case(run), indent=2, allow_nan=False) + '\n')
+        stdout.write(f'Running {role} for {run.duration_s:g} s\n')
+        stdout.flush()
+        result = record_case(load_case(case_path), sample_intervals=run.sample_intervals)
+        _write_result(output / f'{role}-results.json', result.model_dump_json(indent=2) + '\n')
+        results[role] = result
+
+    coarse, fine, lower = (results[role] for role in ('coarse', 'fine', 'lower_cfl'))
+    report = (
+        compare_orders(coarse, fine, lower, results['first_order'])
+        if isinstance(recipe, _OrderRecipe)
+        else compare(coarse, fine, lower)
+    )
+    path = output / 'comparison.json'
+    _write_result(path, json.dumps(report, indent=2, allow_nan=False) + '\n')
+    stdout.write(f'Wrote {path}\n')
+
+
 def main() -> None:
     """Create case inputs, extract published traces and compare solved outputs."""
     parser = ArgumentParser(description=__doc__)
@@ -346,7 +418,13 @@ def main() -> None:
     orders.add_argument('lower_cfl', type=Path)
     orders.add_argument('first_order', type=Path)
     orders.add_argument('output', type=Path)
+    study = commands.add_parser('study')
+    study.add_argument('name', choices=('verification', 'order-comparison'))
+    study.add_argument('output', type=Path, help='Directory for resolved cases, traces and report')
     arguments = parser.parse_args()
+    if arguments.command == 'study':
+        run_study(arguments.name, arguments.output)
+        return
     if arguments.command == 'reference':
         data = published_reference(arguments.archive)
     elif arguments.command == 'compare':

@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.0.6](https://github.com/reavette/bohaemia/releases/tag/v0.0.6) (2026-12-04)
+
+### Repeatable ADAN56 studies
+
+- Run ADAN56 mesh and reference comparisons from JSON study recipes and compare ventricular inflow with the prescribed-flow case. ([#108](https://github.com/reavette/bohaemia/pull/108), [#109](https://github.com/reavette/bohaemia/pull/109))
+
 ## [0.0.5](https://github.com/reavette/bohaemia/releases/tag/v0.0.5) (2026-12-04)
 
 ### Third-order reference solver
