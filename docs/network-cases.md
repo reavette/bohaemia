@@ -61,8 +61,10 @@ Third-order convergence applies on intervals with smooth solutions.
 The solver steps to tabulated inlet and atrial pressure knots, activation
 cycle boundaries and bracketed valve switches. Use at least three cells
 per vessel for third order. Set `accuracy_order` to `1` for one- or two-cell
-vessels or to reproduce older results. Short vessels, friction and
-Windkessel loads can constrain the timestep.
+vessels or to reproduce older results. In third order, the explicit
+timestep is checked against the reconstructed face wave speeds and
+Gauss-point friction in each Runge–Kutta stage. Windkessel loads can
+further constrain it through their shortest time constant.
 
 ## Vessels and initial states
 

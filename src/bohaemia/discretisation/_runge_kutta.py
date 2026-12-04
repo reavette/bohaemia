@@ -5,8 +5,19 @@ from dataclasses import dataclass
 from math import inf, nextafter, ulp
 from typing import TYPE_CHECKING
 
+from bohaemia.discretisation._stepping import next_time
+
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
+
+
+class ExplicitStepLimitError(ValueError):
+    """A stage requires a shorter step to meet an explicit stability limit."""
+
+    def __init__(self, limit: float) -> None:
+        """Store the limit in seconds so the step controller can retry."""
+        super().__init__(f'explicit stage requires a timestep of at most {limit:g} s')
+        self.limit = limit
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,6 +140,10 @@ def accept_step[R](
         try:
             candidate = attempt(end)
             break
+        except ExplicitStepLimitError as error:
+            # Leave room for the reconstructed speeds to change on the retry.
+            limit = min(error.limit, 0.9 * (end - start))
+            end = next_time(start, end, limit)
         except ValueError:
             reduced = start + (end - start) / 2
             if reduced in (start, end):

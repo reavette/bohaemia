@@ -5,7 +5,7 @@ from itertools import pairwise
 from typing import TYPE_CHECKING
 
 from bohaemia.discretisation._quadratic import THIRD_ORDER, QuadraticFiniteVolume
-from bohaemia.discretisation._runge_kutta import ARK3, SSPRK3, accept_step
+from bohaemia.discretisation._runge_kutta import ARK3, SSPRK3, ExplicitStepLimitError, accept_step
 from bohaemia.discretisation._runge_kutta import step as runge_kutta_step
 from bohaemia.discretisation._stepping import (
     advance_cells,
@@ -83,25 +83,20 @@ class ElasticVesselSolver:
             raise ValueError(msg)
 
         snapshot = VesselSnapshot(start_time, states)
-        max_speed = maximum_signal_speed(self.operator, snapshot.states, snapshot.time)
+        limit = self._timestep_limit(snapshot)
+        if self._quadratic is not None and start_time < end_time:
+            limit = min(limit, self._reconstructed_timestep_limit(snapshot, self._quadratic))
         yield snapshot
 
-        courant_length = self.cfl * self.operator.grid.cell_width
         stops = (start_time, *time_stops, end_time)
         if time_stops and not all(before < after for before, after in pairwise(stops)):
             msg = 'time_stops must be strictly increasing inside the simulation interval'
             raise ValueError(msg)
         for target in stops[1:]:
             while snapshot.time < target:
-                limit = courant_length / max_speed
-                if self._quadratic is not None and self.friction is not None:
-                    smallest = min(snapshot.states, key=lambda state: state.area)
-                    decay = self.friction.decay_rate(smallest, self.operator.density)
-                    if decay:
-                        limit = min(limit, self.cfl / decay)
                 step_time = next_time(snapshot.time, target, limit)
                 if self._quadratic is not None:
-                    snapshot = self._try_third(
+                    snapshot, limit = self._try_third(
                         snapshot, step_time, boundary_fluxes, self._quadratic
                     )
                 else:
@@ -113,8 +108,19 @@ class ElasticVesselSolver:
                         friction=self.friction,
                     )
                     snapshot = VesselSnapshot(step_time, states)
-                max_speed = maximum_signal_speed(self.operator, snapshot.states, snapshot.time)
+                    limit = self._timestep_limit(snapshot)
                 yield snapshot
+
+    def _timestep_limit(self, snapshot: VesselSnapshot) -> float:
+        speed = maximum_signal_speed(self.operator, snapshot.states, snapshot.time)
+        return self.cfl * self.operator.grid.cell_width / speed
+
+    def _reconstructed_timestep_limit(
+        self, snapshot: VesselSnapshot, operator: QuadraticFiniteVolume
+    ) -> float:
+        return operator.explicit_timestep_limit(
+            operator.reconstruct(snapshot.states), self.friction, cfl=self.cfl
+        )
 
     def _try_third(
         self,
@@ -122,7 +128,7 @@ class ElasticVesselSolver:
         end: float,
         boundary: Callable[[VesselSnapshot], BoundaryFluxes],
         operator: QuadraticFiniteVolume,
-    ) -> VesselSnapshot:
+    ) -> tuple[VesselSnapshot, float]:
         return accept_step(
             before.time,
             end,
@@ -136,7 +142,7 @@ class ElasticVesselSolver:
         end: float,
         boundary: Callable[[VesselSnapshot], BoundaryFluxes],
         operator: QuadraticFiniteVolume,
-    ) -> VesselSnapshot:
+    ) -> tuple[VesselSnapshot, float]:
         def predict(
             time: float, rates: Sequence[tuple[float, tuple[ConservedPair, ...]]]
         ) -> VesselSnapshot:
@@ -153,6 +159,9 @@ class ElasticVesselSolver:
                 states, rates = self._diffusion.stage(states, diagonal)
                 stiff = tuple(ConservedPair(0, rate) for rate in rates)
             cells = operator.reconstruct(states)
+            limit = operator.explicit_timestep_limit(cells, self.friction, cfl=self.cfl)
+            if end - before.time > limit:
+                raise ExplicitStepLimitError(limit)
             at_stage = VesselSnapshot(stage.time, states, (cells[0].left, cells[-1].right))
             return operator.residual(cells, boundary(at_stage), self.friction), stiff, None
 
@@ -162,4 +171,7 @@ class ElasticVesselSolver:
             predict,
             evaluate,
         )
-        return after
+        limit = min(
+            self._timestep_limit(after), self._reconstructed_timestep_limit(after, operator)
+        )
+        return after, limit
