@@ -99,28 +99,37 @@ relation between area and velocity through the pressure–area law and
 <var>Q</var> = <var>A</var><var>u</var>. The compliance pressure is a
 state that depends on the preceding flow history.
 
-For example, backward Euler evaluates <var>Q</var> and
-<var>P</var><sub>c</sub> at the new time level. For
-<var>h</var> = Δ<var>t</var>/<var>C</var>, solving
-[Eq. (3)](#eq-rcr-storage) for the new compliance pressure gives the
-following relation.
+The finite-volume network solver holds the outgoing invariant from the
+start of the step fixed and solves for a single outlet flow over the step.
+With this flow held constant, [Eq. (3)](#eq-rcr-storage) integrates
+analytically. The weight <var>w</var> depends on the ratio of the time step
+to the compliance time constant.
 
 <div class="docs-equation">
+  <div class="equation-row" id="eq-rcr-step-weight">
+    <math display="block">
+      <mi>w</mi><mo>=</mo><mn>1</mn><mo>−</mo><mi>exp</mi><mo>[</mo><mo>−</mo><mfrac><mrow><mi mathvariant="normal">Δ</mi><mi>t</mi></mrow><mrow><msub><mi>R</mi><mn>2</mn></msub><mi>C</mi></mrow></mfrac><mo>]</mo>
+    </math>
+    <a class="equation-label" href="#eq-rcr-step-weight" aria-label="Equation 6">(6)</a>
+  </div>
   <div class="equation-row" id="eq-rcr-implicit">
     <math display="block">
       <msubsup><mi>P</mi><mi mathvariant="normal">c</mi><mrow><mi>n</mi><mo>+</mo><mn>1</mn></mrow></msubsup><mo>=</mo>
-      <mfrac>
-        <mrow><msubsup><mi>P</mi><mi mathvariant="normal">c</mi><mi>n</mi></msubsup><mo>+</mo><mi>h</mi><mo>(</mo><msup><mi>Q</mi><mrow><mi>n</mi><mo>+</mo><mn>1</mn></mrow></msup><mo>+</mo><msub><mi>P</mi><mi mathvariant="normal">d</mi></msub><mo>/</mo><msub><mi>R</mi><mn>2</mn></msub><mo>)</mo></mrow>
-        <mrow><mn>1</mn><mo>+</mo><mi>h</mi><mo>/</mo><msub><mi>R</mi><mn>2</mn></msub></mrow>
-      </mfrac>
+      <mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>w</mi><mo stretchy="false">)</mo><msubsup><mi>P</mi><mi mathvariant="normal">c</mi><mi>n</mi></msubsup><mo>+</mo>
+      <mi>w</mi><mo stretchy="false">(</mo><msub><mi>P</mi><mi mathvariant="normal">d</mi></msub><mo>+</mo><msub><mi>R</mi><mn>2</mn></msub><msup><mi>Q</mi><mrow><mi>n</mi><mo>+</mo><mn>1</mn></mrow></msup><mo stretchy="false">)</mo>
     </math>
-    <a class="equation-label" href="#eq-rcr-implicit" aria-label="Equation 6">(6)</a>
+    <a class="equation-label" href="#eq-rcr-implicit" aria-label="Equation 7">(7)</a>
   </div>
 </div>
 
-Substitution into [Eq. (1)](#eq-rcr-drop) gives the outlet pressure
-as a function of the new flow and the previous compliance pressure.
-The characteristic and this relation determine the new boundary state.
+Substituting [Eq. (7)](#eq-rcr-implicit) into [Eq. (1)](#eq-rcr-drop)
+gives an effective outlet resistance of <var>R</var><sub>1</sub> +
+<var>w</var><var>R</var><sub>2</sub>. The outlet and compliance pressures both use the
+new time level. The finite-volume step uses the solved outlet flow as its
+boundary flux, and the compliance receives the same volume over the step.
+The overall coupling is first-order in time. The distal volume equals the
+integral of [Eq. (2)](#eq-rcr-distal-flow) as the compliance pressure changes
+over the step.
 
 ## Prescribed-flow experiment
 
