@@ -12,7 +12,7 @@ from bohaemia.boundary_conditions import NetworkJunction, VentricularInlet, Wind
 from bohaemia.case._json import StrictDocument
 from bohaemia.discretisation import ElasticFiniteVolume
 from bohaemia.discretisation._quadratic import THIRD_ORDER
-from bohaemia.heart.valves import VALVE_EVENT_OPENING_FRACTION, MynardValve, valve_stage
+from bohaemia.heart.valves import VALVE_EVENT_OPENING_FRACTION, MynardValve
 from bohaemia.vessel import VesselEnd
 
 if TYPE_CHECKING:
@@ -267,12 +267,7 @@ class _SampleTime:
         mitral_opening = _lerp(old.mitral.opening, new.mitral.opening, self.weight)
         aortic_opening = _lerp(old.aortic.opening, new.aortic.opening, self.weight)
         if instantaneous:
-            mitral = valve_stage(
-                trace.inlet.mitral_valve,
-                old.mitral,
-                trace.inlet.atrial_pressure(self.time) - isovolumic_pressure,
-                0,
-            ).state
+            mitral = trace.inlet.resolve_mitral(old, self.time, isovolumic_pressure).state
             mitral_flow, mitral_opening = mitral.flow, mitral.opening
             aortic_flow = root.state.flow if root is not None else old.aortic.flow
             aortic_opening = (
@@ -296,15 +291,18 @@ class _SampleTime:
     def outlet(
         self, name: str, vessel: str, solver: ElasticNetworkSolver, *, instantaneous: bool
     ) -> dict[str, float | None]:
-        reference_pressure = _lerp(
-            self.before.capacitor_pressures[name], self.after.capacitor_pressures[name], self.weight
-        )
+        reference_pressure = self.before.capacitor_pressures[name]
         load, pressure = solver.windkessel_state(name, reference_pressure, self.time)
         if instantaneous:
             boundary = self.boundary(vessel, VesselEnd.OUTLET)
             flux = boundary.state.flow if boundary is not None else None
         else:
             flux = self.step.boundary_fluxes[vessel].outlet.area if self.step is not None else None
+            elapsed = self.time - self.before.time
+            if flux is not None and elapsed > 0:
+                pressure = load.advance_pressure(
+                    capacitor_pressure=pressure, flow=flux, timestep=elapsed
+                )
         return {
             'capacitor_pressure_pa': pressure,
             'inflow_m3_per_s': flux,

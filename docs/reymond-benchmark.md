@@ -18,12 +18,24 @@ The Holenstein creep kernel can be represented as a continuous integral over
 relaxation rates. The spectral bounds are the reciprocals of the two published
 time constants.
 
-$$
-K(t) = \frac{\exp(-t/\tau_2) - \exp(-t/\tau_1)}{t}
-     = \int_{1/\tau_2}^{1/\tau_1} \exp(-\lambda t)\,\mathrm{d}\lambda. \tag{1}
-$$
+<div class="docs-equation">
+  <div class="equation-row" id="eq-reymond-creep">
+    <math display="block">
+      <mi>K</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo>
+      <mfrac>
+        <mrow><mi>exp</mi><mo>(</mo><mo>−</mo><mi>t</mi><mo>/</mo><msub><mi>τ</mi><mn>2</mn></msub><mo>)</mo>
+        <mo>−</mo><mi>exp</mi><mo>(</mo><mo>−</mo><mi>t</mi><mo>/</mo><msub><mi>τ</mi><mn>1</mn></msub><mo>)</mo></mrow>
+        <mi>t</mi>
+      </mfrac>
+      <mo>=</mo><msubsup><mo>∫</mo><mrow><mn>1</mn><mo>/</mo><msub><mi>τ</mi><mn>2</mn></msub></mrow>
+      <mrow><mn>1</mn><mo>/</mo><msub><mi>τ</mi><mn>1</mn></msub></mrow></msubsup>
+      <mi>exp</mi><mo>(</mo><mo>−</mo><mi>λ</mi><mi>t</mi><mo>)</mo><mspace width="0.15em"/><mi mathvariant="normal">d</mi><mi>λ</mi><mo>.</mo>
+    </math>
+    <a class="equation-label" href="#eq-reymond-creep" aria-label="Equation 1">(1)</a>
+  </div>
+</div>
 
-Bohaemia evaluates the convolution by Gauss quadrature in $\ln\lambda$ and
+Bohaemia evaluates the convolution by Gauss quadrature in <var>ln λ</var> and
 advances the exponential memory modes at the implicit Runge–Kutta stages.
 The creep contribution is measured from the equilibrium reference area.
 
@@ -54,8 +66,10 @@ The study reports the maximum phase-by-phase change in pressure and flow
 between successive beats. Each station's change is scaled by the largest
 absolute value in the two beats so that a zero crossing in flow remains
 well-defined. Periodicity requires both reported residuals to fall below 1%.
-The sensitivity study compares two maximum cell widths at each coronary
-amplitude. The smallest segments retain at least three cells.
+The study reports maximum-width sensitivity at each coronary amplitude.
+Each vessel retains at least three cells. The mesh report gives the actual
+cell counts, the vessels with unchanged resolution and whether both beats
+reached periodicity.
 
 The numerical comparison retains the original time axes and the plotted units.
 The waveforms in Figures 4 and 5 and the statistics from Tables 4 and 5 remain

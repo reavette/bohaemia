@@ -14,10 +14,10 @@ See [Run the solver](solver.md) for the Task workflow and
 
 ## Units and time
 
-All dimensional values use SI. Pressure is gauge pressure in Pa relative to a
-single, fixed external pressure. Use the same datum for wall reference
-pressures, vessel initial pressures, atrial and ventricular pressures,
-terminal pressures and Windkessel states. Flow is positive along the
+All dimensional values use SI. Luminal, atrial, ventricular and terminal
+pressures use the same gauge datum in Pa. A Reymond wall specifies its
+reference pressure as transmural and its external pressure relative to
+that common gauge datum. Flow is positive along the
 specified vessel orientation, from inlet to outlet. Cardiac flows are
 positive from the atrium to the ventricle and from the ventricle to the aorta.
 
@@ -51,7 +51,8 @@ schemes and the step limits.
 
 A vessel supplies its `inlet` and `outlet` node identifiers, `length_m`,
 positive integer `cells`, `wall` and `initial` state. The finite-volume grid
-has equal cell widths. Both wall laws use the same reference state fields.
+has equal cell widths. The exponential and square-root laws share the
+following reference state fields.
 
 | Field in `wall` | Meaning |
 | --- | --- |
@@ -69,8 +70,8 @@ used in [Boileau et al., Eq. (3)](https://doi.org/10.1002/cnm.2732).
     <math display="block">
       <mi>P</mi><mo>=</mo><msub><mi>P</mi><mn>0</mn></msub><mo>+</mo>
       <mn>2</mn><mi>ρ</mi><msubsup><mi>c</mi><mn>0</mn><mn>2</mn></msubsup>
-      <mo>(</mo><msqrt><mfrac><mi>A</mi><msub><mi>A</mi><mn>0</mn></msub></mfrac></msqrt>
-      <mo>−</mo><mn>1</mn><mo>)</mo>
+      <mrow><mo>(</mo><msqrt><mfrac><mi>A</mi><msub><mi>A</mi><mn>0</mn></msub></mfrac></msqrt>
+      <mo>−</mo><mn>1</mn><mo>)</mo></mrow>
     </math>
     <a class="equation-label" href="#eq-case-square-root" aria-label="Equation 1">(1)</a>
   </div>
@@ -88,6 +89,13 @@ at the inlet to its value in `outlet_wall`. The solver evaluates these
 fields at cell centres and faces. The optional `friction` object supplies
 `dynamic_viscosity_pa_s` and the dimensionless `profile_exponent`.
 
+A `reymond_elastic` or `reymond_viscoelastic` wall specifies
+`reference_area_m2`, transmural `reference_pressure_pa` and
+`reference_distensibility_per_pa`. Optional `external_pressure_pa`
+defaults to zero. A viscoelastic wall requires positive
+`creep_coefficient` and third-order integration. Reymond tapered
+vessels interpolate diameter linearly between their reference areas.
+
 The `initial` field takes one of two forms.
 
 - An object with `pressure_pa` and `flow_m3_per_s` applies constant flow and
@@ -96,7 +104,9 @@ The `initial` field takes one of two forms.
   cell using two-point Gauss quadrature.
 - An array of objects with `area_m2` and `flow_m3_per_s` specifies one state
   per cell, ordered from inlet to outlet. This representation preserves a
-  spatially varying state for a restart or a cross-language comparison.
+  spatially varying arterial state for a cross-language comparison. A
+  [periodic study checkpoint](reproduce-benchmarks.md#reymond-arterial-network)
+  also retains wall history, lumped state and previous-beat forcing data.
 
 ## Boundary nodes
 
@@ -107,6 +117,8 @@ The node’s `kind` determines its fields and where it can connect.
 | `prescribed_flow` | One inlet | `flow_m3_per_s` |
 | `ventricular_inlet` | One inlet | `atrial_pressure_pa`, `ventricle`, `mitral_valve`, `aortic_valve`, `initial` |
 | `lossless_junction` | At least two vessel ends | None |
+| `static_pressure_junction` | At least two vessel ends | None |
+| `reymond_ventricular_inlet` | One inlet | `elastance_pa_per_m3`, `dead_volume_m3`, `filling_pressure_pa`, `filling_resistance_pa_s_per_m3`, `resistance_coefficient_s_per_m3`, `initial_volume_m3` |
 | `terminal_impedance` | One outlet | `impedance_pa_s_per_m3`, `reference_pressure_pa`, `reference_flow_m3_per_s` |
 | `windkessel` | One outlet | `proximal_resistance_pa_s_per_m3`, `distal_resistance_pa_s_per_m3`, `compliance_m3_per_pa`, `distal_pressure_pa`, `initial_capacitor_pressure_pa` |
 
@@ -136,6 +148,11 @@ uses `resistance_pa_s_per_m3`. A `mynard` valve uses `minimum_area_m2`,
 pressure thresholds. The ventricular `initial` object supplies `volume_m3`
 and separate `mitral` and `aortic` state objects. Each state specifies
 `opening` between zero and one and `flow_m3_per_s`.
+
+The [Reymond inlet](reymond-benchmark.md) takes positive periodic
+isovolumic elastance as a signal with equal endpoint values. Its initial
+chamber volume exceeds the dead volume. The static-pressure junction
+balances signed flow at common luminal static pressure.
 
 ## Probe locations
 
