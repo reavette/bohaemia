@@ -7,7 +7,7 @@ import pytest
 from bohaemia.boundary_conditions import NetworkInlet, WindkesselOutlet
 from bohaemia.case import load_case
 from bohaemia.case._json import read_document
-from bohaemia.case._schema import CaseInput
+from bohaemia.case._schema import CaseInput, SquareRootWallInput
 from bohaemia.case.results import record_case
 from tools.adan56_benchmark import PROBES, SOURCE, SOURCE_DOI, _recipe_case, _Recipes
 
@@ -28,6 +28,8 @@ def test_adan56_recipes_keep_the_original_case_and_the_order_control_mesh() -> N
     for name, vessel in generated.vessels.items():
         expected = original.vessels[name]
         assert vessel.cells == expected.cells
+        assert isinstance(vessel.wall, SquareRootWallInput)
+        assert isinstance(expected.wall, SquareRootWallInput)
         assert vessel.wall.reference_wave_speed_m_per_s == pytest.approx(
             expected.wall.reference_wave_speed_m_per_s, rel=1e-14
         )

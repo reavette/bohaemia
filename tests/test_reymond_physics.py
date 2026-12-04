@@ -1,0 +1,181 @@
+"""Checks for the constitutive and harmonic terms of the Reymond model."""
+
+import csv
+import json
+from math import pi
+from pathlib import Path
+
+import pytest
+
+from bohaemia.boundary_conditions.junctions import JunctionEndpoint, lossless_junction_states
+from bohaemia.boundary_conditions.windkessel import WindkesselOutlet
+from bohaemia.case import load_case
+from bohaemia.case.results import record_case
+from bohaemia.discretisation import ElasticFiniteVolume, UniformGrid
+from bohaemia.heart.reymond import CoronaryModulation, ReymondVentricle
+from bohaemia.vessel import SquareRootWallLaw, VesselEnd, VesselState
+from bohaemia.vessel.reymond import HolensteinHistory, ReymondWall
+from bohaemia.vessel.wall import ReymondElasticWallLaw
+from bohaemia.vessel.womersley import WomersleyMode, periodic_wall_forcing
+from tools.reymond_data import read_segments
+
+TABLE = Path(__file__).parents[1] / 'assets' / 'reymond' / 'vessels.csv'
+
+
+def test_reymond_table_contains_all_segments_and_terminal_loads() -> None:
+    with TABLE.open() as source:
+        data = list(csv.DictReader(source))
+    assert [int(row['segment_id']) for row in data] == list(range(1, 104))
+    terminals = [row for row in data if row['terminal_resistance_mmhg_s_per_ml']]
+    expected_terminal_count = 47
+    assert len(terminals) == expected_terminal_count
+    assert all(float(row['terminal_compliance_x1e5_ml_per_mmhg']) > 0 for row in terminals)
+
+
+def test_all_reymond_outlets_preserve_total_resistance() -> None:
+    for segment in read_segments().values():
+        outlet = segment.outlet()
+        if outlet is not None:
+            assert outlet.proximal_resistance + outlet.distal_resistance == pytest.approx(
+                segment.terminal_resistance
+            )
+            assert outlet.compliance == segment.terminal_compliance
+
+
+@pytest.mark.parametrize('pressure', [5500, 9000, 13332.2, 16000, 24000])
+def test_reymond_pressure_inverts_area_including_memory(pressure: float) -> None:
+    wall = ReymondWall(8e-4, 13332.2, 5.46e-3 / 133.322, 1050, 0.05)
+    area = wall.elastic_area(pressure)
+    start = HolensteinHistory.equilibrium(wall.reference_area)
+    history = start.advance_constant(area, 0.02)
+    assert wall.pressure(area + wall.creep_area(history), history) == pytest.approx(pressure)
+    derivative = (wall.elastic_area(pressure + 0.1) - wall.elastic_area(pressure - 0.1)) / 0.2
+    assert wall.compliance(pressure) == pytest.approx(derivative)
+
+
+def test_reymond_wall_rejects_nonpositive_elastic_area() -> None:
+    wall = ReymondWall(8e-4, 13332.2, 5.46e-3 / 133.322, 1050, 0.05)
+    with pytest.raises(ValueError, match='elastic_area'):
+        wall.elastic_area(2500)
+
+
+def test_reymond_control_characteristic_and_flux_match_wall_derivatives() -> None:
+    wall = ReymondElasticWallLaw(ReymondWall(8e-4, 13332.2, 5.46e-3 / 133.322, 1050, 0))
+    area = wall.area(10000)
+    assert wall.area_from_characteristic_integral(
+        wall.characteristic_integral(area)
+    ) == pytest.approx(area, rel=1e-10)
+    step = area * 1e-5
+    derivative = (
+        wall.pressure_flux_primitive(area + step) - wall.pressure_flux_primitive(area - step)
+    ) / (2 * step)
+    assert derivative == pytest.approx(wall.wave_speed(area) ** 2, rel=1e-8)
+
+
+def test_reymond_elastic_control_runs_through_network_case(tmp_path: Path) -> None:
+    example = TABLE.parents[2] / 'examples' / 'prescribed-flow.json'
+    document = json.loads(example.read_text())
+    document['simulation']['end_time_s'] = 0.001
+    document['nodes']['join']['kind'] = 'static_pressure_junction'
+    for vessel in document['vessels'].values():
+        for field in ('wall', 'outlet_wall'):
+            if field in vessel:
+                wall = vessel[field]
+                vessel[field] = {
+                    'kind': 'reymond_elastic',
+                    'reference_area_m2': wall['reference_area_m2'],
+                    'reference_pressure_pa': 10000,
+                    'reference_distensibility_per_pa': 5.46e-3 / 133.322,
+                }
+    path = tmp_path / 'case.json'
+    path.write_text(json.dumps(document))
+    result = record_case(load_case(path), sample_intervals=2)
+    assert result.probes['inlet'].samples[-1].flow_m3_per_s > 0
+    assert result.conservation.arteries.residual_m3 == pytest.approx(0, abs=1e-14)
+
+
+def test_wall_memory_reproduces_creep_step_and_relaxes() -> None:
+    wall = ReymondWall(8e-4, 13332.2, 5.46e-3 / 133.322, 1050, 0.05)
+    area = wall.reference_area
+    target = 1.1 * area
+    initial = HolensteinHistory.equilibrium(area)
+    assert initial.rates(area) == (0.0, 0.0)
+    assert wall.creep_area(initial.advance_constant(target, 0.01)) > 0
+    assert wall.creep_area(initial.advance_constant(target, 30)) == pytest.approx(0, abs=1e-15)
+
+
+def test_reymond_implicit_memory_stage_satisfies_both_equations() -> None:
+    wall = ReymondWall(8e-4, 13332.2, 5.46e-3 / 133.322, 1050, 0.05)
+    predictor = HolensteinHistory(7.9e-4, 7.8e-4)
+    diagonal = 0.002
+    history, rates = wall.history_stage(wall.reference_area, predictor, diagonal)
+    elastic = wall.reference_area - wall.creep_area(history)
+    assert history.rates(elastic) == pytest.approx(rates)
+    assert history.fast_area == pytest.approx(predictor.fast_area + diagonal * rates[0])
+    assert history.slow_area == pytest.approx(predictor.slow_area + diagonal * rates[1])
+
+
+@pytest.mark.parametrize('radius', [0.0005, 0.015])
+def test_womersley_mode_integrates_to_prescribed_flow(radius: float) -> None:
+    mode = WomersleyMode(radius, 1050, 0.004, 12.5)
+    flow = 2.1e-6 + 3.2e-6j
+    cells = 3000
+    integrated = 0j
+    for cell in range(cells):
+        fraction = (cell + 0.5) / cells
+        integrated += mode.velocity(flow, radius_fraction=fraction) * fraction
+    integrated *= 2 * pi * radius**2 / cells
+    assert integrated == pytest.approx(flow, rel=1e-6)
+    assert mode.velocity(flow, radius_fraction=1) == pytest.approx(0j)
+
+
+def test_periodic_womersley_mean_is_parabolic() -> None:
+    radius, viscosity, flow = 0.002, 0.004, 2e-6
+    forcing = periodic_wall_forcing(
+        [flow] * 32, period=0.8, radius=radius, density=1050, viscosity=viscosity, harmonics=8
+    )
+    assert forcing == (forcing[0],) * 32
+    area = pi * radius**2
+    assert forcing[0].shear_pa == pytest.approx(-4 * viscosity * flow / (area * radius))
+    assert forcing[0].momentum_flux_m4_per_s2 == pytest.approx(4 * flow**2 / (3 * area), rel=1e-5)
+
+
+def test_static_pressure_junction_matches_pressure_and_flow() -> None:
+    def endpoint(area: float, flow: float, end: VesselEnd) -> JunctionEndpoint:
+        wall = SquareRootWallLaw(area, 10000, 5.0, 1050)
+        operator = ElasticFiniteVolume(UniformGrid(0.15, 4), wall)
+        return JunctionEndpoint(end, operator, VesselState(area, flow))
+
+    endpoints = {
+        'parent': endpoint(5e-4, 1.2e-4, VesselEnd.OUTLET),
+        'branch_a': endpoint(3e-4, 7e-5, VesselEnd.INLET),
+        'branch_b': endpoint(2e-4, 3e-5, VesselEnd.INLET),
+    }
+    solved = lossless_junction_states(endpoints, static_pressure=True)
+    pressures = {
+        name: endpoints[name].operator.wall.pressure(state.area) for name, state in solved.items()
+    }
+    assert pressures['branch_a'] == pytest.approx(pressures['parent'])
+    assert pressures['branch_b'] == pytest.approx(pressures['parent'])
+    assert solved['parent'].flow == pytest.approx(
+        solved['branch_a'].flow + solved['branch_b'].flow, abs=1e-13
+    )
+
+
+def test_reymond_chamber_filling_and_ejection_coefficients() -> None:
+    ventricle = ReymondVentricle(lambda _: 100e6, 1e-5, 2000, 4e5, 500)
+    assert ventricle.filling_flow(0, 2e-5) == pytest.approx(0.0025)
+    assert ventricle.filling_flow(0, 4e-5) == 0
+    assert ventricle.pressure_drop_coefficients(0, 2e-5) == pytest.approx((1000, 500000))
+
+
+def test_reymond_coronary_modulation_preserves_outlet_resistance_ratio() -> None:
+    base = WindkesselOutlet(2e8, 8e8, 3e-9, 0)
+    model = CoronaryModulation(0.25, 0.25, 0.25, ventricular_scale=1 / 6)
+    assert model.outlet(base, 0) == base
+    outlet = model.outlet(base, 1)
+    assert outlet.proximal_resistance == pytest.approx(base.proximal_resistance * (1 + 0.25 / 6))
+    assert outlet.distal_resistance / outlet.proximal_resistance == pytest.approx(
+        base.distal_resistance / base.proximal_resistance
+    )
+    assert outlet.compliance == pytest.approx(base.compliance * (1 - 0.25 / 6), abs=1e-16)

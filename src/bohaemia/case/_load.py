@@ -2,6 +2,7 @@
 
 from bisect import bisect_right
 from dataclasses import dataclass
+from math import sqrt
 from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, cast
@@ -15,6 +16,7 @@ from bohaemia.boundary_conditions import (
     WindkesselOutlet,
     lossless_junction_fluxes,
 )
+from bohaemia.boundary_conditions.junctions import static_pressure_junction_fluxes
 from bohaemia.case._json import CaseFormatError, read_json, validate_document, validation_context
 from bohaemia.case._schema import (
     CaseInput,
@@ -24,6 +26,7 @@ from bohaemia.case._schema import (
     PeriodicSignal,
     PrescribedInput,
     PressureInitial,
+    ReymondElasticWallInput,
     SquareRootWallInput,
     VentricularInput,
     WindkesselInput,
@@ -40,6 +43,8 @@ from bohaemia.vessel import (
     SquareRootWallLaw,
     VesselState,
 )
+from bohaemia.vessel.reymond import ReymondWall
+from bohaemia.vessel.wall import ReymondElasticWallLaw
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -128,6 +133,16 @@ def _knots(value: Signal) -> TimeKnots | None:
 
 def _wall(value: WallInput, density: float, location: str) -> WallLaw:
     with validation_context(location):
+        if isinstance(value, ReymondElasticWallInput):
+            return ReymondElasticWallLaw(
+                ReymondWall(
+                    value.reference_area_m2,
+                    value.reference_pressure_pa,
+                    value.reference_distensibility_per_pa,
+                    density,
+                    creep_coefficient=0.0,
+                )
+            )
         reference = (
             value.reference_area_m2,
             value.reference_pressure_pa,
@@ -147,6 +162,20 @@ def _taper(grid: UniformGrid, inlet: WallLaw, outlet: WallLaw) -> TaperedElastic
     def wall_at(position: float) -> WallLaw:
         fraction = position / grid.length
         complement = 1 - fraction
+        if isinstance(inlet, ReymondElasticWallLaw) and isinstance(outlet, ReymondElasticWallLaw):
+            root_area = complement * sqrt(inlet.reference_area) + fraction * sqrt(
+                outlet.reference_area
+            )
+            return ReymondElasticWallLaw(
+                ReymondWall(
+                    root_area**2,
+                    complement * inlet.reference_pressure + fraction * outlet.reference_pressure,
+                    complement * inlet.material.reference_distensibility
+                    + fraction * outlet.material.reference_distensibility,
+                    inlet.density,
+                    creep_coefficient=0.0,
+                )
+            )
         reference = (
             complement * inlet.reference_area + fraction * outlet.reference_area,
             complement * inlet.reference_pressure + fraction * outlet.reference_pressure,
@@ -277,7 +306,12 @@ def _node(
         case VentricularInput():
             return _root(value, density)
         case JunctionInput():
-            return NetworkJunction(lossless_junction_fluxes), None
+            fluxes = (
+                static_pressure_junction_fluxes
+                if value.kind == 'static_pressure_junction'
+                else lossless_junction_fluxes
+            )
+            return NetworkJunction(fluxes), None
         case ImpedanceInput():
             return TerminalImpedance(
                 value.impedance_pa_s_per_m3,

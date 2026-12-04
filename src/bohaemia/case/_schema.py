@@ -68,7 +68,14 @@ class SquareRootWallInput(_ReferenceWallInput):
     kind: Literal['square_root']
 
 
-type WallInput = ExponentialWallInput | SquareRootWallInput
+class ReymondElasticWallInput(StrictDocument):
+    kind: Literal['reymond_elastic']
+    reference_area_m2: float
+    reference_pressure_pa: float
+    reference_distensibility_per_pa: float
+
+
+type WallInput = ExponentialWallInput | SquareRootWallInput | ReymondElasticWallInput
 
 
 class PressureInitial(StrictDocument):
@@ -160,7 +167,7 @@ class PrescribedInput(StrictDocument):
 
 
 class JunctionInput(StrictDocument):
-    kind: Literal['lossless_junction']
+    kind: Literal['lossless_junction', 'static_pressure_junction']
 
 
 class ImpedanceInput(StrictDocument):
