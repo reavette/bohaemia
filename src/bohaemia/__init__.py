@@ -8,6 +8,7 @@ from bohaemia.finite_volume import (
     TaperedElasticFiniteVolume,
     UniformGrid,
 )
+from bohaemia.friction import FluidFriction
 from bohaemia.junctions import lossless_junction_fluxes, lossless_junction_states
 from bohaemia.network import (
     ElasticNetworkSolver,
@@ -33,6 +34,7 @@ __all__ = [
     'ElasticNetworkSolver',
     'ElasticVesselSolver',
     'ExponentialWaveSpeedWallLaw',
+    'FluidFriction',
     'JunctionEndpoint',
     'NetworkInlet',
     'NetworkJunction',

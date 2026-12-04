@@ -1,4 +1,4 @@
-"""CFL-controlled forward Euler integration of an elastic vessel."""
+"""CFL-controlled integration of an elastic vessel with optional fluid friction."""
 
 from dataclasses import dataclass
 from math import nextafter
@@ -11,6 +11,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Sequence
 
     from bohaemia.finite_volume import ConservedPair, ElasticOperator
+    from bohaemia.friction import FluidFriction
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,6 +75,8 @@ def _advance_vessel(
     snapshot: VesselSnapshot,
     next_time: float,
     fluxes: BoundaryFluxes,
+    *,
+    friction: FluidFriction | None = None,
 ) -> VesselSnapshot:
     timestep = next_time - snapshot.time
     residuals = operator.residual(
@@ -82,12 +85,15 @@ def _advance_vessel(
     updated = []
     for index, (state, rate) in enumerate(zip(snapshot.states, residuals, strict=True)):
         try:
-            updated.append(
-                VesselState(
-                    area=state.area + timestep * rate.area,
-                    flow=state.flow + timestep * rate.flow,
-                )
+            transported = VesselState(
+                area=state.area + timestep * rate.area,
+                flow=state.flow + timestep * rate.flow,
             )
+            if friction is not None:
+                transported = friction.advance(
+                    transported, density=operator.density, timestep=timestep
+                )
+            updated.append(transported)
         except ValueError as error:
             msg = f'cell {index} at t={next_time:g}: {error}'
             raise ValueError(msg) from error
@@ -100,6 +106,7 @@ class ElasticVesselSolver:
 
     operator: ElasticOperator
     cfl: float = 0.5
+    friction: FluidFriction | None = None
 
     def __post_init__(self) -> None:
         """Require a CFL number in the interval (0, 1]."""
@@ -116,6 +123,7 @@ class ElasticVesselSolver:
         """Yield the initial state and each accepted step through the requested end time.
 
         The boundary callback returns fluxes for the snapshot at the start of each step.
+        When enabled, friction damps the flow after the flux update, at the updated area.
         """
         _require_time_interval(start_time, end_time)
 
@@ -132,6 +140,8 @@ class ElasticVesselSolver:
         while snapshot.time < end_time:
             next_time = _next_time(snapshot.time, end_time, courant_length / max_speed)
             fluxes = boundary_fluxes(snapshot)
-            snapshot = _advance_vessel(self.operator, snapshot, next_time, fluxes)
+            snapshot = _advance_vessel(
+                self.operator, snapshot, next_time, fluxes, friction=self.friction
+            )
             max_speed = _maximum_signal_speed(self.operator, snapshot)
             yield snapshot
