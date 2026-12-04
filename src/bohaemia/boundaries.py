@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from bohaemia.wall import ExponentialWaveSpeedWallLaw
 
 _BISECTION_STEPS = 80
+_SUBCRITICAL_SHIFT_LIMIT = 6.0
 
 
 def _bisect_boundary_residual(
@@ -28,7 +29,7 @@ def _bisect_boundary_residual(
     direction = -1 if initial_residual > 0 else 1
     # At |x| = 6 with positive sqrt(kappa), the midpoint has |u| > 2*speed
     # and c < 2*speed. The connected subcritical branch must end before |x| = 6.
-    lower, upper = 0.0, 6.0
+    lower, upper = 0.0, _SUBCRITICAL_SHIFT_LIMIT
     best_state, best_error = interior, abs(initial_residual)
     bracketed = False
     for _ in range(_BISECTION_STEPS):
@@ -52,26 +53,23 @@ def _bisect_boundary_residual(
     return best_state if bracketed else None
 
 
-def _boundary_state(
-    wall: ExponentialWaveSpeedWallLaw,
-    interior: VesselState,
-    end: VesselEnd,
-    residual: Callable[[VesselState], float],
-) -> VesselState:
+def _subcritical_speed(
+    wall: ExponentialWaveSpeedWallLaw, interior: VesselState, end: VesselEnd
+) -> float:
     speed = wall.wave_speed(interior.area)
     require_finite(wave_speed=speed, positive=True)
-    velocity = interior.velocity
-    mach = velocity / speed
-    if not abs(mach) < 1:
+    if not abs(interior.velocity) < speed:
         msg = f'{end.value} boundary requires a subcritical interior state'
         raise ValueError(msg)
+    return speed
 
-    initial_residual = residual(interior)
-    require_finite(boundary_residual=initial_residual)
-    if initial_residual == 0:
-        return interior
 
+def _branch_states(
+    wall: ExponentialWaveSpeedWallLaw, interior: VesselState, end: VesselEnd, speed: float
+) -> Callable[[float], VesselState | None]:
     # At fixed outgoing invariant, an increment x in Phi/speed changes u/speed by +/- x.
+    velocity = interior.velocity
+    mach = velocity / speed
     velocity_sign = 1 if end is VesselEnd.INLET else -1
     integral = wall.characteristic_integral(interior.area)
     sqrt_kappa = wall.reference_wave_speed / speed
@@ -82,7 +80,9 @@ def _boundary_state(
     def mach_on_branch(shift: float) -> float:
         return (mach + velocity_sign * shift) * (1 - kappa_scale * shift)
 
-    def sample(shift: float) -> tuple[VesselState, float] | None:
+    def state_at_shift(shift: float) -> VesselState | None:
+        if shift == 0:
+            return interior
         if 1 - kappa_scale * shift <= 0 or not abs(mach_on_branch(shift)) < 1:
             return None
         # The Mach number is quadratic in x. Its turning point can separate two subcritical regions.
@@ -93,7 +93,31 @@ def _boundary_state(
             return None
         try:
             area = wall.area_from_characteristic_integral(integral + speed * shift)
-            state = VesselState(area, area * (velocity + velocity_sign * speed * shift))
+            return VesselState(area, area * (velocity + velocity_sign * speed * shift))
+        except ValueError:
+            return None
+
+    return state_at_shift
+
+
+def _boundary_state(
+    wall: ExponentialWaveSpeedWallLaw,
+    interior: VesselState,
+    end: VesselEnd,
+    residual: Callable[[VesselState], float],
+) -> VesselState:
+    speed = _subcritical_speed(wall, interior, end)
+    initial_residual = residual(interior)
+    require_finite(boundary_residual=initial_residual)
+    if initial_residual == 0:
+        return interior
+    state_at_shift = _branch_states(wall, interior, end, speed)
+
+    def sample(shift: float) -> tuple[VesselState, float] | None:
+        state = state_at_shift(shift)
+        if state is None:
+            return None
+        try:
             value = residual(state)
         except ValueError:
             return None

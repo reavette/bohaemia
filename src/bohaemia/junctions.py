@@ -1,0 +1,206 @@
+"""Lossless characteristic coupling at subcritical arterial junctions."""
+
+from dataclasses import dataclass
+from math import fsum, isfinite
+from sys import float_info
+from typing import TYPE_CHECKING, NamedTuple
+
+from bohaemia.boundaries import _SUBCRITICAL_SHIFT_LIMIT, _branch_states, _subcritical_speed
+from bohaemia.characteristics import VesselEnd
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
+
+    from bohaemia.finite_volume import ConservedPair
+    from bohaemia.network import JunctionEndpoint
+    from bohaemia.state import VesselState
+
+_MIN_ENDPOINTS = 2
+_ROOT_STEPS = 80
+_FLOW_ROUNDOFF = 128 * float_info.epsilon
+
+
+class _PressureSample(NamedTuple):
+    shift: float
+    pressure: float
+    state: VesselState
+
+
+def _branch_limit(
+    sample: Callable[[float], _PressureSample | None], origin: _PressureSample, direction: int
+) -> _PressureSample:
+    inside = origin
+    outside = direction * _SUBCRITICAL_SHIFT_LIMIT
+    for _ in range(_ROOT_STEPS):
+        middle = (inside.shift + outside) / 2
+        if middle in (inside.shift, outside):
+            break
+        candidate = sample(middle)
+        if candidate is None:
+            outside = middle
+        else:
+            inside = candidate
+    return inside
+
+
+@dataclass(frozen=True, slots=True)
+class _PressureBranch:
+    endpoint: JunctionEndpoint
+    origin: _PressureSample
+    lower: _PressureSample
+    upper: _PressureSample
+    sample: Callable[[float], _PressureSample | None]
+    reference_speed: float
+
+    @property
+    def outward_sign(self) -> int:
+        return 1 if self.endpoint.end is VesselEnd.INLET else -1
+
+    def state_at_pressure(self, pressure: float) -> VesselState:
+        if pressure == self.origin.pressure:
+            return self.origin.state
+        lower, upper = (
+            (self.lower, self.origin)
+            if pressure < self.origin.pressure
+            else (self.origin, self.upper)
+        )
+        if pressure == lower.pressure:
+            return lower.state
+        if pressure == upper.pressure:
+            return upper.state
+        lower_shift, upper_shift = lower.shift, upper.shift
+        for _ in range(_ROOT_STEPS):
+            shift = (lower_shift + upper_shift) / 2
+            if shift in (lower_shift, upper_shift):
+                break
+            middle = self.sample(shift)
+            # Reconstructing area and velocity can round a near-sonic sample past the limit.
+            if middle is None:
+                if shift < 0:
+                    lower_shift = shift
+                else:
+                    upper_shift = shift
+                continue
+            if middle.pressure == pressure:
+                return middle.state
+            if middle.pressure < pressure:
+                lower = middle
+                lower_shift = shift
+            else:
+                upper = middle
+                upper_shift = shift
+        return min((lower, upper), key=lambda item: abs(item.pressure - pressure)).state
+
+
+def _pressure_branch(endpoint: JunctionEndpoint) -> _PressureBranch:
+    wall = endpoint.operator.wall
+    interior = endpoint.state
+    speed = _subcritical_speed(wall, interior, endpoint.end)
+    state_at_shift = _branch_states(wall, interior, endpoint.end, speed)
+
+    def sample(shift: float) -> _PressureSample | None:
+        state = state_at_shift(shift)
+        if state is None or abs(state.velocity) >= wall.wave_speed(state.area):
+            return None
+        pressure = wall.pressure(state.area) + wall.density / 2 * state.velocity * state.velocity
+        if not isfinite(pressure):
+            return None
+        return _PressureSample(shift, pressure, state)
+
+    origin = sample(0.0)
+    if origin is None:
+        msg = 'interior total pressure must be finite'
+        raise ValueError(msg)
+    return _PressureBranch(
+        endpoint,
+        origin,
+        _branch_limit(sample, origin, -1),
+        _branch_limit(sample, origin, 1),
+        sample,
+        speed,
+    )
+
+
+def _states_at_pressure(
+    branches: Mapping[str, _PressureBranch], pressure: float
+) -> tuple[dict[str, VesselState], float]:
+    states = {name: branch.state_at_pressure(pressure) for name, branch in branches.items()}
+    flow_balance = fsum(branches[name].outward_sign * state.flow for name, state in states.items())
+    return states, flow_balance
+
+
+def _flow_pressure_derivative(
+    branches: Mapping[str, _PressureBranch], states: Mapping[str, VesselState]
+) -> float:
+    # Along each characteristic, d(outward Q)/d(total pressure) = A/(rho*c).
+    derivatives = []
+    for name, state in states.items():
+        wall = branches[name].endpoint.operator.wall
+        derivatives.append(state.area / wall.density / wall.wave_speed(state.area))
+    return fsum(derivatives)
+
+
+def _equal_pressure_states(branches: Mapping[str, _PressureBranch]) -> dict[str, VesselState]:
+    lower = max(branch.lower.pressure for branch in branches.values())
+    upper = min(branch.upper.pressure for branch in branches.values())
+    if lower > upper:
+        msg = f'no common subcritical total-pressure range for vessels {sorted(branches)}'
+        raise ValueError(msg)
+
+    tolerance = _FLOW_ROUNDOFF * fsum(
+        branch.origin.state.area * branch.reference_speed for branch in branches.values()
+    )
+    for pressure, direction in ((lower, 1), (upper, -1)):
+        states, balance = _states_at_pressure(branches, pressure)
+        if abs(balance) <= tolerance:
+            return states
+        if direction * balance > 0:
+            msg = f'no flow balance on the common subcritical branch for vessels {sorted(branches)}'
+            raise ValueError(msg)
+
+    pressure = min(upper, max(lower, next(iter(branches.values())).origin.pressure))
+    for _ in range(_ROOT_STEPS):
+        states, balance = _states_at_pressure(branches, pressure)
+        if abs(balance) <= tolerance:
+            return states
+        if balance < 0:
+            lower = pressure
+        else:
+            upper = pressure
+        slope = _flow_pressure_derivative(branches, states)
+        candidate = pressure - balance / slope if slope > 0 else pressure
+        pressure = candidate if lower < candidate < upper else lower / 2 + upper / 2
+        if pressure in (lower, upper):
+            break
+
+    msg = f'junction flow balance did not converge for vessels {sorted(branches)}'
+    raise ValueError(msg)
+
+
+def lossless_junction_states(endpoints: Mapping[str, JunctionEndpoint]) -> dict[str, VesselState]:
+    """Recover lossless junction states on the subcritical branches containing the interior states.
+
+    Preserve the characteristic arriving from each vessel, balance signed volume flow and
+    enforce continuity of total pressure. All vessel wall laws must use a common pressure datum.
+    """
+    if len(endpoints) < _MIN_ENDPOINTS:
+        msg = 'a lossless junction requires at least two vessel endpoints'
+        raise ValueError(msg)
+    branches = {}
+    for name, endpoint in endpoints.items():
+        try:
+            branches[name] = _pressure_branch(endpoint)
+        except ValueError as error:
+            msg = f'vessel {name!r} {endpoint.end.value}: {error}'
+            raise ValueError(msg) from error
+    return _equal_pressure_states(branches)
+
+
+def lossless_junction_fluxes(
+    _time: float, endpoints: Mapping[str, JunctionEndpoint]
+) -> dict[str, ConservedPair]:
+    """Return the physical fluxes of the lossless states for a network junction callback."""
+    states = lossless_junction_states(endpoints)
+    return {
+        name: endpoint.operator.physical_flux(states[name]) for name, endpoint in endpoints.items()
+    }
