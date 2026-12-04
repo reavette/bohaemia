@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 from bohaemia._validation import require_finite
 from bohaemia.vessel import ExponentialWaveSpeedWallLaw, SquareRootWallLaw, VesselEnd, VesselState
+from bohaemia.vessel.wall import ReymondElasticWallLaw
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -158,15 +159,25 @@ def pressure_flow_state(
 ) -> VesselState:
     """Solve a linear pressure-flow line on a subcritical characteristic."""
     sign = 1 if end is VesselEnd.INLET else -1
-    speed = subcritical_speed(wall, interior, end)
-    invariant = interior.velocity - sign * wall.characteristic_integral(interior.area)
-    pressure = wall.pressure(interior.area)
+    subcritical_speed(wall, interior, end)
+    origin_pressure = wall.pressure(interior.area)
+    origin_integral = (
+        0.0
+        if isinstance(wall, ReymondElasticWallLaw)
+        else wall.characteristic_integral(interior.area)
+    )
+    pressure = origin_pressure
     tolerance = 2e-13 * max(abs(pressure), abs(pressure_offset), 1.0)
     for _ in range(_NEWTON_STEPS):
         try:
             area = wall.area(pressure)
-            velocity = invariant + sign * wall.characteristic_integral(area)
-            speed = wall.wave_speed(area)
+            if isinstance(wall, ReymondElasticWallLaw):
+                increment = wall.characteristic_change(origin_pressure, pressure)
+                speed = wall.speed_at_pressure(area, pressure)
+            else:
+                increment = wall.characteristic_integral(area) - origin_integral
+                speed = wall.wave_speed(area)
+            velocity = interior.velocity + sign * increment
         except ValueError:
             break
         if abs(velocity) >= speed:

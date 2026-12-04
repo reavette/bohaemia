@@ -69,11 +69,20 @@ class SquareRootWallInput(_ReferenceWallInput):
 
 
 class ReymondElasticWallInput(StrictDocument):
-    kind: Literal['reymond_elastic']
+    kind: Literal['reymond_elastic', 'reymond_viscoelastic']
     reference_area_m2: float
     reference_pressure_pa: float
     reference_distensibility_per_pa: float
     external_pressure_pa: float = 0.0
+    creep_coefficient: Annotated[float, Field(ge=0)] = 0.0
+
+    @model_validator(mode='after')
+    def check_creep(self) -> ReymondElasticWallInput:
+        """Require a positive creep coefficient for the memory-dependent wall."""
+        if (self.kind == 'reymond_viscoelastic') != (self.creep_coefficient > 0):
+            msg = 'positive creep_coefficient requires kind reymond_viscoelastic'
+            raise ValueError(msg)
+        return self
 
 
 type WallInput = ExponentialWallInput | SquareRootWallInput | ReymondElasticWallInput

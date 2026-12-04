@@ -12,8 +12,11 @@ from bohaemia.discretisation.finite_volume import (
     TaperedElasticFiniteVolume,
 )
 from bohaemia.vessel import VesselEnd, VesselState
+from bohaemia.vessel.wall import ReymondElasticWallLaw
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from bohaemia.discretisation.finite_volume import BoundaryFluxes, ElasticOperator
     from bohaemia.vessel import FluidFriction
     from bohaemia.vessel.wall import WallLaw
@@ -47,14 +50,29 @@ def _evaluate(
     # The basis 1, x, x² - 1/12 makes the constant coefficient the middle cell average.
     left, middle, right = stencil
     lo, mean, hi = (left.area, middle.area, right.area) if area_means is None else area_means
+    return VesselState(
+        equilibrium_area + quadratic_value(lo, mean, hi, position),
+        quadratic_value(left.flow, middle.flow, right.flow, position),
+    )
+
+
+def quadratic_value(left: float, mean: float, right: float, position: float) -> float:
+    """Evaluate the conservative polynomial from three neighbouring cell means."""
     slope = position / 2
     curvature = (position * position - 1 / 12) / 2
-    return VesselState(
-        equilibrium_area + (mean + slope * (hi - lo) + curvature * ((lo - mean) + (hi - mean))),
-        middle.flow
-        + slope * (right.flow - left.flow)
-        + curvature * ((left.flow - middle.flow) + (right.flow - middle.flow)),
-    )
+    return mean + slope * (right - left) + curvature * ((left - mean) + (right - mean))
+
+
+def _pressure_flux(wall: WallLaw, pressure: float) -> float:
+    if isinstance(wall, ReymondElasticWallLaw):
+        return wall.pressure_flux_at_pressure(pressure)
+    return wall.pressure_flux_primitive(wall.area(pressure))
+
+
+def _area_compliance(wall: WallLaw, pressure: float, area: float) -> float:
+    if isinstance(wall, ReymondElasticWallLaw):
+        return wall.material.compliance(pressure - wall.external_pressure)
+    return 1 / wall.pressure_derivative(area)
 
 
 class _Equilibrium(NamedTuple):
@@ -83,7 +101,9 @@ class _TaperCell:
             difference = area - (lo / 2 + hi / 2)
             if abs(difference) <= 4 * ulp(area):
                 return pressure
-            derivative = 0.5 / left.pressure_derivative(lo) + 0.5 / right.pressure_derivative(hi)
+            derivative = (
+                _area_compliance(left, pressure, lo) + _area_compliance(right, pressure, hi)
+            ) / 2
             updated = pressure + difference / derivative
             if updated == pressure:
                 return pressure
@@ -99,9 +119,9 @@ class _TaperCell:
         integral = 0.0
         for position, wall, state in zip((-_GAUSS, _GAUSS), self.gauss, states, strict=True):
             pressure = wall.pressure(state.area)
-            lo = left.pressure_flux_primitive(left.area(pressure))
-            mid = self.centre.pressure_flux_primitive(self.centre.area(pressure))
-            hi = right.pressure_flux_primitive(right.area(pressure))
+            lo = _pressure_flux(left, pressure)
+            mid = _pressure_flux(self.centre, pressure)
+            hi = _pressure_flux(right, pressure)
             integral += (hi - lo) + 4 * position * ((lo - mid) + (hi - mid))
         return integral / 2
 
@@ -114,7 +134,9 @@ class QuadraticFiniteVolume:
     width: float
     taper: tuple[_TaperCell, ...]
 
-    def __init__(self, operator: ElasticOperator) -> None:
+    def __init__(
+        self, operator: ElasticOperator, momentum_correction: Sequence[float] | None = None
+    ) -> None:
         grid = operator.grid
         if grid.cell_count < QUADRATIC_MIN_CELLS:
             msg = 'third-order integration requires at least three cells per vessel'
@@ -134,6 +156,11 @@ class QuadraticFiniteVolume:
             )
         else:
             faces = (operator,) * (grid.cell_count + 1)
+        if momentum_correction is not None:
+            faces = tuple(
+                ElasticFiniteVolume(grid, face.wall, correction)
+                for face, correction in zip(faces, momentum_correction, strict=True)
+            )
         object.__setattr__(self, 'faces', faces)
         object.__setattr__(self, 'width', grid.cell_width)
         object.__setattr__(self, 'taper', taper)
@@ -235,6 +262,7 @@ class QuadraticFiniteVolume:
         cells: tuple[ReconstructedCell, ...],
         fluxes: BoundaryFluxes,
         friction: FluidFriction | None,
+        wall_force: tuple[float, ...] | None = None,
     ) -> tuple[ConservedPair, ...]:
         """Integrate flux differences, taper and friction on the same stage state."""
         interfaces = [
@@ -252,7 +280,9 @@ class QuadraticFiniteVolume:
         ):
             geometric = self.taper[index].source_integral(cell.gauss) if self.taper else 0.0
             drag = 0.0
-            if friction is not None:
+            if wall_force is not None:
+                drag = wall_force[index]
+            elif friction is not None:
                 lo, hi = cell.gauss
                 drag = (
                     friction.momentum_source(lo, density=density)

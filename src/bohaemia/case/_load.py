@@ -16,7 +16,10 @@ from bohaemia.boundary_conditions import (
     WindkesselOutlet,
     lossless_junction_fluxes,
 )
-from bohaemia.boundary_conditions.junctions import static_pressure_junction_fluxes
+from bohaemia.boundary_conditions.junctions import (
+    static_pressure_junction_fluxes,
+    static_pressure_junction_states,
+)
 from bohaemia.case._json import CaseFormatError, read_json, validate_document, validation_context
 from bohaemia.case._schema import (
     CaseInput,
@@ -98,6 +101,7 @@ class NetworkCase:
             end_time=self.end_time,
             initial_capacitor_pressures=self.initial.capacitor_pressures,
             initial_ventricular_states=self.initial.ventricular_states,
+            initial_wall_histories=self.initial.wall_histories or None,
             on_step=on_step,
             time_stops=time_stops,
         )
@@ -142,7 +146,7 @@ def _wall(value: WallInput, density: float, location: str) -> WallLaw:
                     value.reference_pressure_pa,
                     value.reference_distensibility_per_pa,
                     density,
-                    creep_coefficient=0.0,
+                    creep_coefficient=value.creep_coefficient,
                 ),
                 value.external_pressure_pa,
             )
@@ -177,7 +181,8 @@ def _taper(grid: UniformGrid, inlet: WallLaw, outlet: WallLaw) -> TaperedElastic
                     complement * inlet.material.reference_distensibility
                     + fraction * outlet.material.reference_distensibility,
                     inlet.density,
-                    creep_coefficient=0.0,
+                    creep_coefficient=complement * inlet.material.creep_coefficient
+                    + fraction * outlet.material.creep_coefficient,
                 ),
                 complement * inlet.external_pressure + fraction * outlet.external_pressure,
             )
@@ -326,12 +331,12 @@ def _node(
                 elastance_knots=_knots(value.elastance_pa_per_m3),
             ), VentricularInletState(value.initial_volume_m3)
         case JunctionInput():
-            fluxes = (
-                static_pressure_junction_fluxes
+            junction = (
+                NetworkJunction(static_pressure_junction_fluxes, static_pressure_junction_states)
                 if value.kind == 'static_pressure_junction'
-                else lossless_junction_fluxes
+                else NetworkJunction(lossless_junction_fluxes)
             )
-            return NetworkJunction(fluxes), None
+            return junction, None
         case ImpedanceInput():
             return TerminalImpedance(
                 value.impedance_pa_s_per_m3,

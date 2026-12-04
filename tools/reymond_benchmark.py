@@ -103,12 +103,12 @@ def read_topology(segments: Mapping[int, Segment]) -> dict[int, Connection]:
     return connections
 
 
-def elastance_knots() -> list[list[float]]:
-    """Apply the reported extrema and timing to the digitised isovolumic shape."""
+def elastance_knots(*, ejecting: bool = False) -> list[list[float]]:
+    """Apply the reported extrema and timing to a digitised elastance shape."""
+    column = 'normalised_ejecting_elastance' if ejecting else 'normalised_elastance'
     with (ASSETS / 'elastance.csv').open(newline='', encoding='utf-8') as stream:
         samples = [
-            (float(row['normalised_time']), float(row['normalised_elastance']))
-            for row in DictReader(stream)
+            (float(row['normalised_time']), float(row[column])) for row in DictReader(stream)
         ]
     baseline = min(value for _, value in samples)
     peak_time, peak = max(samples, key=lambda point: point[1])
@@ -122,19 +122,25 @@ def elastance_knots() -> list[list[float]]:
     return [*knots, [PERIOD, E_MIN * conversion]]
 
 
-def _wall(segment: Segment, position: float, external: float) -> dict[str, float | str]:
+def _wall(
+    segment: Segment, position: float, external: float, *, wall_memory: bool
+) -> dict[str, float | str]:
     material = segment.wall_at(position)
+    creep = material.creep_coefficient if wall_memory else 0.0
     return {
-        'kind': 'reymond_elastic',
+        'kind': 'reymond_viscoelastic' if creep else 'reymond_elastic',
         'reference_pressure_pa': material.reference_pressure,
         'reference_area_m2': material.reference_area,
         'reference_distensibility_per_pa': material.reference_distensibility,
         'external_pressure_pa': external,
+        'creep_coefficient': creep,
     }
 
 
-def case_document(*, duration: float, maximum_cell_width: float, cfl: float) -> dict[str, object]:
-    """Build an elastic control case using the digitised heart and static-pressure joins."""
+def case_document(
+    *, duration: float, maximum_cell_width: float, cfl: float, wall_memory: bool = False
+) -> dict[str, object]:
+    """Build a case using the digitised heart and static-pressure joins."""
     require_finite(duration=duration, maximum_cell_width=maximum_cell_width, positive=True)
     segments = read_segments()
     topology = read_topology(segments)
@@ -157,8 +163,8 @@ def case_document(*, duration: float, maximum_cell_width: float, cfl: float) -> 
             'outlet': outlet,
             'length_m': segment.length,
             'cells': max(QUADRATIC_MIN_CELLS, ceil(segment.length / maximum_cell_width)),
-            'wall': _wall(segment, 0, external),
-            'outlet_wall': _wall(segment, segment.length, external),
+            'wall': _wall(segment, 0, external, wall_memory=wall_memory),
+            'outlet_wall': _wall(segment, segment.length, external, wall_memory=wall_memory),
             'initial': {'pressure_pa': REFERENCE_PRESSURE, 'flow_m3_per_s': ML},
             'friction': {'dynamic_viscosity_pa_s': VISCOSITY, 'profile_exponent': 2},
         }
@@ -200,9 +206,13 @@ def main() -> None:
     parser.add_argument('--duration-s', type=float, default=PERIOD)
     parser.add_argument('--maximum-cell-width-m', type=float, default=0.03)
     parser.add_argument('--cfl', type=float, default=0.35)
+    parser.add_argument('--wall-memory', action='store_true')
     args = parser.parse_args()
     document = case_document(
-        duration=args.duration_s, maximum_cell_width=args.maximum_cell_width_m, cfl=args.cfl
+        duration=args.duration_s,
+        maximum_cell_width=args.maximum_cell_width_m,
+        cfl=args.cfl,
+        wall_memory=args.wall_memory,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(document, indent=2) + '\n', encoding='utf-8')
