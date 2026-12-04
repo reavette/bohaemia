@@ -12,6 +12,7 @@ from zipfile import ZipFile
 
 from bohaemia.case._json import StrictDocument, read_document
 from bohaemia.case.results import CaseResult
+from bohaemia.discretisation._quadratic import QUADRATIC_MIN_CELLS, THIRD_ORDER
 
 SOURCE = Path(__file__).resolve().parents[1] / 'assets' / 'adan56'
 PROBES = (
@@ -77,7 +78,11 @@ def _inflow() -> list[list[float]]:
 
 
 def case_document(
-    *, maximum_cell_width_m: float, cfl: float, duration_s: float
+    *,
+    maximum_cell_width_m: float,
+    cfl: float,
+    duration_s: float,
+    accuracy_order: Literal[1, 3] = THIRD_ORDER,
 ) -> dict[str, object]:
     """Convert the Boileau et al. tables to the version 1 network case format in SI."""
     if not isfinite(maximum_cell_width_m) or maximum_cell_width_m <= 0:
@@ -99,6 +104,8 @@ def case_document(
         length = length_cm * CM_TO_M
         # An odd number of cells puts every published midpoint at a cell centre.
         cells = 2 * ceil((length / maximum_cell_width_m - 1) / 2) + 1
+        if accuracy_order == THIRD_ORDER:
+            cells = max(QUADRATIC_MIN_CELLS, cells)
         vessel: dict[str, object] = {
             'inlet': inlet,
             'outlet': outlet,
@@ -126,10 +133,16 @@ def case_document(
             probes[name] = {'vessel': name, 'position_m': length / 2}
         vessels[name] = vessel
 
+    simulation = {
+        'start_time_s': 0,
+        'end_time_s': duration_s,
+        'cfl': cfl,
+        'accuracy_order': accuracy_order,
+    }
     return {
         'schema_version': 1,
         'density_kg_per_m3': DENSITY,
-        'simulation': {'start_time_s': 0, 'end_time_s': duration_s, 'cfl': cfl},
+        'simulation': simulation,
         'nodes': nodes,
         'vessels': vessels,
         'probes': probes,
@@ -271,6 +284,44 @@ def compare(coarse: CaseResult, fine: CaseResult, lower_cfl: CaseResult) -> dict
     }
 
 
+def compare_orders(
+    coarse: CaseResult, fine: CaseResult, lower_cfl: CaseResult, first_order: CaseResult
+) -> dict[str, object]:
+    """Compare third-order refinement and the matched-mesh first-order control."""
+    reference = read_document(_PublishedReference, SOURCE / 'fvm-reference.json')
+    runs = {
+        'third_order_coarse': coarse,
+        'third_order_fine': fine,
+        'third_order_fine_lower_cfl': lower_cfl,
+        'first_order_fine': first_order,
+    }
+    waves = {
+        name: _waveforms(result, reference.time_s, result.time_s[-1] - 1)
+        for name, result in runs.items()
+    }
+    return {
+        'schema_version': 1,
+        'time_s': reference.time_s,
+        'runs': {name: _summarise(result, reference) for name, result in runs.items()},
+        'spatial_change_final_beat_rms_si': _waveform_rms(
+            waves['third_order_coarse'], waves['third_order_fine']
+        ),
+        'temporal_change_final_beat_rms_si': _waveform_rms(
+            waves['third_order_fine'], waves['third_order_fine_lower_cfl']
+        ),
+        'change_with_order_final_beat_rms_si': _waveform_rms(
+            waves['first_order_fine'], waves['third_order_fine']
+        ),
+        'reference_probes_si': {
+            name: probe.model_dump() for name, probe in reference.probes.items()
+        },
+        'probes_si': {
+            run: {name: probe.model_dump() for name, probe in probes.items()}
+            for run, probes in waves.items()
+        },
+    }
+
+
 def main() -> None:
     """Create case inputs, extract published traces and compare solved outputs."""
     parser = ArgumentParser(description=__doc__)
@@ -280,6 +331,7 @@ def main() -> None:
     case.add_argument('--maximum-cell-width-m', type=float, default=0.01)
     case.add_argument('--cfl', type=float, default=0.8)
     case.add_argument('--duration-s', type=float, default=8.0)
+    case.add_argument('--accuracy-order', type=int, choices=(1, 3), default=THIRD_ORDER)
     extract = commands.add_parser('reference')
     extract.add_argument('archive', type=Path)
     extract.add_argument('output', type=Path)
@@ -288,6 +340,12 @@ def main() -> None:
     report.add_argument('fine', type=Path)
     report.add_argument('lower_cfl', type=Path)
     report.add_argument('output', type=Path)
+    orders = commands.add_parser('compare-orders')
+    orders.add_argument('coarse', type=Path)
+    orders.add_argument('fine', type=Path)
+    orders.add_argument('lower_cfl', type=Path)
+    orders.add_argument('first_order', type=Path)
+    orders.add_argument('output', type=Path)
     arguments = parser.parse_args()
     if arguments.command == 'reference':
         data = published_reference(arguments.archive)
@@ -298,11 +356,24 @@ def main() -> None:
                 for path in (arguments.coarse, arguments.fine, arguments.lower_cfl)
             )
         )
+    elif arguments.command == 'compare-orders':
+        data = compare_orders(
+            *(
+                CaseResult.model_validate_json(path.read_bytes())
+                for path in (
+                    arguments.coarse,
+                    arguments.fine,
+                    arguments.lower_cfl,
+                    arguments.first_order,
+                )
+            )
+        )
     else:
         data = case_document(
             maximum_cell_width_m=arguments.maximum_cell_width_m,
             cfl=arguments.cfl,
             duration_s=arguments.duration_s,
+            accuracy_order=arguments.accuracy_order,
         )
     arguments.output.parent.mkdir(exist_ok=True, parents=True)
     arguments.output.write_text(

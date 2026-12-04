@@ -76,6 +76,8 @@ denotes the state after the finite-volume update.
 
 At constant area with the source acting in isolation, the mean velocity
 decays exponentially at rate <var>k</var>. The complete split update is
-first-order in time. `FluidFriction(dynamic_viscosity, profile_exponent=9)`
+first-order in time. The third-order integrator evaluates drag by Gauss
+quadrature at each Runge–Kutta stage.
+`FluidFriction(dynamic_viscosity, profile_exponent=9)`
 can be supplied as `friction` to `ElasticVesselSolver` or to each
 `NetworkVessel`. Setting viscosity to zero recovers the inviscid update.

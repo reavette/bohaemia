@@ -197,8 +197,15 @@ and determines its proximal pressure drop and compliance pressure. The
 mitral drop is atrial minus ventricular pressure, and the aortic drop is
 ventricular minus load inlet pressure.
 
-The solver holds atrial and ventricular pressure at their values at the
-start of each step. The Windkessel gives an affine relation between the
+The default integrator evaluates atrial and ventricular pressures at
+each Runge–Kutta stage. An ideal valve follows the instantaneous pressure
+drop. For a Mynard valve, opening follows the pressure-driven rate and
+flow is solved implicitly at each stage. The same time-integrated aortic
+flow supplies the load and leaves the ventricle. Steps land on bracketed
+valve transitions.
+
+The first-order integrator holds atrial and ventricular pressure at
+their values at the start of each step. The Windkessel gives an affine relation between the
 end-of-step load inlet pressure and aortic flow. For the dynamic valve,
 the solver evaluates the pressure drop at the previous flow and advances
 the opening fraction analytically at that drop. It then uses the updated
@@ -206,7 +213,7 @@ area to solve the signed inertial flow equation by backward Euler. The
 same step flows advance chamber volume in [Eq. (4)](#eq-lv-volume) and
 charge the Windkessel. The coupled update is first-order in time.
 
-The verification uses the fixed-volume chapter’s chamber parameters, with
+The first-order verification below uses the fixed-volume chapter’s chamber parameters, with
 an initial volume of 97 mL and initial capacitor pressure of 10,000 Pa.
 Both valves start sealed at zero flow. The filling pressure is 1,600 Pa
 and the distal pressure is 0 Pa, all relative to a common datum. The load

@@ -35,7 +35,7 @@ positive from the atrium to the ventricle and from the ventricle to the aorta.
 | --- | --- |
 | `schema_version` | Integer `1`. |
 | `density_kg_per_m3` | Common positive fluid density for vessels and dynamic valves. |
-| `simulation` | `start_time_s`, `end_time_s` and `cfl`. The end time is at or after the start time and 0 < CFL ≤ 1. |
+| `simulation` | `start_time_s`, `end_time_s`, `cfl` and optional `accuracy_order`. The end time is at or after the start time and 0 < CFL ≤ 1. |
 | `vessels` | Object keyed by vessel identifier. |
 | `nodes` | Object keyed by node identifier. |
 | `probes` | Object keyed by probe name. It can be empty. |
@@ -45,6 +45,24 @@ in identifier order. Case fields shown below are required unless marked
 optional. Unsupported versions, unrecognised fields, duplicate JSON keys
 and non-finite values raise `CaseFormatError`. The error includes the
 file path and, where available, the location of the invalid field.
+
+## Integration order
+
+`simulation.accuracy_order` selects `3` (the default) or `1`. Third order
+uses quadratic finite-volume reconstruction, the Rusanov interface flux,
+and two-point Gauss quadrature for taper and friction. It uses explicit
+Runge–Kutta stages for elastic transport and the
+[ARK3(2)4L[2]SA additive method](https://sundials.readthedocs.io/en/v7.4.0/arkode/Butcher_link.html)
+for Kelvin–Voigt diffusion and inertial valve flow. Junctions, terminal
+loads and ventricular pressure are resolved at the stage time. The
+conservation report uses the same Runge–Kutta weights as the solver.
+
+Third-order convergence applies on intervals with smooth solutions.
+The solver steps to tabulated inlet and atrial pressure knots, activation
+cycle boundaries and bracketed valve switches. Use at least three cells
+per vessel for third order. Set `accuracy_order` to `1` for one- or two-cell
+vessels or to reproduce older results. Short vessels, friction and
+Windkessel loads can constrain the timestep.
 
 ## Vessels and initial states
 
@@ -90,8 +108,9 @@ fields at cell centres and faces. The optional `friction` object supplies
 The `initial` field takes one of two forms.
 
 - An object with `pressure_pa` and `flow_m3_per_s` applies constant flow and
-  pressure along the vessel. The initial area follows by inverting the
-  local wall law at each cell centre.
+  pressure along the vessel. The first-order scheme inverts the wall law
+  at each cell centre. The third-order scheme averages area within each
+  cell using two-point Gauss quadrature.
 - An array of objects with `area_m2` and `flow_m3_per_s` specifies one state
   per cell, ordered from inlet to outlet. This representation preserves a
   spatially varying state for a restart or a cross-language comparison.
@@ -149,44 +168,45 @@ task case:run -- examples/ventricular-inlet.json --output results.json --sample-
 
 The version 1 result has a common `time_s` array in physical seconds. The
 requested number of equal intervals spans the case start and end times,
-with both ends included. The solver chooses adaptive timesteps independently
-of the output grid. Each probe, ventricular inlet and Windkessel has one
+with both ends included. Each probe, ventricular inlet and Windkessel has one
 sample per output time. The Python equivalent is
 `bohaemia.case.results.record_case(case, sample_intervals=160)`.
 
-For a probe inside a vessel, the finite-volume state is constant in space
-within its cell. A probe exactly on an interior face uses the downstream
-cell. Area and flow are interpolated linearly in time between accepted
-states. Diameter follows from the circular-equivalent area and the mean
+First-order runs use the adjacent cell average and interpolate area and flow
+linearly in time between accepted steps. Third-order runs take an accepted
+step to each output time and evaluate the cell polynomial at the probe.
+A probe exactly on an interior face uses the downstream cell.
+Diameter follows from the circular-equivalent area and the mean
 axial velocity is flow divided by area. The wall law gives pressure at
-the interpolated area. In a viscoelastic cell, the Kelvin–Voigt term uses
-the area change over the enclosing accepted step.
+the sampled area. The Kelvin–Voigt contribution uses the area change
+over a first-order step and the reconstructed axial flow gradient at
+the sample time in third order.
 
 Probes on resolved external faces use the characteristic boundary state,
 including its elastic pressure and flow. A junction probe uses the cell
-on the specified vessel’s side of the junction. Resolved face states and
-valve flows are held over the solver step that used them. At a shared step
-boundary the next step supplies these quantities, and the final sample
-uses the last accepted step.
+on the specified vessel’s side of the junction. In first-order runs,
+resolved face states and valve flows are held over the step that used them.
+At a shared step boundary the next step supplies these quantities, and the
+final sample uses the last accepted step. In third-order runs, resolved
+external face states are evaluated at the sample time.
 
 Ventricular volume and valve opening fractions are interpolated on the
 same clock. Chamber pressure follows from that time and volume. The
 ventricular trace and a probe on the aortic inlet face share the resolved
 aortic root pressure and velocity. Valve event times are obtained by
 interpolating each upward or downward crossing of half opening on the
-adaptive grid. Windkessel samples give the interpolated capacitor
-pressure, the accepted inflow and the distal resistor flow evaluated at
-the interpolated pressure.
+adaptive grid. Windkessel samples give the capacitor pressure, outlet
+inflow and distal resistor flow. The inflow is held over a first-order
+step and evaluated at the sample time in a third-order run.
 
 For a zero-duration case the report has one initial sample. Face probes
-use the initial adjacent cell state and its elastic pressure. Aortic root pressure and velocity
-and Windkessel inflow are `null` because there is no accepted boundary
-step.
+use the initial adjacent cell average or reconstructed face state,
+according to the integration order. Aortic root pressure and velocity and
+Windkessel inflow are `null`.
 
 The conservation report integrates each accepted flow over its own
 timestep. It gives the storage change, cumulative signed inflow and
 outflow, and the residual Δstorage − inflow + outflow in m³ for each
 vessel, the arterial network and each ventricle. The arterial network
 balance uses its exterior flows. The junction residuals give cumulative
-inflow minus outflow at internal junctions. The output sampling interval
-does not enter these balances.
+inflow minus outflow at internal junctions.

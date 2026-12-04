@@ -9,6 +9,7 @@ from bohaemia.boundary_conditions import NetworkInlet
 from bohaemia.case import CaseFormatError, Probe, load_case
 from bohaemia.case.__main__ import main
 from bohaemia.discretisation import TaperedElasticFiniteVolume
+from bohaemia.discretisation._quadratic import THIRD_ORDER
 from bohaemia.vessel import VesselState
 from tools.cardiac_benchmark import make_benchmark, read_inputs
 
@@ -20,6 +21,7 @@ EXAMPLES = Path(__file__).resolve().parents[1] / 'examples'
 
 def test_prescribed_case_runs_with_taper_and_junction() -> None:
     case = load_case(EXAMPLES / 'prescribed-flow.json')
+    assert case.solver.accuracy_order == THIRD_ORDER
     assert case.probes == {
         'inlet': Probe('proximal', 0),
         'distal_midpoint': Probe('distal', 0.06),
@@ -31,7 +33,7 @@ def test_prescribed_case_runs_with_taper_and_junction() -> None:
     for wall, state in zip(
         proximal.operator.cell_walls, case.initial.states['proximal'], strict=True
     ):
-        assert wall.pressure(state.area) == pytest.approx(10000)
+        assert wall.pressure(state.area) == pytest.approx(10000, abs=0.05)
         assert wall.gamma == pytest.approx(0.2)
 
     inlet = case.solver.nodes['inflow']
@@ -48,7 +50,9 @@ def test_prescribed_case_runs_with_taper_and_junction() -> None:
 
 def test_ventricular_case_reproduces_reference_trajectory() -> None:
     case = load_case(EXAMPLES / 'ventricular-inlet.json')
-    model = make_benchmark(read_inputs(), 'normal', case.solver.cfl)
+    model = make_benchmark(
+        read_inputs(), 'normal', case.solver.cfl, accuracy_order=case.solver.accuracy_order
+    )
     expected = model.solve(model.initial_state, model.period)
     for actual, reference in zip(case.solve(), expected, strict=True):
         assert actual.time == pytest.approx(reference.time, abs=1e-12, rel=0)
@@ -67,6 +71,7 @@ def test_case_keeps_explicit_cells_and_start_time(tmp_path: Path) -> None:
     document = json.loads((EXAMPLES / 'prescribed-flow.json').read_text(encoding='utf-8'))
     start_time = 0.03
     document['simulation']['start_time_s'] = start_time
+    document['simulation']['accuracy_order'] = 1
     document['vessels']['distal']['cells'] = 2
     document['vessels']['distal']['initial'] = [
         {'area_m2': 0.00046, 'flow_m3_per_s': -1e-5},
@@ -78,6 +83,16 @@ def test_case_keeps_explicit_cells_and_start_time(tmp_path: Path) -> None:
     initial = next(case.solve())
     assert initial.time == start_time
     assert initial.states['distal'] == (VesselState(0.00046, -1e-5), VesselState(0.00047, 1e-5))
+
+
+@pytest.mark.parametrize('order', [True, 3.0, '3', 2])
+def test_case_rejects_invalid_accuracy_order(tmp_path: Path, order: object) -> None:
+    document = json.loads((EXAMPLES / 'prescribed-flow.json').read_text(encoding='utf-8'))
+    document['simulation']['accuracy_order'] = order
+    path = tmp_path / 'case.json'
+    path.write_text(json.dumps(document), encoding='utf-8')
+    with pytest.raises(CaseFormatError, match=r'simulation\.accuracy_order'):
+        load_case(path)
 
 
 def test_schema_command_prints_versioned_contract(

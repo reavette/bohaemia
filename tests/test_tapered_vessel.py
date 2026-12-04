@@ -52,14 +52,14 @@ def test_constant_wall_reproduces_uniform_trajectory(wall: ExponentialWaveSpeedW
     end_time = 0.03
 
     expected = list(
-        ElasticVesselSolver(uniform).solve(
+        ElasticVesselSolver(uniform, accuracy_order=1).solve(
             states,
             end_time=end_time,
             boundary_fluxes=CharacteristicBoundaries(uniform, inlet.flow, outlet),
         )
     )
     actual = list(
-        ElasticVesselSolver(tapered).solve(
+        ElasticVesselSolver(tapered, accuracy_order=1).solve(
             states,
             end_time=end_time,
             boundary_fluxes=CharacteristicBoundaries(tapered, inlet.flow, outlet),
@@ -93,6 +93,7 @@ def test_constant_pressure_equilibrium_with_junction_and_windkessel(
             'join': NetworkJunction(lossless_junction_fluxes),
             'outlet': WindkesselOutlet(2e7, 7e7, 2e-9, pressure),
         },
+        accuracy_order=1,
     )
     end_time = 0.16
     for snapshot in solver.solve(initial, end_time=end_time):
@@ -136,7 +137,7 @@ def test_convergence_to_steady_tapered_flow(wall: ExponentialWaveSpeedWallLaw) -
             reference_flow=flow,
         )
         snapshots = list(
-            ElasticVesselSolver(operator).solve(
+            ElasticVesselSolver(operator, accuracy_order=1).solve(
                 initial,
                 end_time=0.04,
                 boundary_fluxes=CharacteristicBoundaries(operator, lambda _: flow, outlet),

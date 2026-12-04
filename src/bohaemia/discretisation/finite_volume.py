@@ -1,6 +1,6 @@
 """Finite-volume discretisation for uniform and tapered elastic vessels."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import pairwise
 from typing import TYPE_CHECKING, NamedTuple
 
@@ -184,6 +184,7 @@ class TaperedElasticFiniteVolume:
     grid: UniformGrid
     cell_walls: tuple[WallLaw, ...]
     _face_operators: tuple[ElasticFiniteVolume, ...]
+    wall_at: Callable[[float], WallLaw] = field(repr=False, compare=False)
 
     def __init__(self, grid: UniformGrid, wall_at: Callable[[float], WallLaw]) -> None:
         """Sample the wall law at grid centres and faces in metres, with constant fluid density."""
@@ -196,6 +197,11 @@ class TaperedElasticFiniteVolume:
         object.__setattr__(self, 'grid', grid)
         object.__setattr__(self, 'cell_walls', cells)
         object.__setattr__(self, '_face_operators', faces)
+        object.__setattr__(self, 'wall_at', wall_at)
+
+    def face_operator(self, index: int) -> ElasticFiniteVolume:
+        """Return the elastic operator at a face of the grid."""
+        return self._face_operators[index]
 
     @property
     def density(self) -> float:

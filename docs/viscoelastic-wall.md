@@ -181,14 +181,14 @@ equation.
   </div>
 </div>
 
-Each step advances the elastic finite-volume equations and applies any fluid
-friction before solving [Eq. (9)](#eq-wall-momentum-diffusion). The viscous
-substep freezes the updated area and uses backward Euler for flow. An interior
-face uses the centred flow gradient and the harmonic mean of Γ/√<var>A</var>
-in its adjacent cells. The resulting tridiagonal system dissipates discrete
-kinetic energy. The full update is first-order in time, and the elastic
-transport CFL condition sets the timestep. The implicit diffusion substep
-is stable for any positive step at fixed area.
+The third-order integrator solves [Eq. (9)](#eq-wall-momentum-diffusion)
+implicitly at each additive Runge–Kutta stage. It holds the stage area
+fixed while solving for flow. The diffusion operator reconstructs the
+flow gradient from neighbouring cell averages and integrates the varying
+area multiplier using Gauss quadrature. One-sided reconstructions impose
+the end conditions. The first-order integrator applies the viscous term
+after the transport and friction update, using backward Euler and a
+centred gradient with a harmonic face coefficient.
 
 At an inlet, junction or terminal, each attached vessel has zero viscous
 pressure at its end face. This is a homogeneous Neumann condition on flow

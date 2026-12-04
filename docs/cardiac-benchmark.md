@@ -121,6 +121,11 @@ phase grid. The intensity at each sample uses the preceding interval,
 with the last interval also used at phase zero.
 
 ```sh
-task benchmark:cardiac
+task benchmark:cardiac -- --accuracy-order 1
 task test -- tests/test_cardiac_benchmark.py
 ```
+
+The default benchmark task writes third-order traces to
+`build/cardiac-benchmark-results.json`. The optional `--wall-gamma`
+argument sets the Kelvin–Voigt coefficient in Pa·s/m for a coupled
+viscoelastic run, and `--output` selects the result file.

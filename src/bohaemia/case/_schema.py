@@ -190,10 +190,18 @@ class ProbeInput(StrictDocument):
     position_m: float
 
 
+def _integer_order(value: object) -> int:
+    if type(value) is not int:
+        msg = 'accuracy_order must be an integer'
+        raise ValueError(msg)
+    return value
+
+
 class SimulationInput(StrictDocument):
     start_time_s: float
     end_time_s: float
     cfl: float
+    accuracy_order: Annotated[Literal[1, 3], BeforeValidator(_integer_order)] = 3
 
 
 class CaseInput(StrictDocument):

@@ -64,10 +64,11 @@ def test_transparent_connection_reproduces_the_uniform_tube(
             'join': NetworkJunction(transparent),
             'terminal': terminal,
         },
+        accuracy_order=1,
     )
 
     single = list(
-        ElasticVesselSolver(tube).solve(
+        ElasticVesselSolver(tube, accuracy_order=1).solve(
             (rest,) * tube.grid.cell_count,
             end_time=0.068,
             boundary_fluxes=CharacteristicBoundaries(tube, inlet, terminal),
@@ -105,6 +106,7 @@ def test_shared_step_uses_the_strictest_vessel_cfl(wall: ExponentialWaveSpeedWal
             ),
             'terminal': TerminalImpedance.matched(wall),
         },
+        accuracy_order=1,
     )
     initial = {'short': (rest,), 'long': (rest,)}
     snapshots = list(network.solve(initial, end_time=0.061))
@@ -118,10 +120,14 @@ def test_connectivity_reports_unknown_and_repeated_nodes(wall: ExponentialWaveSp
     terminal = TerminalImpedance.matched(wall)
     with pytest.raises(ValueError, match="vessel 'segment' inlet refers to unknown node 'source'"):
         ElasticNetworkSolver(
-            {'segment': NetworkVessel(operator, 'source', 'out')}, {'out': terminal}
+            {'segment': NetworkVessel(operator, 'source', 'out')},
+            {'out': terminal},
+            accuracy_order=1,
         )
     with pytest.raises(ValueError, match="vessel 'segment' has both endpoints on node 'out'"):
-        ElasticNetworkSolver({'segment': NetworkVessel(operator, 'out', 'out')}, {'out': terminal})
+        ElasticNetworkSolver(
+            {'segment': NetworkVessel(operator, 'out', 'out')}, {'out': terminal}, accuracy_order=1
+        )
 
 
 def test_reports_reversed_terminal_and_dangling_junction(wall: ExponentialWaveSpeedWallLaw) -> None:
@@ -132,12 +138,14 @@ def test_reports_reversed_terminal_and_dangling_junction(wall: ExponentialWaveSp
     with pytest.raises(
         ValueError, match="outlet node 'source' requires one outlet, got vessel 'segment' inlet"
     ):
-        ElasticNetworkSolver(vessels, {'source': terminal, 'out': inlet})
+        ElasticNetworkSolver(vessels, {'source': terminal, 'out': inlet}, accuracy_order=1)
     with pytest.raises(
         ValueError,
         match="junction 'out' requires at least two endpoints, got vessel 'segment' outlet",
     ):
-        ElasticNetworkSolver(vessels, {'source': inlet, 'out': NetworkJunction(lambda *_: {})})
+        ElasticNetworkSolver(
+            vessels, {'source': inlet, 'out': NetworkJunction(lambda *_: {})}, accuracy_order=1
+        )
 
 
 def test_rejects_a_shared_external_inlet(wall: ExponentialWaveSpeedWallLaw) -> None:
@@ -151,7 +159,7 @@ def test_rejects_a_shared_external_inlet(wall: ExponentialWaveSpeedWallLaw) -> N
     with pytest.raises(
         ValueError, match=r"inlet node 'source'.*vessel 'left' inlet, vessel 'right' inlet"
     ):
-        ElasticNetworkSolver(vessels, nodes)
+        ElasticNetworkSolver(vessels, nodes, accuracy_order=1)
 
 
 def test_rejects_an_unattached_node(wall: ExponentialWaveSpeedWallLaw) -> None:
@@ -161,6 +169,7 @@ def test_rejects_an_unattached_node(wall: ExponentialWaveSpeedWallLaw) -> None:
         ElasticNetworkSolver(
             {'segment': NetworkVessel(operator, 'source', 'out')},
             {'source': NetworkInlet(lambda _: 0), 'out': terminal, 'unused': terminal},
+            accuracy_order=1,
         )
 
 
@@ -177,6 +186,7 @@ def test_rejects_missing_junction_flux_before_any_step(wall: ExponentialWaveSpee
             'join': NetworkJunction(lambda *_: {'left': ConservedPair(0, 0)}),
             'out': TerminalImpedance.matched(wall),
         },
+        accuracy_order=1,
     )
     initial = {'left': (rest,), 'right': (rest,)}
     trajectory = network.solve(initial, end_time=0.02)
@@ -190,6 +200,7 @@ def test_initial_state_errors_identify_the_vessel(wall: ExponentialWaveSpeedWall
     network = ElasticNetworkSolver(
         {'segment': NetworkVessel(operator, 'source', 'out')},
         {'source': NetworkInlet(lambda _: 0), 'out': TerminalImpedance.matched(wall)},
+        accuracy_order=1,
     )
     with pytest.raises(ValueError, match=r'expected initial states for .*segment'):
         next(network.solve({}, end_time=0))
@@ -218,6 +229,7 @@ def test_rejects_invalid_update_before_yielding_a_network_snapshot(
             ),
             'out': TerminalImpedance.matched(wall),
         },
+        accuracy_order=1,
     )
     rest = VesselState(wall.reference_area, 0)
     initial = {'left': (rest,), 'right': (rest,)}
