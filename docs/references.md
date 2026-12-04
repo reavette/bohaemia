@@ -22,6 +22,12 @@ Determination of wave speed and wave separation in the arteries.
 *Journal of Biomechanics*, 34(9), 1145–1155.
 [DOI 10.1016/S0021-9290(01)00076-8](https://doi.org/10.1016/S0021-9290(01)00076-8).
 
+## LeVeque (2002) { #leveque-2002 }
+
+LeVeque, R. J. (2002). *Finite Volume Methods for Hyperbolic Problems*.
+Cambridge University Press.
+[DOI 10.1017/CBO9780511791253](https://doi.org/10.1017/CBO9780511791253).
+
 ## Mynard and Nithiarasu (2008) { #mynard-nithiarasu-2008 }
 
 Mynard, J. P., and Nithiarasu, P. (2008). A 1D arterial blood flow model

@@ -4,8 +4,10 @@
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from math import pi, sin, sqrt
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from manim import (
     DashedLine,
@@ -22,8 +24,11 @@ from manim import (
     linear,
 )
 
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
 REFERENCE = json.loads(
-    (Path(__file__).resolve().parents[1] / 'docs/assets/pulse-reference.json').read_text(
+    (Path(__file__).resolve().parents[1] / 'assets/pulse-reference.json').read_text(
         encoding='utf-8',
     ),
 )
@@ -130,6 +135,20 @@ def drawing(time: float, zoom: float) -> VGroup:
     return parts
 
 
+@dataclass(slots=True)
+class _ReadoutUpdater:
+    value: Callable[[], str]
+    make_label: Callable[[str], Text]
+    displayed: str
+
+    def __call__(self, item: Text) -> None:
+        """Update the label when its formatted value changes."""
+        latest = self.value()
+        if latest != self.displayed:
+            item.become(self.make_label(latest))
+            self.displayed = latest
+
+
 class ElasticPulse(Scene):
     """Follow one parcel, then show the wave crossing the reference tube."""
 
@@ -158,16 +177,11 @@ class ElasticPulse(Scene):
 
             displayed = value()
             colour = SILVER if parcel else FORWARD
-            text = label(displayed, x, y, 33, colour)
 
-            def update(item: Text) -> None:
-                nonlocal displayed
-                latest = value()
-                if latest != displayed:
-                    item.become(label(latest, x, y, 33, colour))
-                    displayed = latest
+            def make_label(formatted: str) -> Text:
+                return label(formatted, x, y, 33, colour)
 
-            return text.add_updater(update)
+            return make_label(displayed).add_updater(_ReadoutUpdater(value, make_label, displayed))
 
         legend_y = -1.05
         footer = f'Slowed playback  ·  Radial change enlarged {WALL_SCALE}-fold'
