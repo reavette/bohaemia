@@ -94,8 +94,8 @@ equation.
 The pressure–area law relates the cross-sectional area to pressure at constant
 external pressure. We denote the reference area and pressure by
 <var>A</var><sub>0</sub> and <var>P</var><sub>0</sub>, respectively. We use the
-elastic limit of the Reavette wall law with wall viscosity parameter Γ = 0 and
-dimensionless strain-stiffening parameter α = 0.5
+zero-viscosity limit of the exponential wave-speed wall model, with Γ = 0
+and dimensionless strain-stiffening parameter α = 0.5
 ([Reavette et al., 2020, Eq. 5 and Appendix 1](references.md#reavette-2020)).
 
 The [viscoelastic wall law](viscoelastic-wall.md) extends this relation
