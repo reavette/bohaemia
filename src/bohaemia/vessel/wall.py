@@ -6,10 +6,11 @@ from sys import float_info
 from typing import TYPE_CHECKING, ClassVar
 
 from bohaemia._validation import require_finite
-from bohaemia.vessel.reymond import HolensteinHistory, ReymondWall
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+    from bohaemia.vessel.reymond import ReymondWall
 
 _LOG1P_MAX_RELATIVE_OFFSET = 0.5
 _QUADRATURE_RELATIVE_TOLERANCE = 1e-12
@@ -321,7 +322,12 @@ class ReymondElasticWallLaw:
     """Reymond's elastic control law in the network's wall interface."""
 
     material: ReymondWall
+    external_pressure: float = 0.0
     gamma: ClassVar[float] = 0.0
+
+    def __post_init__(self) -> None:
+        """Require finite pressure surrounding the vessel."""
+        require_finite(external_pressure=self.external_pressure)
 
     @property
     def reference_area(self) -> float:
@@ -330,8 +336,8 @@ class ReymondElasticWallLaw:
 
     @property
     def reference_pressure(self) -> float:
-        """Return the transmural reference pressure."""
-        return self.material.reference_pressure
+        """Return the luminal reference pressure."""
+        return self.material.reference_pressure + self.external_pressure
 
     @property
     def reference_wave_speed(self) -> float:
@@ -345,16 +351,15 @@ class ReymondElasticWallLaw:
 
     def area(self, pressure: float) -> float:
         """Compute the elastic area at the specified pressure."""
-        return self.material.elastic_area(pressure)
+        return self.material.elastic_area(pressure - self.external_pressure)
 
     def pressure(self, area: float) -> float:
         """Invert the compliance law without an accumulated creep area."""
-        reference = self.reference_area
-        return self.material.pressure(area, HolensteinHistory(reference, reference))
+        return self.material.pressure_from_elastic_area(area) + self.external_pressure
 
     def pressure_derivative(self, area: float) -> float:
         """Return the local inverse area compliance."""
-        return 1 / self.material.compliance(self.pressure(area))
+        return 1 / self.material.compliance(self.pressure(area) - self.external_pressure)
 
     def wave_speed(self, area: float) -> float:
         """Return the speed of elastic waves."""
@@ -367,15 +372,14 @@ class ReymondElasticWallLaw:
 
     def pressure_flux_primitive(self, area: float) -> float:
         """Integrate the pressure flux using pressure as the integration variable."""
-        increment = self.pressure(area) - self.reference_pressure
-        integral = _integrate_unit_interval(
-            lambda fraction: self.area(self.reference_pressure + increment * fraction)
-        )
-        return increment * integral / self.density
+        pressure = self.pressure(area) - self.external_pressure
+        return self.material.integrated_elastic_area(pressure) / self.density
 
     def characteristic_integral(self, area: float) -> float:
         """Integrate elastic wave speed divided by area from the reference area."""
         require_finite(area=area, positive=True)
+        if area >= self.reference_area / 4:
+            return self.characteristic_at_pressure(self.pressure(area))
         root = sqrt(self.reference_area)
         increment = sqrt(area) - root
         integral = _integrate_unit_interval(
@@ -384,6 +388,19 @@ class ReymondElasticWallLaw:
             )
         )
         return 2 * increment * integral
+
+    def characteristic_at_pressure(self, pressure: float) -> float:
+        """Evaluate the characteristic integral using pressure as the coordinate."""
+        reference = self.material.reference_pressure
+        increment = pressure - self.external_pressure - reference
+        integral = _integrate_unit_interval(
+            lambda fraction: self._characteristic_derivative(reference + increment * fraction)
+        )
+        return increment * integral
+
+    def _characteristic_derivative(self, pressure: float) -> float:
+        area = self.material.elastic_area(pressure)
+        return sqrt(self.material.compliance(pressure) / (self.density * area))
 
     def area_from_characteristic_integral(self, integral: float) -> float:
         """Invert the monotonically increasing elastic characteristic integral."""

@@ -27,6 +27,7 @@ from bohaemia.case._schema import (
     PrescribedInput,
     PressureInitial,
     ReymondElasticWallInput,
+    ReymondVentricularInput,
     SquareRootWallInput,
     VentricularInput,
     WindkesselInput,
@@ -36,6 +37,7 @@ from bohaemia.discretisation._quadratic import THIRD_ORDER, constant_pressure_ar
 from bohaemia.discretisation._runge_kutta import TimeKnots
 from bohaemia.discretisation._stepping import maximum_signal_speed, require_time_interval
 from bohaemia.heart import DoubleHillActivation, IdealValve, LeftVentricle, MynardValve, ValveState
+from bohaemia.heart.reymond import ReymondVentricle
 from bohaemia.network import ElasticNetworkSolver, NetworkSnapshot, NetworkVessel
 from bohaemia.vessel import (
     ExponentialWaveSpeedWallLaw,
@@ -141,7 +143,8 @@ def _wall(value: WallInput, density: float, location: str) -> WallLaw:
                     value.reference_distensibility_per_pa,
                     density,
                     creep_coefficient=0.0,
-                )
+                ),
+                value.external_pressure_pa,
             )
         reference = (
             value.reference_area_m2,
@@ -169,12 +172,14 @@ def _taper(grid: UniformGrid, inlet: WallLaw, outlet: WallLaw) -> TaperedElastic
             return ReymondElasticWallLaw(
                 ReymondWall(
                     root_area**2,
-                    complement * inlet.reference_pressure + fraction * outlet.reference_pressure,
+                    complement * inlet.material.reference_pressure
+                    + fraction * outlet.material.reference_pressure,
                     complement * inlet.material.reference_distensibility
                     + fraction * outlet.material.reference_distensibility,
                     inlet.density,
                     creep_coefficient=0.0,
-                )
+                ),
+                complement * inlet.external_pressure + fraction * outlet.external_pressure,
             )
         reference = (
             complement * inlet.reference_area + fraction * outlet.reference_area,
@@ -305,6 +310,21 @@ def _node(
             return NetworkInlet(_signal(value.flow_m3_per_s), _knots(value.flow_m3_per_s)), None
         case VentricularInput():
             return _root(value, density)
+        case ReymondVentricularInput():
+            model = ReymondVentricle(
+                _signal(value.elastance_pa_per_m3),
+                value.dead_volume_m3,
+                value.filling_pressure_pa,
+                value.filling_resistance_pa_s_per_m3,
+                value.resistance_coefficient_s_per_m3,
+            )
+            return VentricularInlet(
+                model,
+                IdealValve(model.filling_resistance),
+                None,
+                _signal(model.filling_pressure),
+                elastance_knots=_knots(value.elastance_pa_per_m3),
+            ), VentricularInletState(value.initial_volume_m3)
         case JunctionInput():
             fluxes = (
                 static_pressure_junction_fluxes

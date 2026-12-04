@@ -22,6 +22,7 @@ if TYPE_CHECKING:
 _MIN_ENDPOINTS = 2
 _ROOT_STEPS = 80
 _FLOW_ROUNDOFF = 128 * float_info.epsilon
+_LOCAL_NEWTON_STEPS = 8
 
 
 @dataclass(frozen=True, slots=True)
@@ -290,6 +291,47 @@ def _equal_pressure_states(
     raise ValueError(msg)
 
 
+def _local_static_states(
+    endpoints: Mapping[str, JunctionEndpoint],
+) -> dict[str, VesselState] | None:
+    """Start with a local pressure solve before constructing full sonic brackets."""
+    data = []
+    for name, endpoint in endpoints.items():
+        wall, state = endpoint.operator.wall, endpoint.state
+        speed = wall.wave_speed(state.area)
+        if not abs(state.velocity) < speed:
+            return None
+        sign = 1 if endpoint.end is VesselEnd.INLET else -1
+        invariant = state.velocity - sign * wall.characteristic_integral(state.area)
+        data.append((name, wall, sign, invariant, state.area * speed))
+
+    pressure = next(iter(endpoints.values())).operator.wall.pressure(
+        next(iter(endpoints.values())).state.area
+    )
+    tolerance = _FLOW_ROUNDOFF * fsum(row[-1] for row in data)
+    for _ in range(_LOCAL_NEWTON_STEPS):
+        states = {}
+        flows, derivatives = [], []
+        for name, wall, sign, invariant, _ in data:
+            try:
+                area = wall.area(pressure)
+                velocity = invariant + sign * wall.characteristic_integral(area)
+                speed = wall.wave_speed(area)
+            except ValueError:
+                return None
+            if abs(velocity) >= speed:
+                return None
+            state = VesselState(area, area * velocity)
+            states[name] = state
+            flows.append(sign * state.flow)
+            derivatives.append(area / (wall.density * speed) * (1 + sign * velocity / speed))
+        balance = fsum(flows)
+        if abs(balance) <= tolerance:
+            return states
+        pressure -= balance / fsum(derivatives)
+    return None
+
+
 def lossless_junction_states(
     endpoints: Mapping[str, JunctionEndpoint], *, static_pressure: bool = False
 ) -> dict[str, VesselState]:
@@ -302,6 +344,8 @@ def lossless_junction_states(
     if len(endpoints) < _MIN_ENDPOINTS:
         msg = 'a lossless junction requires at least two vessel endpoints'
         raise ValueError(msg)
+    if static_pressure and (states := _local_static_states(endpoints)) is not None:
+        return states
     branches = {}
     for name, endpoint in endpoints.items():
         try:

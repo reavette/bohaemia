@@ -63,6 +63,11 @@ tasks:
     cmds:
       - uv run --locked python -m tools.adan56_benchmark {{.CLI_ARGS}}
 
+  benchmark:reymond:control:
+    desc: Build the elastic control case for the 103-vessel Reymond benchmark
+    cmds:
+      - uv run --locked python -m tools.reymond_benchmark {{.CLI_ARGS}}
+
   benchmark:adan56:verify:
     desc: Run the first-order ADAN56 verification recipe and write its comparison
     cmds:
