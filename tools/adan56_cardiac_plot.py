@@ -19,6 +19,11 @@ PANELS = (
     ('Aortic root pressure', 'Time within beat (ms)', 'Pressure (mmHg)'),
     ('Aortic root flow', 'Time within beat (ms)', 'Flow (mL/s)'),
 )
+TEXT_STYLE = {
+    'title': (24, 700, '#f4f5f6'),
+    'heading': (15, 700, '#eef0f3'),
+    '': (12, 400, '#c4cbd3'),
+}
 
 
 def _scale(values: list[float]) -> list[float]:
@@ -53,7 +58,11 @@ def _series(folder: Path) -> dict:
 
 
 def _text(x: float, y: float, label: str, *, style: str = '', anchor: str = 'start') -> str:
-    return f'<text x="{x}" y="{y}" text-anchor="{anchor}" class="{style}">{escape(label)}</text>'
+    size, weight, colour = TEXT_STYLE[style]
+    return (
+        f'<text x="{x}" y="{y}" text-anchor="{anchor}" font-family="Helvetica, Arial, sans-serif" '
+        f'font-size="{size}" font-weight="{weight}" fill="{colour}">{escape(label)}</text>'
+    )
 
 
 def _panel(traces: dict, axes: list[list[float]], x: int, y: int) -> list[str]:
@@ -96,10 +105,7 @@ def render(folder: Path) -> None:
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img">',
         '<title>Ventricular waveforms under two arterial loads</title>',
-        '<style>text{font:12px system-ui,sans-serif;fill:#c4cbd3}'
-        '.title{font-size:24px;font-weight:660;fill:#f4f5f6}'
-        '.heading{font-size:15px;font-weight:630;fill:#eef0f3}'
-        '.grid{stroke:#313944;fill:none}'
+        '<style>.grid{stroke:#313944;fill:none}'
         'polyline{fill:none;stroke-width:2;stroke-linejoin:round}</style>',
         f'<rect width="{width}" height="{height}" rx="12" fill="#11151c"/>',
         _text(25, 39, 'Ventricular waveforms under two arterial loads', style='title'),
