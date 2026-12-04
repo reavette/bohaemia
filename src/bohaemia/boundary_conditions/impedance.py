@@ -4,8 +4,9 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from bohaemia._validation import require_finite
-from bohaemia.boundary_conditions._subcritical import solve_boundary_state
+from bohaemia.boundary_conditions._subcritical import pressure_flow_state, solve_boundary_state
 from bohaemia.vessel import VesselEnd
+from bohaemia.vessel.wall import ReymondElasticWallLaw
 
 if TYPE_CHECKING:
     from bohaemia.vessel import VesselState, WallLaw
@@ -41,6 +42,14 @@ class TerminalImpedance:
 
     def state(self, wall: WallLaw, interior: VesselState) -> VesselState:
         """Solve the outlet state at the specified impedance and fixed W+."""
+        if isinstance(wall, ReymondElasticWallLaw):
+            return pressure_flow_state(
+                wall,
+                interior,
+                VesselEnd.OUTLET,
+                self.reference_pressure - self.impedance * self.reference_flow,
+                self.impedance,
+            )
 
         def residual(state: VesselState) -> float:
             pressure_change = wall.pressure(state.area) - self.reference_pressure

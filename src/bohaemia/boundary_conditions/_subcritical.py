@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from bohaemia.vessel import WallLaw
 
 _BISECTION_STEPS = 80
+_NEWTON_STEPS = 8
 SUBCRITICAL_SHIFT_LIMIT = 6.0
 
 
@@ -146,3 +147,40 @@ def solve_boundary_state(
         msg = f'{end.value} condition has no solution on the connected subcritical branch'
         raise ValueError(msg)
     return state
+
+
+def pressure_flow_state(
+    wall: WallLaw,
+    interior: VesselState,
+    end: VesselEnd,
+    pressure_offset: float,
+    impedance: float,
+) -> VesselState:
+    """Solve a linear pressure-flow line on a subcritical characteristic."""
+    sign = 1 if end is VesselEnd.INLET else -1
+    speed = subcritical_speed(wall, interior, end)
+    invariant = interior.velocity - sign * wall.characteristic_integral(interior.area)
+    pressure = wall.pressure(interior.area)
+    tolerance = 2e-13 * max(abs(pressure), abs(pressure_offset), 1.0)
+    for _ in range(_NEWTON_STEPS):
+        try:
+            area = wall.area(pressure)
+            velocity = invariant + sign * wall.characteristic_integral(area)
+            speed = wall.wave_speed(area)
+        except ValueError:
+            break
+        if abs(velocity) >= speed:
+            break
+        flow = area * velocity
+        residual = pressure - pressure_offset + sign * impedance * flow
+        if abs(residual) <= tolerance:
+            return VesselState(area, flow)
+        derivative = 1 + impedance * area / (wall.density * speed) * (1 + sign * velocity / speed)
+        pressure -= residual / derivative
+
+    return solve_boundary_state(
+        wall,
+        interior,
+        end,
+        lambda state: wall.pressure(state.area) - pressure_offset + sign * impedance * state.flow,
+    )

@@ -41,7 +41,6 @@ from bohaemia.discretisation._viscous import ViscousDiffusion
 from bohaemia.discretisation.finite_volume import ConservedPair
 from bohaemia.heart.valves import (
     VALVE_EVENT_OPENING_FRACTION,
-    IdealValve,
     MynardValve,
     ValveRates,
     predict_valve,
@@ -911,13 +910,13 @@ class ElasticNetworkSolver:
 
 
 def _valve_transition(
-    valve: CardiacValve, old: ValveStage, new: ValveStage, interval: tuple[float, float]
+    valve: CardiacValve | None, old: ValveStage, new: ValveStage, interval: tuple[float, float]
 ) -> ValveTransition | None:
-    if isinstance(valve, IdealValve):
-        previous, current = old.pressure_drop, new.pressure_drop
-    else:
+    if isinstance(valve, MynardValve):
         previous = old.state.opening - VALVE_EVENT_OPENING_FRACTION
         current = new.state.opening - VALVE_EVENT_OPENING_FRACTION
+    else:
+        previous, current = old.pressure_drop, new.pressure_drop
     opens = current > 0
     if (previous > 0) == opens:
         return None
@@ -956,7 +955,8 @@ def _known_breakpoints(nodes: Iterable[NetworkNode]) -> tuple[TimeKnots, ...]:
         if isinstance(node, NetworkInlet) and node.knots is not None:
             knots.append(node.knots)
         if isinstance(node, VentricularInlet):
-            knots.append(TimeKnots((0,), node.ventricle.activation.period))
+            if node.activation_knots is not None:
+                knots.append(node.activation_knots)
             if node.atrial_knots is not None:
                 knots.append(node.atrial_knots)
     return tuple(knots)

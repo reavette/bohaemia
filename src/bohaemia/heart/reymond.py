@@ -29,18 +29,18 @@ class ReymondVentricle:
             msg = 'resistance_coefficient must be non-negative'
             raise ValueError(msg)
 
-    def isovolumic_pressure(self, time: float, volume: float) -> float:
+    def pressure(self, time: float, volume: float) -> float:
         """Return the pressure upstream of the ventricle's internal resistance."""
         return self.elastance(time) * (volume - self.dead_volume)
 
     def filling_flow(self, time: float, volume: float) -> float:
         """Return the unidirectional inflow from the venous pressure reservoir."""
-        pressure = self.isovolumic_pressure(time, volume)
+        pressure = self.pressure(time, volume)
         return max(0.0, (self.filling_pressure - pressure) / self.filling_resistance)
 
     def pressure_drop_coefficients(self, time: float, volume: float) -> tuple[float, float]:
         """Return chamber pressure and the proportional ejection resistance."""
-        pressure = self.isovolumic_pressure(time, volume)
+        pressure = self.pressure(time, volume)
         return pressure, self.resistance_coefficient * max(0.0, pressure)
 
 

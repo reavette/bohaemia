@@ -13,7 +13,7 @@ from bohaemia.boundary_conditions import NetworkJunction, VentricularInlet, Wind
 from bohaemia.case._json import StrictDocument
 from bohaemia.discretisation import ElasticFiniteVolume
 from bohaemia.discretisation._quadratic import THIRD_ORDER
-from bohaemia.heart.valves import VALVE_EVENT_OPENING_FRACTION, IdealValve, valve_stage
+from bohaemia.heart.valves import VALVE_EVENT_OPENING_FRACTION, MynardValve, valve_stage
 from bohaemia.vessel import VesselEnd
 
 if TYPE_CHECKING:
@@ -263,7 +263,7 @@ class _SampleTime:
         old, new = self.before.ventricular_states[name], self.after.ventricular_states[name]
         volume = _lerp(old.volume, new.volume, self.weight)
         root = self.boundary(trace.vessel, VesselEnd.INLET)
-        pressure = trace.inlet.ventricle.pressure(self.time, volume)
+        isovolumic_pressure = trace.inlet.ventricle.pressure(self.time, volume)
         mitral_flow, aortic_flow = new.mitral.flow, new.aortic.flow
         mitral_opening = _lerp(old.mitral.opening, new.mitral.opening, self.weight)
         aortic_opening = _lerp(old.aortic.opening, new.aortic.opening, self.weight)
@@ -271,18 +271,18 @@ class _SampleTime:
             mitral = valve_stage(
                 trace.inlet.mitral_valve,
                 old.mitral,
-                trace.inlet.atrial_pressure(self.time) - pressure,
+                trace.inlet.atrial_pressure(self.time) - isovolumic_pressure,
                 0,
             ).state
             mitral_flow, mitral_opening = mitral.flow, mitral.opening
             aortic_flow = root.state.flow if root is not None else old.aortic.flow
             aortic_opening = (
-                float(aortic_flow > 0)
-                if isinstance(trace.inlet.aortic_valve, IdealValve)
-                else old.aortic.opening
+                old.aortic.opening
+                if isinstance(trace.inlet.aortic_valve, MynardValve)
+                else float(aortic_flow > 0)
             )
         return {
-            'pressure_pa': pressure,
+            'pressure_pa': trace.inlet.reported_pressure(self.time, volume, aortic_flow),
             'volume_m3': volume,
             'mitral_flow_m3_per_s': mitral_flow,
             'aortic_flow_m3_per_s': aortic_flow,

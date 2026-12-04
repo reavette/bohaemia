@@ -2,7 +2,7 @@
 
 import csv
 import json
-from math import pi
+from math import exp, fsum, log, pi
 from pathlib import Path
 
 import pytest
@@ -14,10 +14,11 @@ from bohaemia.case.results import record_case
 from bohaemia.discretisation import ElasticFiniteVolume, UniformGrid
 from bohaemia.heart.reymond import CoronaryModulation, ReymondVentricle
 from bohaemia.vessel import SquareRootWallLaw, VesselEnd, VesselState
-from bohaemia.vessel.reymond import HolensteinHistory, ReymondWall
+from bohaemia.vessel.reymond import RELAXATION_SPECTRUM, HolensteinHistory, ReymondWall
 from bohaemia.vessel.wall import ReymondElasticWallLaw
 from bohaemia.vessel.womersley import WomersleyMode, periodic_wall_forcing
-from tools.reymond_data import read_segments
+from tools.reymond_benchmark import PROBES, case_document, elastance_knots, read_topology
+from tools.reymond_data import TERMINALS, read_segments
 
 TABLE = Path(__file__).parents[1] / 'assets' / 'reymond' / 'vessels.csv'
 
@@ -40,6 +41,33 @@ def test_all_reymond_outlets_preserve_total_resistance() -> None:
                 segment.terminal_resistance
             )
             assert outlet.compliance == segment.terminal_compliance
+
+
+def test_reymond_figure_2_network_runs_through_case(tmp_path: Path) -> None:
+    segments = read_segments()
+    topology = read_topology(segments)
+    assert topology[6].outlet == topology[20].outlet == topology[56].inlet
+    assert topology[66].inlet == topology[62].inlet == topology[79].outlet
+    assert topology[77].outlet == topology[69].outlet == topology[78].inlet
+    assert topology[1].outlet == topology[95].inlet == topology[97].inlet
+    assert topology[68].external_pressure == pytest.approx(15 * 133.322)
+    document = case_document(duration=1e-5, maximum_cell_width=0.03, cfl=0.35)
+    path = tmp_path / 'reymond.json'
+    path.write_text(json.dumps(document))
+    case = load_case(path)
+    result = record_case(case, sample_intervals=2)
+    assert result.probes.keys() == PROBES.keys()
+    assert len(result.windkessels) == TERMINALS
+    assert result.conservation.network is not None
+    assert result.conservation.network.residual_m3 == pytest.approx(0, abs=1e-15)
+
+
+def test_reymond_elastance_uses_published_timing_and_extrema() -> None:
+    knots = elastance_knots()
+    scale = 133.322 / 1e-6
+    assert knots[0] == pytest.approx((0, 0.08 * scale))
+    assert knots[-1] == pytest.approx((0.8, 0.08 * scale))
+    assert max(knots, key=lambda row: row[1]) == pytest.approx((0.34, 2.6 * scale))
 
 
 @pytest.mark.parametrize('pressure', [5500, 9000, 13332.2, 16000, 24000])
@@ -94,25 +122,35 @@ def test_reymond_elastic_control_runs_through_network_case(tmp_path: Path) -> No
     assert result.conservation.arteries.residual_m3 == pytest.approx(0, abs=1e-14)
 
 
-def test_wall_memory_reproduces_creep_step_and_relaxes() -> None:
+@pytest.mark.parametrize('time', [0.00001, 0.00081, 0.01, 0.1, 0.41, 1.0])
+def test_wall_memory_quadrature_resolves_published_kernel(time: float) -> None:
+    expected = (exp(-time / 0.41) - exp(-time / 0.00081)) / time
+    discrete = fsum(weight * rate * exp(-rate * time) for rate, weight in RELAXATION_SPECTRUM)
+    assert discrete == pytest.approx(expected, rel=2e-5)
+
+
+def test_wall_memory_reproduces_creep_step_and_equilibrates() -> None:
     wall = ReymondWall(8e-4, 13332.2, 5.46e-3 / 133.322, 1050, 0.05)
     area = wall.reference_area
     target = 1.1 * area
     initial = HolensteinHistory.equilibrium(area)
-    assert initial.rates(area) == (0.0, 0.0)
+    assert not any(initial.rates(area))
     assert wall.creep_area(initial.advance_constant(target, 0.01)) > 0
-    assert wall.creep_area(initial.advance_constant(target, 30)) == pytest.approx(0, abs=1e-15)
+    assert wall.creep_area(initial.advance_constant(target, 30)) == pytest.approx(
+        0.05 * (target - area) * log(0.41 / 0.00081)
+    )
 
 
-def test_reymond_implicit_memory_stage_satisfies_both_equations() -> None:
+def test_reymond_implicit_memory_stage_satisfies_each_equation() -> None:
     wall = ReymondWall(8e-4, 13332.2, 5.46e-3 / 133.322, 1050, 0.05)
-    predictor = HolensteinHistory(7.9e-4, 7.8e-4)
+    predictor = HolensteinHistory.equilibrium(7.9e-4).advance_constant(7.7e-4, 0.02)
     diagonal = 0.002
     history, rates = wall.history_stage(wall.reference_area, predictor, diagonal)
     elastic = wall.reference_area - wall.creep_area(history)
     assert history.rates(elastic) == pytest.approx(rates)
-    assert history.fast_area == pytest.approx(predictor.fast_area + diagonal * rates[0])
-    assert history.slow_area == pytest.approx(predictor.slow_area + diagonal * rates[1])
+    assert history.areas == pytest.approx(
+        tuple(value + diagonal * rate for value, rate in zip(predictor.areas, rates, strict=True))
+    )
 
 
 @pytest.mark.parametrize('radius', [0.0005, 0.015])
@@ -167,6 +205,37 @@ def test_reymond_chamber_filling_and_ejection_coefficients() -> None:
     assert ventricle.filling_flow(0, 2e-5) == pytest.approx(0.0025)
     assert ventricle.filling_flow(0, 4e-5) == 0
     assert ventricle.pressure_drop_coefficients(0, 2e-5) == pytest.approx((1000, 500000))
+
+
+@pytest.mark.parametrize('coefficient', [0.0, 500.0])
+def test_reymond_cardiac_boundary_runs_through_network_case(
+    tmp_path: Path, coefficient: float
+) -> None:
+    example = TABLE.parents[2] / 'examples' / 'ventricular-inlet.json'
+    document = json.loads(example.read_text())
+    document['simulation']['end_time_s'] = 0.02
+    document['nodes']['root'] = {
+        'kind': 'reymond_ventricular_inlet',
+        'elastance_pa_per_m3': {'period_s': 0.8, 'knots': [[0, 120e6], [0.8, 120e6]]},
+        'dead_volume_m3': 15e-6,
+        'filling_pressure_pa': 14 * 133.322,
+        'filling_resistance_pa_s_per_m3': 0.003 * 133.322 / 1e-6,
+        'resistance_coefficient_s_per_m3': coefficient,
+        'initial_volume_m3': 110e-6,
+    }
+    path = tmp_path / 'case.json'
+    path.write_text(json.dumps(document))
+    result = record_case(load_case(path), sample_intervals=3)
+    for sample in result.ventricles['root'].samples:
+        assert sample.mitral_flow_m3_per_s == 0
+        assert sample.aortic_flow_m3_per_s > 0
+        assert sample.aortic_root_pressure_pa == pytest.approx(sample.pressure_pa)
+        chamber_pressure = 120e6 * (sample.volume_m3 - 15e-6)
+        assert sample.pressure_pa == pytest.approx(
+            chamber_pressure * (1 - coefficient * sample.aortic_flow_m3_per_s)
+        )
+    assert result.conservation.arteries.residual_m3 == pytest.approx(0, abs=1e-14)
+    assert result.conservation.ventricles['root'].residual_m3 == pytest.approx(0, abs=1e-14)
 
 
 def test_reymond_coronary_modulation_preserves_outlet_resistance_ratio() -> None:

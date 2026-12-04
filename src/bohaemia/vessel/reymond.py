@@ -1,7 +1,7 @@
 """Reymond's Langewouters elastic law and Holenstein creep states in SI."""
 
 from dataclasses import dataclass
-from math import atan, expm1, sqrt
+from math import atan, exp, expm1, fsum, log, log1p, sqrt
 from typing import Self
 
 from bohaemia._validation import require_finite
@@ -14,35 +14,59 @@ _COMPLIANCE_WIDTH_PA = 30 * _MMHG_PA
 _FAST_SECONDS = 0.00081
 _SLOW_SECONDS = 0.41
 _ROOT_STEPS = 70
+_LOG_RATE_MIDPOINT = -(log(_FAST_SECONDS) + log(_SLOW_SECONDS)) / 2
+_LOG_RATE_RADIUS = log(_SLOW_SECONDS / _FAST_SECONDS) / 2
+_GAUSS_LEGENDRE = (
+    (0.095012509838, 0.189450610455),
+    (0.281603550779, 0.182603415045),
+    (0.458016777657, 0.169156519395),
+    (0.617876244403, 0.149595988817),
+    (0.755404408355, 0.124628971256),
+    (0.865631202388, 0.095158511682),
+    (0.944575023073, 0.062253523939),
+    (0.989400934992, 0.027152459412),
+)
+RELAXATION_SPECTRUM = tuple(
+    (exp(_LOG_RATE_MIDPOINT + sign * point * _LOG_RATE_RADIUS), weight * _LOG_RATE_RADIUS)
+    for sign in (-1, 1)
+    for point, weight in _GAUSS_LEGENDRE
+)
 
 
 @dataclass(frozen=True, slots=True)
 class HolensteinHistory:
-    """Exponentially weighted elastic areas for the two terms of the creep kernel."""
+    """Elastic area history on a quadrature of the logarithmic relaxation spectrum."""
 
-    fast_area: float
-    slow_area: float
+    areas: tuple[float, ...]
+
+    def __post_init__(self) -> None:
+        """Require one filtered area per quadrature rate."""
+        if len(self.areas) != len(RELAXATION_SPECTRUM):
+            msg = 'wall memory requires one area per relaxation rate'
+            raise ValueError(msg)
 
     @classmethod
     def equilibrium(cls, elastic_area: float) -> Self:
         """Represent constant elastic area before the beginning of the run."""
         require_finite(elastic_area=elastic_area, positive=True)
-        return cls(elastic_area, elastic_area)
+        return cls((elastic_area,) * len(RELAXATION_SPECTRUM))
 
-    def rates(self, elastic_area: float) -> tuple[float, float]:
+    def rates(self, elastic_area: float) -> tuple[float, ...]:
         """Return the derivatives to use at a coupled time integration stage."""
         require_finite(elastic_area=elastic_area, positive=True)
-        return (
-            (elastic_area - self.fast_area) / _FAST_SECONDS,
-            (elastic_area - self.slow_area) / _SLOW_SECONDS,
+        return tuple(
+            rate * (elastic_area - area)
+            for area, (rate, _) in zip(self.areas, RELAXATION_SPECTRUM, strict=True)
         )
 
     def advance_constant(self, elastic_area: float, duration: float) -> HolensteinHistory:
         """Evaluate the exact update under constant elastic area."""
         require_finite(elastic_area=elastic_area, duration=duration, positive=True)
         return HolensteinHistory(
-            self.fast_area - expm1(-duration / _FAST_SECONDS) * (elastic_area - self.fast_area),
-            self.slow_area - expm1(-duration / _SLOW_SECONDS) * (elastic_area - self.slow_area),
+            tuple(
+                area - expm1(-rate * duration) * (elastic_area - area)
+                for area, (rate, _) in zip(self.areas, RELAXATION_SPECTRUM, strict=True)
+            )
         )
 
 
@@ -107,36 +131,60 @@ class ReymondWall:
             _COMPLIANCE_FLOOR + _COMPLIANCE_HEIGHT / (1 + ratio * ratio)
         )
 
+    def integrated_elastic_area(self, pressure: float) -> float:
+        """Return the integral of elastic area from reference to transmural pressure."""
+        dp = pressure - self.reference_pressure
+        current = (pressure - _COMPLIANCE_PEAK_PA) / _COMPLIANCE_WIDTH_PA
+        reference = (self.reference_pressure - _COMPLIANCE_PEAK_PA) / _COMPLIANCE_WIDTH_PA
+        current_primitive = current * atan(current) - 0.5 * log1p(current * current)
+        reference_angle = atan(reference)
+        reference_primitive = reference * reference_angle - 0.5 * log1p(reference * reference)
+        integral = _COMPLIANCE_WIDTH_PA * (current_primitive - reference_primitive)
+        return self.reference_area * dp + self.compliance_scale * (
+            _COMPLIANCE_FLOOR * dp * dp / 2
+            + _COMPLIANCE_HEIGHT * _COMPLIANCE_WIDTH_PA * (integral - dp * reference_angle)
+        )
+
     def creep_area(self, history: HolensteinHistory) -> float:
-        """Return the signed additive area from the derivative of the creep kernel."""
-        return self.creep_coefficient * (history.fast_area - history.slow_area)
+        """Return the creep contribution relative to the measured reference area."""
+        return self.creep_coefficient * fsum(
+            weight * (area - self.reference_area)
+            for area, (_, weight) in zip(history.areas, RELAXATION_SPECTRUM, strict=True)
+        )
 
     def history_stage(
         self, area: float, predictor: HolensteinHistory, diagonal: float
-    ) -> tuple[HolensteinHistory, tuple[float, float]]:
+    ) -> tuple[HolensteinHistory, tuple[float, ...]]:
         """Solve the local implicit creep stage at fixed total lumen area."""
         require_finite(area=area, positive=True)
         require_finite(diagonal=diagonal)
         if diagonal < 0:
             msg = 'wall memory stage diagonal must be non-negative'
             raise ValueError(msg)
-        fast_weight = diagonal / (_FAST_SECONDS + diagonal)
-        slow_weight = diagonal / (_SLOW_SECONDS + diagonal)
-        fast_predictor = (1 - fast_weight) * predictor.fast_area
-        slow_predictor = (1 - slow_weight) * predictor.slow_area
-        elastic = (area - self.creep_coefficient * (fast_predictor - slow_predictor)) / (
-            1 + self.creep_coefficient * (fast_weight - slow_weight)
-        )
+        weighted = []
+        for value, (rate, weight) in zip(predictor.areas, RELAXATION_SPECTRUM, strict=True):
+            decay = 1 / (1 + diagonal * rate)
+            constant = decay * (value - self.reference_area)
+            weighted.append((constant, 1 - decay, weight))
+        offset = self.creep_coefficient * fsum(value * weight for value, _, weight in weighted)
+        slope = self.creep_coefficient * fsum(factor * weight for _, factor, weight in weighted)
+        elastic_change = (area - self.reference_area - offset) / (1 + slope)
+        elastic = self.reference_area + elastic_change
         history = HolensteinHistory(
-            fast_predictor + fast_weight * elastic,
-            slow_predictor + slow_weight * elastic,
+            tuple(
+                self.reference_area + value + factor * elastic_change
+                for value, factor, _ in weighted
+            )
         )
         return history, history.rates(elastic)
 
     def pressure(self, area: float, history: HolensteinHistory) -> float:
         """Invert total area to recover pressure with history held fixed."""
         require_finite(area=area, positive=True)
-        elastic = area - self.creep_area(history)
+        return self.pressure_from_elastic_area(area - self.creep_area(history))
+
+    def pressure_from_elastic_area(self, elastic: float) -> float:
+        """Invert the monotone elastic relation without a history evaluation."""
         require_finite(elastic_area=elastic, positive=True)
         change = (elastic - self.reference_area) / self.compliance_scale
         lower, upper = sorted(
@@ -145,7 +193,9 @@ class ReymondWall:
                 self.reference_pressure + change / (_COMPLIANCE_FLOOR + _COMPLIANCE_HEIGHT),
             )
         )
-        pressure = (lower + upper) / 2
+        pressure = self.reference_pressure + (elastic - self.reference_area) / self.compliance(
+            self.reference_pressure
+        )
         for _ in range(_ROOT_STEPS):
             residual = self._elastic_area(pressure) - elastic
             if abs(residual) <= 1e-14 * max(elastic, self.reference_area):

@@ -54,10 +54,10 @@ segment_id,label,length_mm,proximal_diameter_mm,distal_diameter_mm,distensibilit
 53,"Deep femoral",126,4.0,3.7,1.61,0.13,35.9,778.1
 54,"Posterior tibial",321,3.1,2.8,1.38,0.14,35.9,778.1
 55,"Anterior tibial",343,2.6,2.3,1.24,0.14,42.0,664.0
-56,"Basilar artery distal",20,4.0,3.6,1.60,0.31,,
+56,"Basilar artery 2",20,4.0,3.6,1.60,0.31,,
 57,"Superior cerebellar",10,1.7,1.4,0.93,0.33,200.8,3.6
 58,"Superior cerebellar",10,1.7,1.4,0.93,0.33,200.8,3.6
-59,"Basilar artery proximal",5,3.1,2.7,1.36,0.32,,
+59,"Basilar artery 1",5,3.1,2.7,1.36,0.32,,
 60,"Posterior cerebral proximal",2,1.9,1.9,1.05,0.33,,
 61,"Posterior cerebral proximal",2,1.9,1.9,1.05,0.33,,
 62,"Post. communicating",4,1.2,1.2,0.78,0.33,,
