@@ -65,7 +65,9 @@ def _text(x: float, y: float, label: str, *, style: str = '', anchor: str = 'sta
     )
 
 
-def _panel(traces: dict, axes: list[list[float]], x: int, y: int) -> list[str]:
+def _panel(
+    traces: dict, axes: list[list[float]], x: int, y: int, styles: dict = SERIES
+) -> list[str]:
     left, top, width, height = 63, 42, 242, 153
     xticks, yticks = axes
 
@@ -88,7 +90,7 @@ def _panel(traces: dict, axes: list[list[float]], x: int, y: int) -> list[str]:
         coordinates = ' '.join(
             f'{sx(i):.1f},{sy(j):.1f}' for i, j in zip(horizontal, vertical, strict=True)
         )
-        _, colour, dash = SERIES[key]
+        _, colour, dash = styles[key]
         result.append(
             f'<polyline points="{coordinates}" stroke="{colour}" stroke-dasharray="{dash}"/>'
         )

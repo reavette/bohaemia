@@ -112,6 +112,7 @@ class ElasticFiniteVolume:
 
     grid: UniformGrid
     wall: WallLaw
+    momentum_correction: float = 0.0
 
     @property
     def density(self) -> float:
@@ -120,7 +121,9 @@ class ElasticFiniteVolume:
 
     def physical_flux(self, state: VesselState) -> ConservedPair:
         """Return the area flux Q and momentum flux Q²/A plus the pressure primitive."""
-        return _physical_flux(state, self.wall.pressure_flux_primitive(state.area))
+        return _physical_flux(
+            state, self.wall.pressure_flux_primitive(state.area) + self.momentum_correction
+        )
 
     def signal_speed(self, state: VesselState) -> float:
         """Return the maximum absolute characteristic speed in m/s."""

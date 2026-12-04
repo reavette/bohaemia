@@ -89,3 +89,19 @@ class CoronaryModulation:
             reference.compliance * (1 - self.compliance_fraction * level),
             reference.distal_pressure,
         )
+
+
+@dataclass(frozen=True, slots=True)
+class CoronaryDrive:
+    """Published coronary parameter changes driven by normalised ventricular elastance."""
+
+    modulation: CoronaryModulation
+    normalised_elastance: Callable[[float], float]
+
+    def distensibility(self, reference: float, time: float) -> float:
+        """Return the instantaneous distensibility for the supplied beat phase."""
+        return self.modulation.distensibility(reference, self.normalised_elastance(time))
+
+    def load(self, reference: WindkesselOutlet, time: float) -> WindkesselOutlet:
+        """Return the instantaneous Windkessel at the supplied beat phase."""
+        return self.modulation.outlet(reference, self.normalised_elastance(time))

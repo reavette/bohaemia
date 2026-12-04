@@ -1,6 +1,6 @@
 """Oriented elastic vessels advanced on a common time grid."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import pairwise
 from math import fsum, inf, nextafter
 from types import MappingProxyType
@@ -19,6 +19,7 @@ from bohaemia.boundary_conditions import (
 )
 from bohaemia.discretisation import BoundaryFluxes
 from bohaemia.discretisation._quadratic import THIRD_ORDER, QuadraticFiniteVolume
+from bohaemia.discretisation._reymond_memory import ReymondMemory
 from bohaemia.discretisation._runge_kutta import (
     ARK3,
     SSPRK3,
@@ -47,6 +48,7 @@ from bohaemia.heart.valves import (
     stiff_valve_state,
 )
 from bohaemia.vessel import VesselEnd, VesselState
+from bohaemia.vessel.reymond import HolensteinHistory
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
@@ -54,10 +56,13 @@ if TYPE_CHECKING:
 
     from bohaemia.boundary_conditions.ventricular_inlet import VentricularStage
     from bohaemia.discretisation._quadratic import ReconstructedCell
+    from bohaemia.discretisation._reymond_memory import History, HistoryRates
     from bohaemia.discretisation.finite_volume import ElasticFiniteVolume, ElasticOperator
+    from bohaemia.heart.reymond import CoronaryDrive
     from bohaemia.heart.valves import CardiacValve, ValveStage
     from bohaemia.vessel import FluidFriction
     from bohaemia.vessel.wall import WallLaw
+    from bohaemia.vessel.womersley import WomersleyForcing
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,6 +73,15 @@ class NetworkVessel:
     inlet: str
     outlet: str
     friction: FluidFriction | None = None
+    pulsatile_forcing: WomersleyForcing | None = None
+    coronary_drive: CoronaryDrive | None = None
+
+    def __post_init__(self) -> None:
+        """Check that any supplied phase forcing covers the vessel grid."""
+        forcing = self.pulsatile_forcing
+        if forcing is not None and len(forcing.cell_force) != self.operator.grid.cell_count:
+            msg = 'pulsatile wall forcing requires one series per cell in the vessel'
+            raise ValueError(msg)
 
 
 type NetworkNode = (
@@ -79,12 +93,13 @@ _MIN_JUNCTION_ENDPOINTS = 2
 
 @dataclass(frozen=True, slots=True)
 class NetworkSnapshot:
-    """Vessel, Windkessel and ventricular states at the same time in seconds."""
+    """Vessel, wall and lumped states at one time, with capacitor volume in pressure units."""
 
     time: float
     states: Mapping[str, tuple[VesselState, ...]]
     capacitor_pressures: Mapping[str, float] = field(default_factory=dict)
     ventricular_states: Mapping[str, VentricularInletState] = field(default_factory=dict)
+    wall_histories: Mapping[str, History] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         """Store the state mappings as read-only."""
@@ -95,6 +110,7 @@ class NetworkSnapshot:
         object.__setattr__(
             self, 'ventricular_states', MappingProxyType(dict(self.ventricular_states))
         )
+        object.__setattr__(self, 'wall_histories', MappingProxyType(dict(self.wall_histories)))
 
 
 class ValveTransition(NamedTuple):
@@ -140,6 +156,21 @@ class _NetworkRates:
     cells: dict[str, tuple[ConservedPair, ...]]
     pressures: dict[str, float]
     hearts: dict[str, _HeartRates]
+    histories: dict[str, HistoryRates] = field(default_factory=dict)
+
+
+class _VesselReconstruction(NamedTuple):
+    operator: QuadraticFiniteVolume
+    cells: tuple[ReconstructedCell, ...]
+    wall_force: tuple[float, ...] | None = None
+
+
+class VesselPhaseProfile(NamedTuple):
+    """Third-order vessel traces at faces and both Gauss points in each cell."""
+
+    faces: tuple[VesselState, ...]
+    cells: tuple[tuple[VesselState, VesselState], ...]
+    pressures: tuple[float, ...]
 
 
 class _StageBoundary(NamedTuple):
@@ -199,6 +230,14 @@ def _node_fluxes(
     boundary_states: dict[_Connection, JunctionEndpoint] | None,
 ) -> Mapping[str, ConservedPair]:
     if isinstance(node, NetworkJunction):
+        if boundary_states is not None and node.states is not None:
+            states = node.states(endpoints)
+            for name, endpoint in endpoints.items():
+                boundary_states[name, endpoint.end] = replace(endpoint, state=states[name])
+            return {
+                name: endpoint.operator.physical_flux(states[name])
+                for name, endpoint in endpoints.items()
+            }
         fluxes = dict(node.fluxes(time, endpoints))
         if fluxes.keys() != endpoints.keys():
             msg = f'expected fluxes for {sorted(endpoints)}, got {sorted(fluxes)}'
@@ -232,6 +271,8 @@ class ElasticNetworkSolver:
     _quadratic: Mapping[str, QuadraticFiniteVolume] = field(init=False, repr=False, compare=False)
     _capacitor_timestep_limit: float = field(init=False, repr=False, compare=False)
     _diffusion: Mapping[str, ViscousDiffusion] = field(init=False, repr=False, compare=False)
+    _memory: Mapping[str, ReymondMemory] = field(init=False, repr=False, compare=False)
+    _coronary_loads: Mapping[str, CoronaryDrive] = field(init=False, repr=False, compare=False)
     _hearts: Mapping[str, VentricularInlet] = field(init=False, repr=False, compare=False)
     _breakpoints: tuple[TimeKnots, ...] = field(init=False, repr=False, compare=False)
 
@@ -262,6 +303,26 @@ class ElasticNetworkSolver:
             msg = 'accuracy_order must be 1 or 3'
             raise ValueError(msg)
         quadratic, capacitor_limit = self._prepare_quadratic(vessels, nodes)
+        memory = {
+            name: operator
+            for name, vessel in vessels.items()
+            if (operator := ReymondMemory.for_vessel(vessel.operator)) is not None
+        }
+        if not quadratic and (
+            memory or any(vessel.pulsatile_forcing for vessel in vessels.values())
+        ):
+            msg = 'Reymond wall memory and pulsatile forcing require third-order integration'
+            raise ValueError(msg)
+        object.__setattr__(self, '_memory', MappingProxyType(memory))
+        coronary_loads = _coronary_loads(vessels, nodes, memory)
+        object.__setattr__(self, '_coronary_loads', coronary_loads)
+        capacitor_limit *= min(
+            (
+                1 - drive.modulation.compliance_fraction * drive.modulation.ventricular_scale
+                for drive in coronary_loads.values()
+            ),
+            default=1.0,
+        )
         object.__setattr__(self, 'vessels', MappingProxyType(vessels))
         object.__setattr__(self, 'nodes', MappingProxyType(nodes))
         object.__setattr__(self, '_quadratic', MappingProxyType(quadratic))
@@ -321,6 +382,7 @@ class ElasticNetworkSolver:
         start_time: float = 0.0,
         initial_capacitor_pressures: Mapping[str, float] | None = None,
         initial_ventricular_states: Mapping[str, VentricularInletState] | None = None,
+        initial_wall_histories: Mapping[str, History] | None = None,
         on_step: Callable[[NetworkStep], None] | None = None,
         time_stops: Sequence[float] = (),
     ) -> Iterator[NetworkSnapshot]:
@@ -329,6 +391,7 @@ class ElasticNetworkSolver:
         Capacitor pressures in Pa default to the corresponding distal pressures. A supplied
         mapping must contain one value for each Windkessel node, keyed by node name.
         Initialise each ventricular inlet by node name with its volume and valve states.
+        Resume Holenstein modes from a snapshot or initialise them at the reference area.
         When supplied, call on_step with the accepted fluxes before yielding the new snapshot.
         Additional time stops inside the interval force an accepted step at those times.
         """
@@ -359,7 +422,8 @@ class ElasticNetworkSolver:
                 f'got {sorted(ventricles)}'
             )
             raise ValueError(msg)
-        snapshot = NetworkSnapshot(start_time, states, pressures, ventricles)
+        histories = self._initial_wall_histories(initial_wall_histories)
+        snapshot = NetworkSnapshot(start_time, states, pressures, ventricles, histories)
         timestep_limit = self._timestep_limit(snapshot)
         if self._quadratic and start_time < end_time:
             timestep_limit = min(
@@ -369,7 +433,11 @@ class ElasticNetworkSolver:
 
         advance = self._step
         if self._quadratic:
-            advance = self._coupled_step if self._diffusion or self._hearts else self._rk_step
+            advance = (
+                self._coupled_step
+                if self._diffusion or self._hearts or self._memory
+                else self._rk_step
+            )
         for target in stops[1:]:
             while snapshot.time < target:
                 local_target = min(
@@ -379,6 +447,17 @@ class ElasticNetworkSolver:
                 step_time = next_time(snapshot.time, min(target, local_target), timestep_limit)
                 snapshot, timestep_limit = advance(snapshot, step_time, on_step)
                 yield snapshot
+
+    def _initial_wall_histories(self, initial: Mapping[str, History] | None) -> dict[str, History]:
+        if initial is None:
+            return {name: operator.initial_history() for name, operator in self._memory.items()}
+        if initial.keys() != self._memory.keys() or any(
+            len(history) != self.vessels[name].operator.grid.cell_count
+            for name, history in initial.items()
+        ):
+            msg = 'expected one initial history per cell in every memory-dependent vessel'
+            raise ValueError(msg)
+        return dict(initial)
 
     def _initial_capacitor_pressures(self, initial: Mapping[str, float] | None) -> dict[str, float]:
         defaults = {
@@ -419,10 +498,11 @@ class ElasticNetworkSolver:
         vessel: str,
         end: VesselEnd,
         snapshot: NetworkSnapshot,
-        reconstructed: Mapping[str, tuple[ReconstructedCell, ...]] | None,
+        reconstructed: Mapping[str, _VesselReconstruction] | None,
     ) -> tuple[ElasticFiniteVolume, VesselState]:
         if reconstructed is not None:
-            return self._quadratic[vessel].endpoint(end, reconstructed[vessel])
+            operator, cells, _ = reconstructed[vessel]
+            return operator.endpoint(end, cells)
         states = snapshot.states[vessel]
         return self.vessels[vessel].operator.endpoint(
             end, states[0] if end is VesselEnd.INLET else states[-1]
@@ -433,7 +513,7 @@ class ElasticNetworkSolver:
         snapshot: NetworkSnapshot,
         timestep: float,
         boundary_states: dict[_Connection, JunctionEndpoint] | None,
-        reconstructed: Mapping[str, tuple[ReconstructedCell, ...]] | None = None,
+        reconstructed: Mapping[str, _VesselReconstruction] | None = None,
         cardiac: Mapping[str, VentricularStage] | None = None,
     ) -> tuple[dict[str, BoundaryFluxes], dict[str, float], dict[str, VentricularInletState]]:
         fluxes: dict[_Connection, ConservedPair] = {}
@@ -462,10 +542,13 @@ class ElasticNetworkSolver:
                             timestep=timestep,
                         )
                     else:
-                        state = node.instantaneous_state(
-                            endpoint.operator.wall, endpoint.state, capacitor_pressure=capacitor
+                        load, pressure = self.windkessel_state(name, capacitor, snapshot.time)
+                        state = load.instantaneous_state(
+                            endpoint.operator.wall, endpoint.state, capacitor_pressure=pressure
                         )
-                        capacitor_pressures[name] = node.pressure_rate(capacitor, state.flow)
+                        capacitor_pressures[name] = (
+                            state.flow - load.distal_flow(pressure)
+                        ) / node.compliance
                     resolved = {vessel: endpoint.operator.physical_flux(state)}
                     if boundary_states is not None:
                         boundary_states[vessel, endpoint.end] = JunctionEndpoint(
@@ -603,13 +686,12 @@ class ElasticNetworkSolver:
             )
             if record:
                 stage_fluxes.append(fluxes)
-                distal_flows.append(self._distal_flows(current.capacitor_pressures))
+                distal_flows.append(self._distal_flows(current))
             states = {}
             for name, vessel in self.vessels.items():
                 try:
-                    rates = self._quadratic[name].residual(
-                        reconstructed[name], fluxes[name], vessel.friction
-                    )
+                    operator, cells, wall_force = reconstructed[name]
+                    rates = operator.residual(cells, fluxes[name], vessel.friction, wall_force)
                     states[name] = tuple(
                         VesselState(
                             old.area + weight * (stage.area - old.area + dt * rate.area),
@@ -640,31 +722,62 @@ class ElasticNetworkSolver:
             current, limit, tuple(stage_fluxes), boundary_states, tuple(distal_flows)
         )
 
-    def _distal_flows(self, pressures: Mapping[str, float]) -> dict[str, float]:
+    def windkessel_state(
+        self, name: str, reference_pressure: float, time: float
+    ) -> tuple[WindkesselOutlet, float]:
+        """Return the stage load and pressure at the conserved capacitor volume."""
+        reference = self.nodes[name]
+        if not isinstance(reference, WindkesselOutlet):
+            msg = f'node {name!r} is not a Windkessel'
+            raise TypeError(msg)
+        modulation = self._coronary_loads.get(name)
+        if modulation is None:
+            return reference, reference_pressure
+        load = modulation.load(reference, time)
+        volume = reference.compliance * (reference_pressure - reference.distal_pressure)
+        return load, load.distal_pressure + volume / load.compliance
+
+    def _distal_flows(self, snapshot: NetworkSnapshot) -> dict[str, float]:
         return {
-            name: node.distal_flow(pressure)
-            for name, pressure in pressures.items()
-            if isinstance(node := self.nodes[name], WindkesselOutlet)
+            name: load.distal_flow(pressure)
+            for name, reference_pressure in snapshot.capacitor_pressures.items()
+            for load, pressure in (self.windkessel_state(name, reference_pressure, snapshot.time),)
         }
 
     def _require_explicit_timestep(
-        self, cells: Mapping[str, tuple[ReconstructedCell, ...]], timestep: float
+        self, cells: Mapping[str, _VesselReconstruction], timestep: float
     ) -> None:
         limit = self._explicit_timestep_limit(cells)
         if timestep > limit:
             raise ExplicitStepLimitError(limit)
 
-    def _explicit_timestep_limit(self, cells: Mapping[str, tuple[ReconstructedCell, ...]]) -> float:
+    def _explicit_timestep_limit(self, cells: Mapping[str, _VesselReconstruction]) -> float:
         return min(
-            operator.explicit_timestep_limit(cells[name], self.vessels[name].friction, cfl=self.cfl)
-            for name, operator in self._quadratic.items()
+            operator.explicit_timestep_limit(
+                states, self.vessels[name].friction if wall_force is None else None, cfl=self.cfl
+            )
+            for name, (operator, states, wall_force) in cells.items()
         )
 
-    def _reconstruct(self, snapshot: NetworkSnapshot) -> dict[str, tuple[ReconstructedCell, ...]]:
+    def _reconstruct(self, snapshot: NetworkSnapshot) -> dict[str, _VesselReconstruction]:
         reconstructed = {}
-        for name, operator in self._quadratic.items():
+        for name, base_operator in self._quadratic.items():
             try:
-                reconstructed[name] = operator.reconstruct(snapshot.states[name])
+                memory = self._memory.get(name)
+                vessel = self.vessels[name]
+                forcing = vessel.pulsatile_forcing
+                correction, wall_force = forcing.at(snapshot.time) if forcing else (None, None)
+                operator = base_operator
+                if memory is not None:
+                    factor = _distensibility_factor(vessel, snapshot.time)
+                    operator = memory.reconstruction(
+                        snapshot.wall_histories[name], correction, factor
+                    )
+                elif correction is not None:
+                    operator = QuadraticFiniteVolume(vessel.operator, correction)
+                reconstructed[name] = _VesselReconstruction(
+                    operator, operator.reconstruct(snapshot.states[name]), wall_force
+                )
             except ValueError as error:
                 msg = f'vessel {name!r} at t={snapshot.time:g}: {error}'
                 raise ValueError(msg) from error
@@ -673,7 +786,7 @@ class ElasticNetworkSolver:
     def _cardiac_stages(
         self,
         snapshot: NetworkSnapshot,
-        reconstructed: Mapping[str, tuple[ReconstructedCell, ...]],
+        reconstructed: Mapping[str, _VesselReconstruction],
         diagonal: float,
     ) -> dict[str, VentricularStage]:
         cardiac = {}
@@ -697,19 +810,20 @@ class ElasticNetworkSolver:
         for name, operator in self._diffusion.items():
             states[name], rates = operator.stage(states[name], diagonal)
             diffusion[name] = tuple(ConservedPair(0, rate) for rate in rates)
-        stage = NetworkSnapshot(
-            predictor.time, states, predictor.capacitor_pressures, predictor.ventricular_states
-        )
+        histories, history_rates = {}, {}
+        for name, operator in self._memory.items():
+            histories[name], history_rates[name] = operator.stage(
+                states[name], predictor.wall_histories[name], diagonal
+            )
+        stage = replace(predictor, states=states, wall_histories=histories)
         reconstruction = self._reconstruct(stage)
         self._require_explicit_timestep(reconstruction, timestep)
         cardiac = self._cardiac_stages(stage, reconstruction, diagonal)
         boundary: dict[_Connection, JunctionEndpoint] = {}
         fluxes, pressures, _ = self._step_boundaries(stage, 0, boundary, reconstruction, cardiac)
         transport = {
-            name: self._quadratic[name].residual(
-                reconstruction[name], fluxes[name], vessel.friction
-            )
-            for name, vessel in self.vessels.items()
+            name: operator.residual(cells, fluxes[name], self.vessels[name].friction, wall_force)
+            for name, (operator, cells, wall_force) in reconstruction.items()
         }
         hearts = {
             name: _HeartRates(
@@ -728,10 +842,8 @@ class ElasticNetworkSolver:
         }
         return (
             _NetworkRates(transport, pressures, hearts),
-            _NetworkRates(diffusion, {}, inertance),
-            _StageBoundary(
-                fluxes, boundary, cardiac, self._distal_flows(stage.capacitor_pressures)
-            ),
+            _NetworkRates(diffusion, {}, inertance, history_rates),
+            _StageBoundary(fluxes, boundary, cardiac, self._distal_flows(stage)),
         )
 
     def _predict(
@@ -762,7 +874,14 @@ class ElasticNetworkSolver:
                     ((scale, rate.aortic) for scale, rate in rates),
                 ),
             )
-        return NetworkSnapshot(time, cells, pressures, hearts)
+        histories = {
+            name: _predict_histories(
+                history,
+                [(scale, rate.histories[name]) for scale, rate in terms if name in rate.histories],
+            )
+            for name, history in base.wall_histories.items()
+        }
+        return NetworkSnapshot(time, cells, pressures, hearts, histories)
 
     def _valve_surfaces(self, resolved: Mapping[str, VentricularStage]) -> tuple[float, ...]:
         return tuple(
@@ -780,10 +899,14 @@ class ElasticNetworkSolver:
         )
 
     def _trial_coupled(self, before: NetworkSnapshot, end: float) -> _CoupledTrial:
-        stiff = self._diffusion or any(
-            isinstance(valve, MynardValve)
-            for heart in self._hearts.values()
-            for valve in (heart.mitral_valve, heart.aortic_valve)
+        stiff = (
+            self._memory
+            or self._diffusion
+            or any(
+                isinstance(valve, MynardValve)
+                for heart in self._hearts.values()
+                for valve in (heart.mitral_valve, heart.aortic_valve)
+            )
         )
         after, stages = runge_kutta_step(
             ARK3 if stiff else SSPRK3,
@@ -813,13 +936,11 @@ class ElasticNetworkSolver:
                 )
                 for name, state in after.ventricular_states.items()
             }
-            after = NetworkSnapshot(end, after.states, after.capacitor_pressures, hearts)
+            after = replace(after, ventricular_states=hearts)
             resolved = self._cardiac_stages(after, reconstructed, 0)
-            after = NetworkSnapshot(
-                end,
-                after.states,
-                after.capacitor_pressures,
-                {
+            after = replace(
+                after,
+                ventricular_states={
                     name: VentricularInletState(
                         state.volume, resolved[name].mitral.state, resolved[name].aortic.state
                     )
@@ -884,11 +1005,55 @@ class ElasticNetworkSolver:
         if not self._quadratic:
             msg = 'instantaneous boundary states require third-order integration'
             raise ValueError(msg)
+        return self._instantaneous_boundaries(snapshot, self._reconstruct(snapshot))
+
+    def _instantaneous_boundaries(
+        self, snapshot: NetworkSnapshot, reconstructed: Mapping[str, _VesselReconstruction]
+    ) -> dict[_Connection, JunctionEndpoint]:
         states: dict[_Connection, JunctionEndpoint] = {}
-        reconstructed = self._reconstruct(snapshot)
         cardiac = self._cardiac_stages(snapshot, reconstructed, 0)
         self._step_boundaries(snapshot, 0, states, reconstructed, cardiac)
         return states
+
+    def phase_profile(self, snapshot: NetworkSnapshot) -> dict[str, VesselPhaseProfile]:
+        """Sample the full network at one accepted phase for a subsequent beat."""
+        if not self._quadratic:
+            msg = 'pulsatile phase sampling requires third-order integration'
+            raise ValueError(msg)
+        reconstructed = self._reconstruct(snapshot)
+        endpoints = self._instantaneous_boundaries(snapshot, reconstructed)
+        profiles = {}
+        for name, (operator, cells, _) in reconstructed.items():
+            inlet = endpoints.get((name, VesselEnd.INLET))
+            outlet = endpoints.get((name, VesselEnd.OUTLET))
+            faces = (
+                inlet.state if inlet is not None else cells[0].left,
+                *(
+                    VesselState(
+                        (left.right.area + right.left.area) / 2,
+                        (left.right.flow + right.left.flow) / 2,
+                    )
+                    for left, right in pairwise(cells)
+                ),
+                outlet.state if outlet is not None else cells[-1].right,
+            )
+            pressures = [
+                face.wall.pressure(state.area)
+                for face, state in zip(operator.faces, faces, strict=True)
+            ]
+            for index, cell in enumerate(cells):
+                walls = (
+                    operator.taper[index].gauss
+                    if operator.taper
+                    else (operator.faces[index].wall,) * 2
+                )
+                pressures.extend(
+                    wall.pressure(state.area) for wall, state in zip(walls, cell.gauss, strict=True)
+                )
+            profiles[name] = VesselPhaseProfile(
+                faces, tuple(cell.gauss for cell in cells), tuple(pressures)
+            )
+        return profiles
 
     def viscous_pressure(
         self, vessel: str, states: tuple[VesselState, ...], position: float
@@ -900,13 +1065,52 @@ class ElasticNetworkSolver:
     def reconstructed_probe_state(
         self,
         vessel: str,
-        states: tuple[VesselState, ...],
+        snapshot: NetworkSnapshot,
         position: tuple[int, float],
         wall: WallLaw,
-    ) -> VesselState:
+    ) -> tuple[VesselState, WallLaw]:
         """Evaluate a third-order probe using the solver's local reconstruction."""
         index, offset = position
-        return self._quadratic[vessel].sample(states, index, offset, wall)
+        operator = self._quadratic[vessel]
+        if memory := self._memory.get(vessel):
+            history = snapshot.wall_histories[vessel]
+            factor = _distensibility_factor(self.vessels[vessel], snapshot.time)
+            wall = memory.walls(history, factor)((index + 0.5 + offset) * operator.width)
+            operator = memory.reconstruction(history, distensibility_factor=factor)
+        return operator.sample(snapshot.states[vessel], index, offset, wall), wall
+
+
+def _coronary_loads(
+    vessels: Mapping[str, NetworkVessel],
+    nodes: Mapping[str, NetworkNode],
+    memories: Mapping[str, ReymondMemory],
+) -> Mapping[str, CoronaryDrive]:
+    loads = {}
+    for name, vessel in vessels.items():
+        if (drive := vessel.coronary_drive) is not None:
+            if name not in memories:
+                msg = f'coronary vessel {name!r} requires a viscoelastic Reymond wall'
+                raise ValueError(msg)
+            if isinstance(nodes[vessel.outlet], WindkesselOutlet):
+                loads[vessel.outlet] = drive
+    return MappingProxyType(loads)
+
+
+def _distensibility_factor(vessel: NetworkVessel, time: float) -> float:
+    drive = vessel.coronary_drive
+    return drive.distensibility(1.0, time) if drive is not None else 1.0
+
+
+def _predict_histories(history: History, terms: Sequence[tuple[float, HistoryRates]]) -> History:
+    return tuple(
+        HolensteinHistory(
+            tuple(
+                value + fsum(scale * rates[cell][mode] for scale, rates in terms)
+                for mode, value in enumerate(state.areas)
+            )
+        )
+        for cell, state in enumerate(history)
+    )
 
 
 def _valve_transition(

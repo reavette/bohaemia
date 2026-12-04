@@ -2,7 +2,7 @@
 
 from cmath import exp, sqrt
 from dataclasses import dataclass, field
-from math import pi
+from math import floor, pi
 from typing import TYPE_CHECKING, NamedTuple
 
 from bohaemia._validation import require_finite
@@ -101,6 +101,58 @@ class WomersleySample(NamedTuple):
 
     shear_pa: float
     momentum_flux_m4_per_s2: float
+
+
+def _interpolate_periodic(samples: tuple[float, ...], phase: float) -> float:
+    position = phase * len(samples)
+    index = floor(position)
+    fraction = position - index
+    previous, left, right, following = (
+        samples[(index + offset) % len(samples)] for offset in (-1, 0, 1, 2)
+    )
+    d_left = (right - previous) / 2
+    d_right = (following - left) / 2
+    difference = right - left
+    return left + fraction * (
+        d_left
+        + fraction
+        * (3 * difference - 2 * d_left - d_right + fraction * (d_left + d_right - 2 * difference))
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class WomersleyForcing:
+    """Periodic momentum corrections at faces and wall forces averaged over cells."""
+
+    period: float
+    origin: float
+    face_momentum: tuple[tuple[float, ...], ...]
+    cell_force: tuple[tuple[float, ...], ...]
+
+    def __post_init__(self) -> None:
+        """Require equal phase grids, one wall force per cell and one correction per face."""
+        require_finite(period=self.period, positive=True)
+        require_finite(origin=self.origin)
+        samples = (*self.face_momentum, *self.cell_force)
+        if (
+            not self.cell_force
+            or len(self.face_momentum) != len(self.cell_force) + 1
+            or len({len(row) for row in samples}) != 1
+            or len(samples[0]) < _MIN_PHASE_SAMPLES
+        ):
+            msg = 'pulsatile wall forcing requires matching phase arrays at all cells and faces'
+            raise ValueError(msg)
+        for row in samples:
+            for value in row:
+                require_finite(womersley_sample=value)
+
+    def at(self, time: float) -> tuple[tuple[float, ...], tuple[float, ...]]:
+        """Interpolate the previous beat at the current stage's phase."""
+        phase = ((time - self.origin) % self.period) / self.period
+        return (
+            tuple(_interpolate_periodic(row, phase) for row in self.face_momentum),
+            tuple(_interpolate_periodic(row, phase) for row in self.cell_force),
+        )
 
 
 def periodic_wall_forcing(  # noqa: PLR0913

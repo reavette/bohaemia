@@ -12,7 +12,7 @@ from bohaemia.boundary_conditions._subcritical import (
 )
 from bohaemia.vessel.characteristics import VesselEnd
 from bohaemia.vessel.state import VesselState
-from bohaemia.vessel.wall import SquareRootWallLaw
+from bohaemia.vessel.wall import ReymondElasticWallLaw, SquareRootWallLaw
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -43,6 +43,7 @@ class NetworkJunction:
     """
 
     fluxes: Callable[[float, Mapping[str, JunctionEndpoint]], Mapping[str, ConservedPair]]
+    states: Callable[[Mapping[str, JunctionEndpoint]], Mapping[str, VesselState]] | None = None
 
 
 class _PressureSample(NamedTuple):
@@ -302,21 +303,31 @@ def _local_static_states(
         if not abs(state.velocity) < speed:
             return None
         sign = 1 if endpoint.end is VesselEnd.INLET else -1
-        invariant = state.velocity - sign * wall.characteristic_integral(state.area)
-        data.append((name, wall, sign, invariant, state.area * speed))
+        origin_pressure = wall.pressure(state.area)
+        origin_integral = (
+            0.0
+            if isinstance(wall, ReymondElasticWallLaw)
+            else wall.characteristic_integral(state.area)
+        )
+        data.append(
+            (name, wall, sign, state.velocity, origin_pressure, origin_integral, state.area * speed)
+        )
 
-    pressure = next(iter(endpoints.values())).operator.wall.pressure(
-        next(iter(endpoints.values())).state.area
-    )
+    pressure = data[0][4]
     tolerance = _FLOW_ROUNDOFF * fsum(row[-1] for row in data)
     for _ in range(_LOCAL_NEWTON_STEPS):
         states = {}
         flows, derivatives = [], []
-        for name, wall, sign, invariant, _ in data:
+        for name, wall, sign, origin_velocity, origin_pressure, origin_integral, _ in data:
             try:
                 area = wall.area(pressure)
-                velocity = invariant + sign * wall.characteristic_integral(area)
-                speed = wall.wave_speed(area)
+                if isinstance(wall, ReymondElasticWallLaw):
+                    increment = wall.characteristic_change(origin_pressure, pressure)
+                    speed = wall.speed_at_pressure(area, pressure)
+                else:
+                    increment = wall.characteristic_integral(area) - origin_integral
+                    speed = wall.wave_speed(area)
+                velocity = origin_velocity + sign * increment
             except ValueError:
                 return None
             if abs(velocity) >= speed:
@@ -370,7 +381,14 @@ def static_pressure_junction_fluxes(
     _time: float, endpoints: Mapping[str, JunctionEndpoint]
 ) -> dict[str, ConservedPair]:
     """Return the fluxes for a junction with a common static pressure."""
-    states = lossless_junction_states(endpoints, static_pressure=True)
+    states = static_pressure_junction_states(endpoints)
     return {
         name: endpoint.operator.physical_flux(states[name]) for name, endpoint in endpoints.items()
     }
+
+
+def static_pressure_junction_states(
+    endpoints: Mapping[str, JunctionEndpoint],
+) -> dict[str, VesselState]:
+    """Resolve each vessel at the common static pressure."""
+    return lossless_junction_states(endpoints, static_pressure=True)

@@ -2,6 +2,7 @@
 
 import csv
 import json
+from dataclasses import replace
 from math import exp, fsum, log, pi
 from pathlib import Path
 
@@ -10,7 +11,7 @@ import pytest
 from bohaemia.boundary_conditions.junctions import JunctionEndpoint, lossless_junction_states
 from bohaemia.boundary_conditions.windkessel import WindkesselOutlet
 from bohaemia.case import load_case
-from bohaemia.case.results import record_case
+from bohaemia.case.results import record_case, record_case_with_state
 from bohaemia.discretisation import ElasticFiniteVolume, UniformGrid
 from bohaemia.heart.reymond import CoronaryModulation, ReymondVentricle
 from bohaemia.vessel import SquareRootWallLaw, VesselEnd, VesselState
@@ -19,6 +20,15 @@ from bohaemia.vessel.wall import ReymondElasticWallLaw
 from bohaemia.vessel.womersley import WomersleyMode, periodic_wall_forcing
 from tools.reymond_benchmark import PROBES, case_document, elastance_knots, read_topology
 from tools.reymond_data import TERMINALS, read_segments
+from tools.reymond_study import (
+    Study,
+    _beat,
+    _capture,
+    _checkpoint,
+    _coronary_case,
+    _forcing,
+    _restore,
+)
 
 TABLE = Path(__file__).parents[1] / 'assets' / 'reymond' / 'vessels.csv'
 
@@ -43,7 +53,8 @@ def test_all_reymond_outlets_preserve_total_resistance() -> None:
             assert outlet.compliance == segment.terminal_compliance
 
 
-def test_reymond_figure_2_network_runs_through_case(tmp_path: Path) -> None:
+@pytest.mark.parametrize('wall_memory', [False, True])
+def test_reymond_figure_2_network_runs_through_case(tmp_path: Path, *, wall_memory: bool) -> None:
     segments = read_segments()
     topology = read_topology(segments)
     assert topology[6].outlet == topology[20].outlet == topology[56].inlet
@@ -51,7 +62,9 @@ def test_reymond_figure_2_network_runs_through_case(tmp_path: Path) -> None:
     assert topology[77].outlet == topology[69].outlet == topology[78].inlet
     assert topology[1].outlet == topology[95].inlet == topology[97].inlet
     assert topology[68].external_pressure == pytest.approx(15 * 133.322)
-    document = case_document(duration=1e-5, maximum_cell_width=0.03, cfl=0.35)
+    document = case_document(
+        duration=1e-5, maximum_cell_width=0.03, cfl=0.35, wall_memory=wall_memory
+    )
     path = tmp_path / 'reymond.json'
     path.write_text(json.dumps(document))
     case = load_case(path)
@@ -60,6 +73,87 @@ def test_reymond_figure_2_network_runs_through_case(tmp_path: Path) -> None:
     assert len(result.windkessels) == TERMINALS
     assert result.conservation.network is not None
     assert result.conservation.network.residual_m3 == pytest.approx(0, abs=1e-15)
+
+
+def test_wall_memory_remains_continuous_across_a_checkpoint(tmp_path: Path) -> None:
+    example = TABLE.parents[2] / 'examples' / 'ventricular-inlet.json'
+    document = json.loads(example.read_text())
+    document['simulation']['end_time_s'] = 0.006
+    vessel = document['vessels']['aorta']
+    vessel['wall'] = {
+        'kind': 'reymond_viscoelastic',
+        'reference_area_m2': vessel['wall']['reference_area_m2'],
+        'reference_pressure_pa': 10000,
+        'reference_distensibility_per_pa': 5.46e-3 / 133.322,
+        'creep_coefficient': 0.05,
+    }
+    path = tmp_path / 'memory.json'
+    path.write_text(json.dumps(document))
+    case = load_case(path)
+    checkpoint_time = 0.003
+    frames = list(case.solve(time_stops=(checkpoint_time,)))
+    middle = next(frame for frame in frames if frame.time == checkpoint_time)
+    assert middle.wall_histories['aorta'] != frames[0].wall_histories['aorta']
+    resumed = list(
+        case.solver.solve(
+            middle.states,
+            end_time=case.end_time,
+            start_time=middle.time,
+            initial_ventricular_states=middle.ventricular_states,
+            initial_capacitor_pressures=middle.capacitor_pressures,
+            initial_wall_histories=middle.wall_histories,
+        )
+    )
+    assert resumed == frames[frames.index(middle) :]
+
+
+def test_reymond_pulsatile_forcing_and_coronary_volume_at_restart(tmp_path: Path) -> None:
+    start = 1e-5
+    case_path = tmp_path / 'reymond.json'
+    case_path.write_text(
+        json.dumps(
+            case_document(duration=start, maximum_cell_width=0.03, cfl=0.35, wall_memory=True)
+        )
+    )
+    case = _coronary_case(load_case(case_path), 0.25)
+    study = Study.model_validate(
+        {
+            'maximum_cell_widths_m': [0.03],
+            'cfl': 0.35,
+            'coronary_fractions': [0.25],
+            'phase_intervals': 4,
+            'harmonics': 1,
+            'maximum_beats': 3,
+            'periodicity_tolerance': 0.01,
+        }
+    )
+    profiles = []
+    _, checkpoint = record_case_with_state(
+        case,
+        sample_intervals=study.phase_intervals,
+        on_phase=lambda frame: _capture(case.solver, profiles, start, frame),
+    )
+    snapshot = _restore(json.loads(json.dumps(_checkpoint(checkpoint))))
+    assert snapshot == checkpoint
+    forcing = _forcing(case, _beat(profiles), study)
+    vessels = {
+        name: replace(vessel, pulsatile_forcing=forcing[name])
+        for name, vessel in case.solver.vessels.items()
+    }
+    solver = replace(case.solver, vessels=vessels)
+    restarted = replace(case, initial=snapshot, end_time=2 * start, solver=solver)
+    result = record_case(restarted, sample_intervals=2)
+    assert result.conservation.network is not None
+    assert result.conservation.network.residual_m3 == pytest.approx(0, abs=1e-15)
+    outlet = 'outlet-98'
+    reference = case.solver.nodes[outlet]
+    assert isinstance(reference, WindkesselOutlet)
+    pressure = snapshot.capacitor_pressures[outlet]
+    effective, scaled_pressure = solver.windkessel_state(outlet, pressure, 0.34)
+    assert effective.compliance < reference.compliance
+    assert (scaled_pressure - effective.distal_pressure) * effective.compliance == pytest.approx(
+        (pressure - reference.distal_pressure) * reference.compliance, abs=1e-15
+    )
 
 
 def test_reymond_elastance_uses_published_timing_and_extrema() -> None:
