@@ -4,7 +4,7 @@ from typing import cast
 
 import pytest
 
-from bohaemia import (
+from bohaemia.vessel import (
     CharacteristicPair,
     ElasticCharacteristics,
     ExponentialWaveSpeedWallLaw,

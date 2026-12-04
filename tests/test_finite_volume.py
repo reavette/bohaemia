@@ -3,11 +3,13 @@ from math import exp, fsum, inf, log
 
 import pytest
 
-from bohaemia import (
+from bohaemia.discretisation import (
     ConservedPair,
     ElasticFiniteVolume,
-    ExponentialWaveSpeedWallLaw,
     UniformGrid,
+)
+from bohaemia.vessel import (
+    ExponentialWaveSpeedWallLaw,
     VesselState,
 )
 

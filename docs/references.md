@@ -1,5 +1,20 @@
 # References
 
+## Abdullateef et al. (2021) { #abdullateef-et-al-2021 }
+
+Abdullateef, S., Mariscal-Harana, J., and Khir, A. W. (2021). Impact of tapering
+of arterial vessels on blood pressure, pulse wave velocity, and wave intensity
+analysis using one-dimensional computational model. *International Journal for
+Numerical Methods in Biomedical Engineering*, 37(11), e3312.
+[DOI 10.1002/cnm.3312](https://doi.org/10.1002/cnm.3312).
+
+## Delestre et al. (2016) { #delestre-et-al-2016 }
+
+Delestre, O., Ghigo, A. R., Fullana, J.-M., and Lagrée, P.-Y. (2016).
+A shallow water with variable pressure model for blood flow simulation.
+*Networks and Heterogeneous Media*, 11(1), 69–87.
+[DOI 10.3934/nhm.2016.11.69](https://doi.org/10.3934/nhm.2016.11.69).
+
 ## Feng and Khir (2010) { #feng-khir-2010 }
 
 Feng, J., and Khir, A. W. (2010). Determination of wave speed and wave

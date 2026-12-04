@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.2](https://github.com/reavette/bohaemia/releases/tag/v0.0.2) (2026-12-04)
+
+### Arterial networks
+
+- Advance oriented vessel networks on a shared timestep and couple their endpoints through lossless bifurcations and three-element Windkessel outlets. ([#70](https://github.com/reavette/bohaemia/pull/70), [#71](https://github.com/reavette/bohaemia/pull/71), [#73](https://github.com/reavette/bohaemia/pull/73))
+- Preserve pressure balance in tapered vessels, model distributed fluid friction and organise the Python package around solver responsibilities. ([#74](https://github.com/reavette/bohaemia/pull/74), [#75](https://github.com/reavette/bohaemia/pull/75), [#76](https://github.com/reavette/bohaemia/pull/76))
+
 ## [0.0.1](https://github.com/reavette/bohaemia/releases/tag/v0.0.1) (2026-12-04)
 
 ### First verified arterial pulse solver

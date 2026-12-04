@@ -4,7 +4,7 @@ requires = [ "uv-build>=0.13,<0.14" ]
 
 [project]
 name = "bohaemia"
-version = "0.0.1"
+version = "0.0.2"
 description = "One-dimensional arterial haemodynamics and wave intensity analysis"
 readme = "README.md"
 requires-python = ">=3.15"
@@ -17,7 +17,7 @@ dependencies = []
 name = "Ryan Reavette"
 
 [dependency-groups]
-dev = [ "pyproject-fmt", "pytest", "pytest-cov", "ruff", "ty", "zensical" ]
+dev = [ "pyproject-fmt", "pytest", "pytest-cov", "pytest-xdist", "ruff", "ty", "zensical" ]
 docs-media = [ "manim==0.22.1" ]
 
 [tool.ruff]
@@ -59,4 +59,5 @@ table_format = "long"
 include = [ "src", "tests" ]
 
 [tool.pytest.ini_options]
+addopts = "-n auto --maxprocesses=4"
 testpaths = [ "tests" ]

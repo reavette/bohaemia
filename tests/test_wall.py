@@ -3,7 +3,10 @@ from math import e, exp, inf, isfinite, log, nan, sqrt
 
 import pytest
 
-from bohaemia import ExponentialWaveSpeedWallLaw, VesselState
+from bohaemia.vessel import (
+    ExponentialWaveSpeedWallLaw,
+    VesselState,
+)
 
 
 def test_reference_pressure_and_speed(wall: ExponentialWaveSpeedWallLaw) -> None:
