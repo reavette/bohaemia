@@ -3,6 +3,15 @@
 from bohaemia.boundaries import CharacteristicBoundaries, TerminalImpedance, prescribed_inlet_state
 from bohaemia.characteristics import CharacteristicPair, ElasticCharacteristics, VesselEnd
 from bohaemia.finite_volume import ConservedPair, ElasticFiniteVolume, UniformGrid
+from bohaemia.network import (
+    ElasticNetworkSolver,
+    JunctionEndpoint,
+    NetworkInlet,
+    NetworkJunction,
+    NetworkNode,
+    NetworkSnapshot,
+    NetworkVessel,
+)
 from bohaemia.solver import BoundaryFluxes, ElasticVesselSolver, VesselSnapshot
 from bohaemia.state import VesselState
 from bohaemia.wall import ExponentialWaveSpeedWallLaw
@@ -14,8 +23,15 @@ __all__ = [
     'ConservedPair',
     'ElasticCharacteristics',
     'ElasticFiniteVolume',
+    'ElasticNetworkSolver',
     'ElasticVesselSolver',
     'ExponentialWaveSpeedWallLaw',
+    'JunctionEndpoint',
+    'NetworkInlet',
+    'NetworkJunction',
+    'NetworkNode',
+    'NetworkSnapshot',
+    'NetworkVessel',
     'TerminalImpedance',
     'UniformGrid',
     'VesselEnd',

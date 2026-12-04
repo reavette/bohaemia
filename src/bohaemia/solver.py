@@ -29,6 +29,71 @@ class VesselSnapshot:
     states: tuple[VesselState, ...]
 
 
+def _require_cfl(cfl: float) -> None:
+    require_finite(cfl=cfl, positive=True)
+    if cfl > 1:
+        msg = 'cfl must be at most 1'
+        raise ValueError(msg)
+
+
+def _require_time_interval(start_time: float, end_time: float) -> None:
+    require_finite(start_time=start_time, end_time=end_time)
+    if end_time < start_time:
+        msg = 'end_time must be at or after start_time'
+        raise ValueError(msg)
+
+
+def _next_time(time: float, end_time: float, timestep_limit: float) -> float:
+    next_time = min(end_time, time + timestep_limit)
+    # Round down if adding the timestep rounded the interval above its limit.
+    if next_time - time > timestep_limit:
+        next_time = nextafter(next_time, time)
+    timestep = next_time - time
+    if timestep <= 0:
+        msg = f'CFL timestep cannot advance time at t={time:g}'
+        raise ValueError(msg)
+    require_finite(timestep=timestep)
+    return next_time
+
+
+def _maximum_signal_speed(operator: ElasticFiniteVolume, snapshot: VesselSnapshot) -> float:
+    max_speed = 0.0
+    for index, state in enumerate(snapshot.states):
+        try:
+            signal_speed = operator.signal_speed(state)
+            require_finite(signal_speed=signal_speed, positive=True)
+        except ValueError as error:
+            msg = f'cell {index} at t={snapshot.time:g}: {error}'
+            raise ValueError(msg) from error
+        max_speed = max(max_speed, signal_speed)
+    return max_speed
+
+
+def _advance_vessel(
+    operator: ElasticFiniteVolume,
+    snapshot: VesselSnapshot,
+    next_time: float,
+    fluxes: BoundaryFluxes,
+) -> VesselSnapshot:
+    timestep = next_time - snapshot.time
+    residuals = operator.residual(
+        snapshot.states, inlet_flux=fluxes.inlet, outlet_flux=fluxes.outlet
+    )
+    updated = []
+    for index, (state, rate) in enumerate(zip(snapshot.states, residuals, strict=True)):
+        try:
+            updated.append(
+                VesselState(
+                    area=state.area + timestep * rate.area,
+                    flow=state.flow + timestep * rate.flow,
+                )
+            )
+        except ValueError as error:
+            msg = f'cell {index} at t={next_time:g}: {error}'
+            raise ValueError(msg) from error
+    return VesselSnapshot(next_time, tuple(updated))
+
+
 @dataclass(frozen=True, slots=True)
 class ElasticVesselSolver:
     """Advance an elastic finite-volume operator with an explicit CFL limit."""
@@ -38,10 +103,7 @@ class ElasticVesselSolver:
 
     def __post_init__(self) -> None:
         """Require a CFL number in the interval (0, 1]."""
-        require_finite(cfl=self.cfl, positive=True)
-        if self.cfl > 1:
-            msg = 'cfl must be at most 1'
-            raise ValueError(msg)
+        _require_cfl(self.cfl)
 
     def solve(
         self,
@@ -55,10 +117,7 @@ class ElasticVesselSolver:
 
         The boundary callback returns fluxes for the snapshot at the start of each step.
         """
-        require_finite(start_time=start_time, end_time=end_time)
-        if end_time < start_time:
-            msg = 'end_time must be at or after start_time'
-            raise ValueError(msg)
+        _require_time_interval(start_time, end_time)
 
         states = tuple(initial_states)
         if len(states) != self.operator.grid.cell_count:
@@ -66,56 +125,13 @@ class ElasticVesselSolver:
             raise ValueError(msg)
 
         snapshot = VesselSnapshot(start_time, states)
-        max_speed = self._maximum_signal_speed(snapshot)
+        max_speed = _maximum_signal_speed(self.operator, snapshot)
         yield snapshot
 
         courant_length = self.cfl * self.operator.grid.cell_width
         while snapshot.time < end_time:
-            timestep_limit = courant_length / max_speed
-            next_time = min(end_time, snapshot.time + timestep_limit)
-            # Round down if adding the timestep rounded the interval above its limit.
-            if next_time - snapshot.time > timestep_limit:
-                next_time = nextafter(next_time, snapshot.time)
-            timestep = next_time - snapshot.time
-            if timestep <= 0:
-                msg = f'CFL timestep cannot advance time at t={snapshot.time:g}'
-                raise ValueError(msg)
-            require_finite(timestep=timestep)
-
+            next_time = _next_time(snapshot.time, end_time, courant_length / max_speed)
             fluxes = boundary_fluxes(snapshot)
-            snapshot = self._step(snapshot, next_time, fluxes)
-            max_speed = self._maximum_signal_speed(snapshot)
+            snapshot = _advance_vessel(self.operator, snapshot, next_time, fluxes)
+            max_speed = _maximum_signal_speed(self.operator, snapshot)
             yield snapshot
-
-    def _maximum_signal_speed(self, snapshot: VesselSnapshot) -> float:
-        max_speed = 0.0
-        for index, state in enumerate(snapshot.states):
-            try:
-                signal_speed = self.operator.signal_speed(state)
-                require_finite(signal_speed=signal_speed, positive=True)
-            except ValueError as error:
-                msg = f'cell {index} at t={snapshot.time:g}: {error}'
-                raise ValueError(msg) from error
-            max_speed = max(max_speed, signal_speed)
-        return max_speed
-
-    def _step(
-        self, snapshot: VesselSnapshot, next_time: float, fluxes: BoundaryFluxes
-    ) -> VesselSnapshot:
-        timestep = next_time - snapshot.time
-        residuals = self.operator.residual(
-            snapshot.states, inlet_flux=fluxes.inlet, outlet_flux=fluxes.outlet
-        )
-        updated = []
-        for index, (state, rate) in enumerate(zip(snapshot.states, residuals, strict=True)):
-            try:
-                updated.append(
-                    VesselState(
-                        area=state.area + timestep * rate.area,
-                        flow=state.flow + timestep * rate.flow,
-                    )
-                )
-            except ValueError as error:
-                msg = f'cell {index} at t={next_time:g}: {error}'
-                raise ValueError(msg) from error
-        return VesselSnapshot(next_time, tuple(updated))
