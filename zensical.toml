@@ -5,12 +5,13 @@ nav = [
     { "Overview" = "index.md" },
     { "Elastic pulse" = "elastic-pulse.md" },
     { "Method of characteristics" = "characteristics.md" },
+    { "Prescribed inlet flow" = "inlet-flow.md" },
     { "Arterial bifurcations" = "bifurcations.md" },
     { "Windkessel outlet" = "windkessel.md" },
     { "References" = "references.md" },
 ]
 extra_css = ["assets/theme.css", "assets/pulse.css"]
-extra_javascript = ["assets/pulse.mjs", "assets/junction.mjs"]
+extra_javascript = ["assets/pulse.mjs", "assets/junction.mjs", "assets/inlet.mjs"]
 
 [project.theme]
 font.text = "Inter"
