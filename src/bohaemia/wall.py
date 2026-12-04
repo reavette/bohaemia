@@ -1,0 +1,191 @@
+"""Exponential wave-speed wall model from Reavette et al. (2020)."""
+
+from dataclasses import dataclass, field
+from math import exp, expm1, isfinite, log, log1p, sqrt
+from sys import float_info
+from typing import TYPE_CHECKING
+
+from bohaemia._validation import require_finite
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+_LOG1P_MAX_RELATIVE_OFFSET = 0.5
+_QUADRATURE_RELATIVE_TOLERANCE = 1e-12
+_QUADRATURE_ABSOLUTE_TOLERANCE = 1e-14
+_QUADRATURE_MAX_DEPTH = 32
+
+
+def _integrate_unit_interval(function: Callable[[float], float]) -> float:
+    """Integrate a nonnegative, normalised integrand by adaptive Simpson quadrature."""
+
+    def integrate(
+        left: float, right: float, samples: tuple[float, float, float], depth: int
+    ) -> float:
+        first, centre, last = samples
+        middle = (left + right) / 2
+        span = right - left
+        quarter = function((left + middle) / 2)
+        three_quarters = function((middle + right) / 2)
+        coarse = span / 6 * (first + 4 * centre + last)
+        refined = span / 12 * (first + 4 * quarter + 2 * centre + 4 * three_quarters + last)
+        correction = (refined - coarse) / 15
+        tolerance = _QUADRATURE_RELATIVE_TOLERANCE * refined + _QUADRATURE_ABSOLUTE_TOLERANCE * span
+        if abs(correction) <= tolerance:
+            return refined + correction
+        if depth == 0:
+            msg = 'pressure flux quadrature did not converge'
+            raise ArithmeticError(msg)
+        return integrate(left, middle, (first, quarter, centre), depth - 1) + integrate(
+            middle,
+            right,
+            (centre, three_quarters, last),
+            depth - 1,
+        )
+
+    return integrate(0, 1, (function(0), function(0.5), function(1)), _QUADRATURE_MAX_DEPTH)
+
+
+@dataclass(frozen=True, slots=True)
+class ExponentialWaveSpeedWallLaw:
+    """Zero-viscosity component of the exponential wave-speed wall model.
+
+    Reference area, pressure, wave speed and density use SI units.
+    The dimensionless parameter alpha controls strain stiffening.
+    Its domain is positive area with ``1 - alpha * log(area / reference_area) > 0``.
+    """
+
+    reference_area: float
+    reference_pressure: float
+    reference_wave_speed: float
+    density: float
+    alpha: float = 0.5
+    _pressure_scale: float = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        """Validate the reference state and compute the pressure scale."""
+        require_finite(
+            reference_area=self.reference_area,
+            reference_wave_speed=self.reference_wave_speed,
+            density=self.density,
+            positive=True,
+        )
+        require_finite(reference_pressure=self.reference_pressure, alpha=self.alpha)
+        pressure_scale = self.density * self.reference_wave_speed * self.reference_wave_speed
+        require_finite(pressure_scale=pressure_scale, positive=True)
+        object.__setattr__(self, '_pressure_scale', pressure_scale)
+
+    def _area_coordinates(self, area: float) -> tuple[float, float]:
+        require_finite(area=area, positive=True)
+
+        ratio = area / self.reference_area
+        if abs(ratio - 1) <= _LOG1P_MAX_RELATIVE_OFFSET:
+            log_ratio = log1p((area - self.reference_area) / self.reference_area)
+        elif ratio > 0 and isfinite(ratio):
+            log_ratio = log(ratio)
+        else:
+            log_ratio = log(area) - log(self.reference_area)
+
+        kappa_offset = -self.alpha * log_ratio
+        if kappa_offset <= -1 or not isfinite(kappa_offset):
+            msg = 'area must give a finite, positive kappa in the wall model'
+            raise ValueError(msg)
+        return log_ratio, kappa_offset
+
+    def _area_from_log_ratio(self, log_ratio: float) -> float:
+        if abs(log_ratio) < 1:
+            area = self.reference_area + self.reference_area * expm1(log_ratio)
+        else:
+            area = exp(log(self.reference_area) + log_ratio)
+        self._area_coordinates(area)
+        return area
+
+    def pressure(self, area: float) -> float:
+        """Return elastic pressure in Pa for an area in m²."""
+        log_ratio, kappa_offset = self._area_coordinates(area)
+        if kappa_offset:
+            # The quotient tends to one as alpha tends to zero.
+            log_ratio *= log1p(kappa_offset) / kappa_offset
+        return self.reference_pressure + self._pressure_scale * log_ratio
+
+    def area(self, pressure: float) -> float:
+        """Return the area in m² for an elastic pressure in Pa."""
+        require_finite(pressure=pressure)
+
+        scaled_pressure = (pressure - self.reference_pressure) / self._pressure_scale
+        exponent = -self.alpha * scaled_pressure
+        msg = 'pressure is outside the representable area range'
+        if not isfinite(scaled_pressure) or not isfinite(exponent):
+            raise ValueError(msg)
+
+        log_ratio = scaled_pressure
+        try:
+            if exponent:
+                kappa_offset = expm1(exponent)
+                if kappa_offset == -1:
+                    raise ValueError(msg)
+                log_ratio *= kappa_offset / exponent
+            return self._area_from_log_ratio(log_ratio)
+        except OverflowError as error:
+            raise ValueError(msg) from error
+
+    def pressure_derivative(self, area: float) -> float:
+        """Return the pressure derivative with respect to area in Pa/m²."""
+        _, kappa_offset = self._area_coordinates(area)
+        kappa = 1 + kappa_offset
+        denominator = area * kappa
+        if denominator > 0 and isfinite(denominator):
+            return self._pressure_scale / denominator
+        return self._pressure_scale / area / kappa
+
+    def wave_speed(self, area: float) -> float:
+        """Return elastic wave speed in m/s for an area in m²."""
+        _, kappa_offset = self._area_coordinates(area)
+        return self.reference_wave_speed / sqrt(1 + kappa_offset)
+
+    def pressure_flux_primitive(self, area: float) -> float:
+        """Integrate squared wave speed from the reference area in m⁴/s²."""
+        log_ratio, kappa_offset = self._area_coordinates(area)
+        speed = self.reference_wave_speed
+        if abs(kappa_offset) <= float_info.epsilon / 2:
+            return (area - self.reference_area) * speed * speed
+
+        # Integrate in log(kappa) to absorb 1/kappa into the change of variable.
+        # Normalising by the larger endpoint keeps the area integrand in [0, 1].
+        log_kappa = log1p(kappa_offset)
+        max_area = max(area, self.reference_area)
+        max_log_ratio = max(0, log_ratio)
+
+        def normalised_area(fraction: float) -> float:
+            if fraction == 0:
+                return self.reference_area / max_area
+            if fraction == 1:
+                return area / max_area
+            log_area_ratio = log_ratio * (expm1(fraction * log_kappa) / kappa_offset)
+            return exp(log_area_ratio - max_log_ratio)
+
+        integral_scale = log_ratio * (log_kappa / kappa_offset)
+        area_integral = max_area * (integral_scale * _integrate_unit_interval(normalised_area))
+        return area_integral * speed * speed
+
+    def characteristic_integral(self, area: float) -> float:
+        """Integrate wave speed divided by area from the reference area in m/s."""
+        log_ratio, kappa_offset = self._area_coordinates(area)
+        scale = 2 / (1 + sqrt(1 + kappa_offset))
+        return self.reference_wave_speed * (scale * log_ratio)
+
+    def area_from_characteristic_integral(self, integral: float) -> float:
+        """Invert the characteristic integral in m/s to recover area in m²."""
+        scaled_integral = integral / self.reference_wave_speed
+        half_alpha_z = self.alpha * scaled_integral / 2
+        if not isfinite(scaled_integral) or not isfinite(half_alpha_z) or half_alpha_z >= 1:
+            msg = 'characteristic integral is outside the admissible wall domain'
+            raise ValueError(msg)
+
+        # The inverse requires sqrt(kappa) = 1 - alpha * z / 2 to stay positive.
+        log_ratio = scaled_integral * (1 - half_alpha_z / 2)
+        try:
+            return self._area_from_log_ratio(log_ratio)
+        except (OverflowError, ValueError) as error:
+            msg = 'characteristic integral is outside the representable area range'
+            raise ValueError(msg) from error

@@ -1,0 +1,9 @@
+# Changelog
+
+## [0.0.1](https://github.com/reavette/bohaemia/releases/tag/v0.0.1) (2026-12-04)
+
+### First verified arterial pulse solver
+
+- Set up the Python package, Task checks, CI and release automation. ([#46](https://github.com/reavette/bohaemia/pull/46), [#47](https://github.com/reavette/bohaemia/pull/47), [#48](https://github.com/reavette/bohaemia/pull/48), [#50](https://github.com/reavette/bohaemia/pull/50))
+- Introduce the theory and visualisations for arterial waves, characteristic curves, inlets, bifurcations, Windkessel outlets, wall mechanics, wave intensity and ventricular inflow. ([#51](https://github.com/reavette/bohaemia/pull/51), [#52](https://github.com/reavette/bohaemia/pull/52), [#53](https://github.com/reavette/bohaemia/pull/53), [#54](https://github.com/reavette/bohaemia/pull/54), [#55](https://github.com/reavette/bohaemia/pull/55), [#57](https://github.com/reavette/bohaemia/pull/57), [#58](https://github.com/reavette/bohaemia/pull/58), [#59](https://github.com/reavette/bohaemia/pull/59), [#60](https://github.com/reavette/bohaemia/pull/60), [#61](https://github.com/reavette/bohaemia/pull/61), [#62](https://github.com/reavette/bohaemia/pull/62))
+- Solve pulse propagation in a single elastic vessel with the exponential wave-speed wall law, characteristic inlet and outlet conditions and a conservative finite-volume update. Verify the pulse in a uniform tube. ([#63](https://github.com/reavette/bohaemia/pull/63), [#64](https://github.com/reavette/bohaemia/pull/64), [#65](https://github.com/reavette/bohaemia/pull/65), [#66](https://github.com/reavette/bohaemia/pull/66), [#67](https://github.com/reavette/bohaemia/pull/67), [#68](https://github.com/reavette/bohaemia/pull/68), [#69](https://github.com/reavette/bohaemia/pull/69))

@@ -1,0 +1,205 @@
+[data-md-color-scheme="slate"] {
+  color-scheme: dark;
+  --bohaemia-page: #08090a;
+  --bohaemia-panel: #0f1011;
+  --bohaemia-raised: #16171a;
+  --bohaemia-border: #292c32;
+  --bohaemia-ink: #f7f8f8;
+  --bohaemia-silver: #c0c5cd;
+  --bohaemia-muted: #a0a5ae;
+  --bohaemia-mint: #b3d8be;
+  --bohaemia-mint-surface: #1b2a22;
+  --md-default-bg-color: var(--bohaemia-page);
+  --md-default-bg-color--light: var(--bohaemia-panel);
+  --md-default-fg-color: var(--bohaemia-ink);
+  --md-default-fg-color--light: var(--bohaemia-muted);
+  --md-default-fg-color--lighter: #626871;
+  --md-default-fg-color--lightest: var(--bohaemia-border);
+  --md-primary-fg-color: var(--bohaemia-panel);
+  --md-primary-bg-color: var(--bohaemia-ink);
+  --md-accent-fg-color: var(--bohaemia-mint);
+  --md-accent-fg-color--transparent: #b3d8be1f;
+  --md-accent-bg-color: var(--bohaemia-panel);
+  --md-typeset-a-color: var(--bohaemia-mint);
+  --md-typeset-color: var(--bohaemia-silver);
+  --md-code-bg-color: var(--bohaemia-raised);
+  --md-code-fg-color: var(--bohaemia-ink);
+  --md-footer-bg-color: var(--bohaemia-panel);
+}
+
+.md-header {
+  border-bottom: 1px solid var(--bohaemia-border);
+  box-shadow: none;
+}
+
+.md-header__title {
+  letter-spacing: 0.02em;
+  font-weight: 550;
+}
+
+.md-search__button {
+  border: 1px solid var(--bohaemia-border);
+  border-radius: 0.45rem;
+  background: var(--bohaemia-raised);
+  color: var(--bohaemia-muted);
+}
+
+.md-nav__title {
+  color: var(--bohaemia-muted);
+}
+
+.md-nav--primary .md-nav__link {
+  padding: 0.28rem 0.48rem;
+  border-radius: 0.4rem;
+}
+
+.md-nav--primary .md-nav__link:hover {
+  background: var(--bohaemia-raised);
+  color: var(--bohaemia-ink);
+}
+
+.md-nav--primary .md-nav__link--active {
+  background: var(--bohaemia-mint-surface);
+  color: var(--bohaemia-mint);
+}
+
+.md-content__inner > :is(p, ul, ol) {
+  max-inline-size: 68ch;
+}
+
+.md-content__inner {
+  line-height: 1.75;
+}
+
+.md-content__inner > h1 {
+  margin-bottom: 0.95rem;
+  color: var(--bohaemia-ink);
+  font-size: clamp(1.65rem, 3.2vw, 2.25rem);
+  font-weight: 550;
+  letter-spacing: -0.02em;
+  line-height: 1.19;
+  text-wrap: balance;
+}
+
+.md-content__inner > h1 + p {
+  color: var(--bohaemia-silver);
+  font-size: 1.1em;
+}
+
+.md-content__inner > h2 {
+  margin-block: 2.15rem 0.55rem;
+  color: var(--bohaemia-ink);
+  font-weight: 550;
+  letter-spacing: -0.012em;
+}
+
+.md-content :focus-visible {
+  outline: 2px solid var(--bohaemia-mint);
+  outline-offset: 3px;
+}
+
+.md-typeset .overview-section + ul {
+  display: grid;
+  gap: 0.4rem;
+  max-inline-size: 100%;
+  margin-inline: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.md-typeset .overview-section + ul > li {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: baseline;
+  gap: 0.12rem 0.75rem;
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--bohaemia-border);
+  border-radius: 0.45rem;
+  background: var(--bohaemia-panel);
+  color: var(--bohaemia-silver);
+  line-height: 1.55;
+}
+
+.md-typeset .overview-section + ul > li p { margin: 0; }
+
+.md-typeset .overview-section + ul a {
+  color: var(--bohaemia-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.md-typeset .overview-section + ul > li:is(:hover, :focus-within) {
+  background: var(--bohaemia-raised);
+}
+
+.md-typeset .overview-section + ul a:is(:hover, :focus-visible) {
+  color: var(--bohaemia-mint);
+}
+
+.md-typeset .overview-section + ul a::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 0.45rem;
+  content: "";
+}
+
+.md-typeset .overview-section + ul a:focus-visible { outline: none; }
+.md-typeset .overview-section + ul a:focus-visible::after {
+  outline: 2px solid var(--bohaemia-mint);
+  outline-offset: 2px;
+}
+
+@media (max-width: 37.5rem) {
+  .md-typeset .overview-section + ul > li { grid-template-columns: minmax(0, 1fr); }
+}
+
+.docs-equation {
+  display: grid;
+  gap: 0.65rem;
+  margin: 1.15rem 0;
+  padding: 0.75rem clamp(0.55rem, 2.5vw, 1rem);
+  border: 1px solid var(--bohaemia-border);
+  border-radius: 0.48rem;
+  background: var(--bohaemia-panel);
+  color: var(--bohaemia-ink);
+}
+
+.md-typeset math {
+  font-family: "STIX Two Math", "Cambria Math", "Latin Modern Math", math;
+}
+
+.equation-row {
+  --equation-gutter: clamp(1.25rem, 5vw, 2rem);
+  display: grid;
+  grid-template-columns: var(--equation-gutter) minmax(0, 1fr) var(--equation-gutter);
+  align-items: center;
+  scroll-margin-top: 4rem;
+}
+
+.equation-row math {
+  grid-column: 2;
+  justify-self: safe center;
+  max-inline-size: 100%;
+  margin: 0;
+  font-size: clamp(0.77rem, 2.6vw, 1rem);
+  overflow-x: auto;
+}
+
+.md-typeset a.equation-label {
+  grid-column: 3;
+  justify-self: end;
+  color: var(--bohaemia-muted);
+  font-size: 0.65rem;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+}
+
+.md-typeset a.equation-label:hover {
+  color: var(--bohaemia-mint);
+}
+
+.md-typeset var {
+  font-family: inherit;
+}
