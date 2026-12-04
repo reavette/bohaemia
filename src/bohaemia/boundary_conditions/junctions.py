@@ -11,13 +11,13 @@ from bohaemia.boundary_conditions._subcritical import (
     subcritical_speed,
 )
 from bohaemia.vessel.characteristics import VesselEnd
+from bohaemia.vessel.state import VesselState
 from bohaemia.vessel.wall import SquareRootWallLaw
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
     from bohaemia.discretisation import ConservedPair, ElasticFiniteVolume
-    from bohaemia.vessel.state import VesselState
 
 _MIN_ENDPOINTS = 2
 _ROOT_STEPS = 80
@@ -76,6 +76,7 @@ class _PressureBranch:
     sample: Callable[[float], _PressureSample | None]
     reference_speed: float
     pressure_to_shift: Callable[[float], float] | None = None
+    static_pressure: bool = False
 
     @property
     def outward_sign(self) -> int:
@@ -97,6 +98,15 @@ class _PressureBranch:
             exact = self.sample(self.pressure_to_shift(pressure))
             if exact is not None:
                 return exact.state
+        if self.static_pressure:
+            wall = self.endpoint.operator.wall
+            area = wall.area(pressure)
+            increment = wall.characteristic_integral(area) - wall.characteristic_integral(
+                self.origin.state.area
+            )
+            return VesselState(
+                area, area * (self.origin.state.velocity + self.outward_sign * increment)
+            )
         return self._bisect_pressure(pressure, lower, upper)
 
     def _bisect_pressure(
@@ -145,6 +155,14 @@ def _square_root_inverse(
     return invert
 
 
+def _square_root_static_inverse(origin: _PressureSample, scale: float) -> Callable[[float], float]:
+    def invert(pressure: float) -> float:
+        change = (pressure - origin.pressure) / scale
+        return 2 * change / (1 + sqrt(max(0.0, 1 + change / 2)))
+
+    return invert
+
+
 def _square_root_limits(
     sample: Callable[[float], _PressureSample | None],
     origin: _PressureSample,
@@ -166,7 +184,7 @@ def _square_root_limits(
     return near_sonic(lower, -1), near_sonic(upper, 1)
 
 
-def _pressure_branch(endpoint: JunctionEndpoint) -> _PressureBranch:
+def _pressure_branch(endpoint: JunctionEndpoint, *, static_pressure: bool) -> _PressureBranch:
     wall = endpoint.operator.wall
     interior = endpoint.state
     speed = subcritical_speed(wall, interior, endpoint.end)
@@ -176,18 +194,24 @@ def _pressure_branch(endpoint: JunctionEndpoint) -> _PressureBranch:
         state = state_at_shift(shift)
         if state is None or abs(state.velocity) >= wall.wave_speed(state.area):
             return None
-        pressure = wall.pressure(state.area) + wall.density / 2 * state.velocity * state.velocity
+        pressure = wall.pressure(state.area)
+        if not static_pressure:
+            pressure += wall.density / 2 * state.velocity * state.velocity
         if not isfinite(pressure):
             return None
         return _PressureSample(shift, pressure, state)
 
     origin = sample(0.0)
     if origin is None:
-        msg = 'interior total pressure must be finite'
+        msg = 'interior junction pressure must be finite'
         raise ValueError(msg)
     if isinstance(wall, SquareRootWallLaw) and 0 < wall.density * speed * speed < float_info.max:
         lower, upper = _square_root_limits(sample, origin, speed, endpoint.end)
-        inverse = _square_root_inverse(origin, speed, wall.density, endpoint.end)
+        inverse = (
+            _square_root_static_inverse(origin, wall.density * speed * speed)
+            if static_pressure
+            else _square_root_inverse(origin, speed, wall.density, endpoint.end)
+        )
         return _PressureBranch(endpoint, origin, lower, upper, sample, speed, inverse)
     return _PressureBranch(
         endpoint,
@@ -196,6 +220,7 @@ def _pressure_branch(endpoint: JunctionEndpoint) -> _PressureBranch:
         _branch_limit(sample, origin, 1),
         sample,
         speed,
+        static_pressure=static_pressure,
     )
 
 
@@ -208,21 +233,31 @@ def _states_at_pressure(
 
 
 def _flow_pressure_derivative(
-    branches: Mapping[str, _PressureBranch], states: Mapping[str, VesselState]
+    branches: Mapping[str, _PressureBranch],
+    states: Mapping[str, VesselState],
+    *,
+    static_pressure: bool,
 ) -> float:
     # Along each characteristic, d(outward Q)/d(total pressure) = A/(rho*c).
     derivatives = []
     for name, state in states.items():
         wall = branches[name].endpoint.operator.wall
-        derivatives.append(state.area / wall.density / wall.wave_speed(state.area))
+        speed = wall.wave_speed(state.area)
+        derivative = state.area / wall.density / speed
+        if static_pressure:
+            derivative *= 1 + branches[name].outward_sign * state.velocity / speed
+        derivatives.append(derivative)
     return fsum(derivatives)
 
 
-def _equal_pressure_states(branches: Mapping[str, _PressureBranch]) -> dict[str, VesselState]:
+def _equal_pressure_states(
+    branches: Mapping[str, _PressureBranch], *, static_pressure: bool
+) -> dict[str, VesselState]:
     lower = max(branch.lower.pressure for branch in branches.values())
     upper = min(branch.upper.pressure for branch in branches.values())
     if lower > upper:
-        msg = f'no common subcritical total-pressure range for vessels {sorted(branches)}'
+        kind = 'static' if static_pressure else 'total'
+        msg = f'no common subcritical {kind}-pressure range for vessels {sorted(branches)}'
         raise ValueError(msg)
 
     tolerance = _FLOW_ROUNDOFF * fsum(
@@ -245,7 +280,7 @@ def _equal_pressure_states(branches: Mapping[str, _PressureBranch]) -> dict[str,
             lower = pressure
         else:
             upper = pressure
-        slope = _flow_pressure_derivative(branches, states)
+        slope = _flow_pressure_derivative(branches, states, static_pressure=static_pressure)
         candidate = pressure - balance / slope if slope > 0 else pressure
         pressure = candidate if lower < candidate < upper else lower / 2 + upper / 2
         if pressure in (lower, upper):
@@ -255,11 +290,14 @@ def _equal_pressure_states(branches: Mapping[str, _PressureBranch]) -> dict[str,
     raise ValueError(msg)
 
 
-def lossless_junction_states(endpoints: Mapping[str, JunctionEndpoint]) -> dict[str, VesselState]:
+def lossless_junction_states(
+    endpoints: Mapping[str, JunctionEndpoint], *, static_pressure: bool = False
+) -> dict[str, VesselState]:
     """Recover lossless junction states on the subcritical branches containing the interior states.
 
     Preserve the characteristic arriving from each vessel, balance signed volume flow and
-    enforce continuity of total pressure. All vessel wall laws must use a common pressure datum.
+    enforce continuity of total pressure by default. Use static pressure for the junction
+    condition of Reymond et al. (2009). All wall laws must use a common pressure datum.
     """
     if len(endpoints) < _MIN_ENDPOINTS:
         msg = 'a lossless junction requires at least two vessel endpoints'
@@ -267,11 +305,11 @@ def lossless_junction_states(endpoints: Mapping[str, JunctionEndpoint]) -> dict[
     branches = {}
     for name, endpoint in endpoints.items():
         try:
-            branches[name] = _pressure_branch(endpoint)
+            branches[name] = _pressure_branch(endpoint, static_pressure=static_pressure)
         except ValueError as error:
             msg = f'vessel {name!r} {endpoint.end.value}: {error}'
             raise ValueError(msg) from error
-    return _equal_pressure_states(branches)
+    return _equal_pressure_states(branches, static_pressure=static_pressure)
 
 
 def lossless_junction_fluxes(
@@ -279,6 +317,16 @@ def lossless_junction_fluxes(
 ) -> dict[str, ConservedPair]:
     """Return the physical fluxes of the lossless states for a network junction callback."""
     states = lossless_junction_states(endpoints)
+    return {
+        name: endpoint.operator.physical_flux(states[name]) for name, endpoint in endpoints.items()
+    }
+
+
+def static_pressure_junction_fluxes(
+    _time: float, endpoints: Mapping[str, JunctionEndpoint]
+) -> dict[str, ConservedPair]:
+    """Return the fluxes for a junction with a common static pressure."""
+    states = lossless_junction_states(endpoints, static_pressure=True)
     return {
         name: endpoint.operator.physical_flux(states[name]) for name, endpoint in endpoints.items()
     }

@@ -4,12 +4,12 @@ from math import inf, isfinite
 from typing import TYPE_CHECKING
 
 from bohaemia._validation import require_finite
-from bohaemia.vessel import SquareRootWallLaw, VesselEnd, VesselState
+from bohaemia.vessel import ExponentialWaveSpeedWallLaw, SquareRootWallLaw, VesselEnd, VesselState
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from bohaemia.vessel import ExponentialWaveSpeedWallLaw, WallLaw
+    from bohaemia.vessel import WallLaw
 
 _BISECTION_STEPS = 80
 SUBCRITICAL_SHIFT_LIMIT = 6.0
@@ -91,20 +91,24 @@ def branch_states(
     mach = velocity / speed
     velocity_sign = 1 if end is VesselEnd.INLET else -1
     integral = wall.characteristic_integral(interior.area)
-    connected = (
-        _square_root_branch(mach, velocity_sign)
-        if isinstance(wall, SquareRootWallLaw)
-        else _exponential_branch(wall, speed, mach, velocity_sign)
-    )
+    if isinstance(wall, SquareRootWallLaw):
+        connected = _square_root_branch(mach, velocity_sign)
+    elif isinstance(wall, ExponentialWaveSpeedWallLaw):
+        connected = _exponential_branch(wall, speed, mach, velocity_sign)
+    else:
+        connected = None
 
     def state_at_shift(shift: float) -> VesselState | None:
         if shift == 0:
             return interior
-        if not connected(shift):
+        if connected is not None and not connected(shift):
             return None
         try:
             area = wall.area_from_characteristic_integral(integral + speed * shift)
-            return VesselState(area, area * (velocity + velocity_sign * speed * shift))
+            branch_velocity = velocity + velocity_sign * speed * shift
+            if connected is None and abs(branch_velocity) >= wall.wave_speed(area):
+                return None
+            return VesselState(area, area * branch_velocity)
         except ValueError:
             return None
 
