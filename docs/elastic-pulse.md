@@ -509,5 +509,5 @@ Running the verification tests in a single process displays the peak times,
 amplitudes and volume balance for every run.
 
 ```sh
-uv run --locked pytest -n 0 -q -s tests/test_pulse_reference.py
+task test -- -n 0 -q -s tests/test_pulse_reference.py
 ```

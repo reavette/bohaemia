@@ -133,9 +133,8 @@ every α. The quadratic terms coincide at α = 0.5
 The empirical estimate uses the full reference lumen diameter
 <var>D</var><sub>d</sub> = 2√(<var>A</var><sub>d</sub>/π)
 ([Reavette et al., 2020, Eq. 10](references.md#reavette-2020)).
-At each reference location it sets a fixed material parameter for
-subsequent distension.
-A directly specified α can also be used in [Eq. (1)](#eq-wall-elastic-pressure).
+The coefficient 0.4 cm is 0.004 m in SI units. At each reference location
+the estimate sets a fixed material parameter for subsequent distension.
 
 <div class="docs-equation">
   <div class="equation-row" id="eq-wall-alpha-estimate">
@@ -152,6 +151,17 @@ aorta and 0.114 cm² for the right radial artery give diameters of 3.030 cm
 and 0.381 cm, respectively. Substitution gives α ≈ 0.632 and 1.550. These
 estimates use the published inlet geometry
 ([Reavette et al., 2020, Table 1](references.md#reavette-2020)).
+
+With the same reference pressure, wave speed and density, these two
+elastic curves share a tangent at <var>D</var>/<var>D</var><sub>d</sub> = 1.
+At <var>D</var>/<var>D</var><sub>d</sub> = 1.18, the pressure rise in units
+of ρ<var>c</var><sub>d</sub>² is 0.371 for the aortic estimate and 0.464
+for the radial estimate.
+
+`estimate_strain_stiffening` in `bohaemia.vessel` accepts the reference
+diameter in metres and returns the dimensionless α. Pass the result as
+`alpha` when constructing `ExponentialWaveSpeedWallLaw`. A prescribed
+α can be supplied through the same argument.
 
 ## Pressure–diameter experiment
 

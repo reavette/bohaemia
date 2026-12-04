@@ -14,6 +14,20 @@ _LOG1P_MAX_RELATIVE_OFFSET = 0.5
 _QUADRATURE_RELATIVE_TOLERANCE = 1e-12
 _QUADRATURE_ABSOLUTE_TOLERANCE = 1e-14
 _QUADRATURE_MAX_DEPTH = 32
+_BASE_STRAIN_STIFFENING = 0.5
+_STRAIN_STIFFENING_LENGTH = 0.004  # m
+
+
+def estimate_strain_stiffening(reference_diameter: float) -> float:
+    """Estimate dimensionless alpha from the full diastolic lumen diameter in metres.
+
+    Use the inverse-diameter relation of Reavette et al. (2020), Eq. 10,
+    with a length coefficient of 0.004 m.
+    """
+    require_finite(reference_diameter=reference_diameter, positive=True)
+    alpha = _BASE_STRAIN_STIFFENING + _STRAIN_STIFFENING_LENGTH / reference_diameter
+    require_finite(alpha=alpha)
+    return alpha
 
 
 def _integrate_unit_interval(function: Callable[[float], float]) -> float:
@@ -59,7 +73,7 @@ class ExponentialWaveSpeedWallLaw:
     reference_pressure: float
     reference_wave_speed: float
     density: float
-    alpha: float = 0.5
+    alpha: float = _BASE_STRAIN_STIFFENING
     _pressure_scale: float = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
