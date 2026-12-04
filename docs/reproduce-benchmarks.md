@@ -77,8 +77,12 @@ task benchmark:reymond
 ```
 
 The recipe in `assets/reymond/study.json` defines the mesh widths, coronary
-sensitivity cases, harmonics and periodicity tolerance. The study writes the
-resolved case, latest beat, comparison figure and restart checkpoint under
-`build/reymond-study`. Each case resumes from its last completed beat when
-the same task is run again. The [Reymond benchmark](reymond-benchmark.md)
-documents the arterial geometry, model equations and comparison criteria.
+sensitivity cases, harmonics and periodicity tolerance. The study writes its
+base case, input manifest and complete beat records under
+`build/reymond-study-v2`. Each record contains the restart state, sampled
+profiles and result. Comparison figures are written per beat under `reports`.
+The study regenerates the last complete report when it resumes. You can
+increase `maximum_beats` on resume.
+Changes to numerical inputs or solver code require a separate output directory.
+The [Reymond benchmark](reymond-benchmark.md) documents the arterial geometry,
+model equations and comparison criteria.
