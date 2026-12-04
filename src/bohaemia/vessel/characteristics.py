@@ -5,10 +5,10 @@ from enum import Enum
 from typing import TYPE_CHECKING, NamedTuple
 
 from bohaemia._validation import require_finite
-from bohaemia.state import VesselState
+from bohaemia.vessel.state import VesselState
 
 if TYPE_CHECKING:
-    from bohaemia.wall import ExponentialWaveSpeedWallLaw
+    from bohaemia.vessel.wall import ExponentialWaveSpeedWallLaw
 
 
 class VesselEnd(Enum):

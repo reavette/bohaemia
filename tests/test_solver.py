@@ -3,14 +3,16 @@ from math import fsum, inf, nan, nextafter
 
 import pytest
 
-from bohaemia import (
+from bohaemia.discretisation import (
     BoundaryFluxes,
     ConservedPair,
     ElasticFiniteVolume,
     ElasticVesselSolver,
-    ExponentialWaveSpeedWallLaw,
     UniformGrid,
     VesselSnapshot,
+)
+from bohaemia.vessel import (
+    ExponentialWaveSpeedWallLaw,
     VesselState,
 )
 

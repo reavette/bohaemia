@@ -1,4 +1,4 @@
-"""Conserved variables for a one-dimensional vessel."""
+"""Conserved state variables for a one-dimensional vessel."""
 
 from dataclasses import dataclass
 

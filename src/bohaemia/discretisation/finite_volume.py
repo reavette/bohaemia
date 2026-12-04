@@ -5,13 +5,13 @@ from itertools import pairwise
 from typing import TYPE_CHECKING, NamedTuple
 
 from bohaemia._validation import require_finite
-from bohaemia.characteristics import VesselEnd
-from bohaemia.state import VesselState
+from bohaemia.vessel.characteristics import VesselEnd
+from bohaemia.vessel.state import VesselState
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
-    from bohaemia.wall import ExponentialWaveSpeedWallLaw
+    from bohaemia.vessel.wall import ExponentialWaveSpeedWallLaw
 
 
 class ConservedPair(NamedTuple):
@@ -19,6 +19,14 @@ class ConservedPair(NamedTuple):
 
     area: float
     flow: float
+
+
+@dataclass(frozen=True, slots=True)
+class BoundaryFluxes:
+    """Inlet and outlet fluxes, both oriented downstream."""
+
+    inlet: ConservedPair
+    outlet: ConservedPair
 
 
 def _physical_flux(state: VesselState, pressure_flux: float) -> ConservedPair:

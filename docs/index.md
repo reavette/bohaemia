@@ -5,7 +5,7 @@ hide:
 
 # Arterial haemodynamics
 
-Bohaemia documents one-dimensional models of arterial pressure and flow.
+BoHaemia documents one-dimensional models of arterial pressure and flow.
 The chapters derive wave propagation in elastic vessels and apply the
 same relations at inlets, bifurcations and terminal outlets.
 
@@ -56,6 +56,14 @@ changes to distinguish forward and backward wave contributions.
 - [Viscoelastic wall law](viscoelastic-wall.md)
 
     Strain-stiffening and rate-dependent pressure under prescribed distension.
+
+- [Vessel taper](vessel-taper.md)
+
+    Spatial variation of wall properties and the finite-volume pressure balance.
+
+- [Fluid friction](fluid-friction.md)
+
+    Wall shear and velocity decay from a cross-sectional flow profile.
 
 - [Wave intensity](wave-intensity.md)
 

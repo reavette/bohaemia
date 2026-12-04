@@ -5,19 +5,42 @@ from math import fsum, isfinite
 from sys import float_info
 from typing import TYPE_CHECKING, NamedTuple
 
-from bohaemia.boundaries import _SUBCRITICAL_SHIFT_LIMIT, _branch_states, _subcritical_speed
-from bohaemia.characteristics import VesselEnd
+from bohaemia.boundary_conditions._subcritical import (
+    SUBCRITICAL_SHIFT_LIMIT,
+    branch_states,
+    subcritical_speed,
+)
+from bohaemia.vessel.characteristics import VesselEnd
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
-    from bohaemia.finite_volume import ConservedPair
-    from bohaemia.network import JunctionEndpoint
-    from bohaemia.state import VesselState
+    from bohaemia.discretisation import ConservedPair, ElasticFiniteVolume
+    from bohaemia.vessel.state import VesselState
 
 _MIN_ENDPOINTS = 2
 _ROOT_STEPS = 80
 _FLOW_ROUNDOFF = 128 * float_info.epsilon
+
+
+@dataclass(frozen=True, slots=True)
+class JunctionEndpoint:
+    """End, local wall operator and adjacent cell state projected to the boundary."""
+
+    end: VesselEnd
+    operator: ElasticFiniteVolume
+    state: VesselState
+
+
+@dataclass(frozen=True, slots=True)
+class NetworkJunction:
+    """Solve fluxes at one node from a common time and its incident endpoints.
+
+    The callback returns one flux per vessel, keyed by vessel identifier.
+    Each flux follows the orientation of its own vessel.
+    """
+
+    fluxes: Callable[[float, Mapping[str, JunctionEndpoint]], Mapping[str, ConservedPair]]
 
 
 class _PressureSample(NamedTuple):
@@ -30,7 +53,7 @@ def _branch_limit(
     sample: Callable[[float], _PressureSample | None], origin: _PressureSample, direction: int
 ) -> _PressureSample:
     inside = origin
-    outside = direction * _SUBCRITICAL_SHIFT_LIMIT
+    outside = direction * SUBCRITICAL_SHIFT_LIMIT
     for _ in range(_ROOT_STEPS):
         middle = (inside.shift + outside) / 2
         if middle in (inside.shift, outside):
@@ -95,8 +118,8 @@ class _PressureBranch:
 def _pressure_branch(endpoint: JunctionEndpoint) -> _PressureBranch:
     wall = endpoint.operator.wall
     interior = endpoint.state
-    speed = _subcritical_speed(wall, interior, endpoint.end)
-    state_at_shift = _branch_states(wall, interior, endpoint.end, speed)
+    speed = subcritical_speed(wall, interior, endpoint.end)
+    state_at_shift = branch_states(wall, interior, endpoint.end, speed)
 
     def sample(shift: float) -> _PressureSample | None:
         state = state_at_shift(shift)

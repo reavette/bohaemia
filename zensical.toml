@@ -24,6 +24,7 @@ extra_javascript = [
     "assets/pulse.mjs",
     "assets/junction.mjs",
     "assets/inlet.mjs",
+    "assets/windkessel.mjs",
     "assets/wall.mjs",
     "assets/wave-intensity.mjs",
     "assets/ventricle.mjs",

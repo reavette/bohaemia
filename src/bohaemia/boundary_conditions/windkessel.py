@@ -5,11 +5,11 @@ from math import exp, expm1
 from typing import TYPE_CHECKING
 
 from bohaemia._validation import require_finite
-from bohaemia.boundaries import TerminalImpedance
+from bohaemia.boundary_conditions.impedance import TerminalImpedance
 
 if TYPE_CHECKING:
-    from bohaemia.state import VesselState
-    from bohaemia.wall import ExponentialWaveSpeedWallLaw
+    from bohaemia.vessel.state import VesselState
+    from bohaemia.vessel.wall import ExponentialWaveSpeedWallLaw
 
 
 @dataclass(frozen=True, slots=True)

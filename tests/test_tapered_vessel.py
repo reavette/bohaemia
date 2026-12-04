@@ -3,22 +3,28 @@ from math import fsum, isclose
 
 import pytest
 
-from bohaemia import (
+from bohaemia.boundary_conditions import (
     CharacteristicBoundaries,
-    ElasticFiniteVolume,
-    ElasticNetworkSolver,
-    ElasticVesselSolver,
-    ExponentialWaveSpeedWallLaw,
     NetworkInlet,
     NetworkJunction,
-    NetworkVessel,
-    TaperedElasticFiniteVolume,
     TerminalImpedance,
-    UniformGrid,
-    VesselEnd,
-    VesselState,
     WindkesselOutlet,
     lossless_junction_fluxes,
+)
+from bohaemia.discretisation import (
+    ElasticFiniteVolume,
+    ElasticVesselSolver,
+    TaperedElasticFiniteVolume,
+    UniformGrid,
+)
+from bohaemia.network import (
+    ElasticNetworkSolver,
+    NetworkVessel,
+)
+from bohaemia.vessel import (
+    ExponentialWaveSpeedWallLaw,
+    VesselEnd,
+    VesselState,
 )
 
 

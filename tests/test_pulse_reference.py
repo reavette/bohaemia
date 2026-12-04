@@ -8,17 +8,19 @@ from typing import NamedTuple
 
 import pytest
 
-from bohaemia import (
+from bohaemia.boundary_conditions import TerminalImpedance
+from bohaemia.discretisation import (
     BoundaryFluxes,
-    CharacteristicPair,
-    ElasticCharacteristics,
     ElasticFiniteVolume,
     ElasticVesselSolver,
-    ExponentialWaveSpeedWallLaw,
-    TerminalImpedance,
     UniformGrid,
-    VesselEnd,
     VesselSnapshot,
+)
+from bohaemia.vessel import (
+    CharacteristicPair,
+    ElasticCharacteristics,
+    ExponentialWaveSpeedWallLaw,
+    VesselEnd,
     VesselState,
 )
 
@@ -28,6 +30,7 @@ TUBE = REFERENCE['tube']
 EXPERIMENT = REFERENCE['experiment']
 VERIFICATION = REFERENCE['verification']
 EXPECTED = VERIFICATION['analytical']
+REFINEMENT = VERIFICATION['refinement']
 TRANSIT_TIME = TUBE['length'] / TUBE['waveSpeed']
 PULSE_DURATION = EXPERIMENT['pulseDuration'] * TRANSIT_TIME
 
@@ -140,28 +143,8 @@ def _solve_pulse(cells: int, cfl: float, load_ratio: float) -> PulseResult:
     )
 
 
-def test_documented_elastic_pulse() -> None:
-    assert TUBE['gamma'] == 0
-    assert EXPECTED['outletTransitSeconds'] == pytest.approx(TRANSIT_TIME)
-    assert EXPECTED['probeTransitSeconds'] == pytest.approx(EXPERIMENT['probe'] * TRANSIT_TIME)
-    assert EXPECTED['probeReturnSeconds'] == pytest.approx((2 - EXPERIMENT['probe']) * TRANSIT_TIME)
-    refinement = VERIFICATION['refinement']
+def _report_results(results: dict[tuple[int, float, float], PulseResult]) -> None:
     tolerances = VERIFICATION['tolerances']
-    finest = max(refinement['spatialCellCounts'])
-    spatial_cfl = refinement['spatialCfl']
-    ratio = refinement['impedanceRatio']
-    settings = dict.fromkeys(
-        [
-            *((cells, spatial_cfl, ratio) for cells in refinement['spatialCellCounts']),
-            *(
-                (refinement['temporalCellCount'], cfl, ratio)
-                for cfl in refinement['temporalCflNumbers']
-            ),
-            *((finest, spatial_cfl, load['impedanceRatio']) for load in EXPECTED['loads']),
-        ]
-    )
-
-    results = {setting: _solve_pulse(*setting) for setting in settings}
     stdout.write(
         'cells  CFL    Z/Zc  max dt (ms)  probe t+ (ms)  probe p+ (Pa)'
         '  outlet t+ (ms)  outlet p+ (Pa)  probe t- (ms)  probe p- (Pa)  max volume error (m³)\n'
@@ -175,6 +158,63 @@ def test_documented_elastic_pulse() -> None:
             f'  {result.volume_error:20.3e}\n'
         )
         assert result.volume_error <= tolerances['volumeBalanceCubicMetres']
+
+
+def _verify_terminal_load(
+    result: PulseResult, *, load_ratio: float, expected_reflection: float
+) -> None:
+    tolerances = VERIFICATION['tolerances']
+    half_pulse = PULSE_DURATION / 2
+    assert result.probe_incident.time - half_pulse == pytest.approx(
+        EXPECTED['probeTransitSeconds'],
+        abs=tolerances['peakTimeSeconds'],
+    )
+    assert result.outlet_incident.time - half_pulse == pytest.approx(
+        EXPECTED['outletTransitSeconds'],
+        abs=tolerances['peakTimeSeconds'],
+    )
+    assert result.probe_incident.pressure == pytest.approx(
+        TUBE['peakPressure'],
+        abs=tolerances['incidentProbePeakPa'],
+    )
+    assert expected_reflection == pytest.approx(
+        TUBE['peakPressure'] * (load_ratio - 1) / (load_ratio + 1),
+    )
+    if expected_reflection:
+        assert result.probe_reflected.time - half_pulse == pytest.approx(
+            EXPECTED['probeReturnSeconds'],
+            abs=tolerances['peakTimeSeconds'],
+        )
+        reflection_tolerance = tolerances['reflectedProbePeakPa']
+    else:
+        reflection_tolerance = tolerances['matchedReflectionPa']
+    assert result.probe_reflected.pressure == pytest.approx(
+        expected_reflection,
+        abs=reflection_tolerance,
+    )
+
+
+def test_documented_elastic_pulse() -> None:
+    assert TUBE['gamma'] == 0
+    assert EXPECTED['outletTransitSeconds'] == pytest.approx(TRANSIT_TIME)
+    assert EXPECTED['probeTransitSeconds'] == pytest.approx(EXPERIMENT['probe'] * TRANSIT_TIME)
+    assert EXPECTED['probeReturnSeconds'] == pytest.approx((2 - EXPERIMENT['probe']) * TRANSIT_TIME)
+    refinement = REFINEMENT
+    finest = max(refinement['spatialCellCounts'])
+    spatial_cfl = refinement['spatialCfl']
+    ratio = refinement['impedanceRatio']
+    settings = dict.fromkeys(
+        [
+            *((cells, spatial_cfl, ratio) for cells in refinement['spatialCellCounts']),
+            *(
+                (refinement['temporalCellCount'], cfl, ratio)
+                for cfl in refinement['temporalCflNumbers']
+            ),
+        ]
+    )
+
+    results = {setting: _solve_pulse(*setting) for setting in settings}
+    _report_results(results)
 
     spatial_results = (
         results[cells, spatial_cfl, ratio] for cells in refinement['spatialCellCounts']
@@ -190,34 +230,29 @@ def test_documented_elastic_pulse() -> None:
     assert all(coarse > fine for coarse, fine in pairwise(temporal_steps))
 
     for load in EXPECTED['loads']:
-        result = results[finest, spatial_cfl, load['impedanceRatio']]
-        half_pulse = PULSE_DURATION / 2
-        assert result.probe_incident.time - half_pulse == pytest.approx(
-            EXPECTED['probeTransitSeconds'],
-            abs=tolerances['peakTimeSeconds'],
-        )
-        assert result.outlet_incident.time - half_pulse == pytest.approx(
-            EXPECTED['outletTransitSeconds'],
-            abs=tolerances['peakTimeSeconds'],
-        )
-        assert result.probe_incident.pressure == pytest.approx(
-            TUBE['peakPressure'],
-            abs=tolerances['incidentProbePeakPa'],
-        )
-        expected_reflection = load['reflectedPeakPa']
-        load_ratio = load['impedanceRatio']
-        assert expected_reflection == pytest.approx(
-            TUBE['peakPressure'] * (load_ratio - 1) / (load_ratio + 1),
-        )
-        if expected_reflection:
-            assert result.probe_reflected.time - half_pulse == pytest.approx(
-                EXPECTED['probeReturnSeconds'],
-                abs=tolerances['peakTimeSeconds'],
+        if load['impedanceRatio'] == ratio:
+            _verify_terminal_load(
+                results[finest, spatial_cfl, ratio],
+                load_ratio=ratio,
+                expected_reflection=load['reflectedPeakPa'],
             )
-            reflection_tolerance = tolerances['reflectedProbePeakPa']
-        else:
-            reflection_tolerance = tolerances['matchedReflectionPa']
-        assert result.probe_reflected.pressure == pytest.approx(
-            expected_reflection,
-            abs=reflection_tolerance,
+
+
+@pytest.mark.parametrize(
+    ('load_ratio', 'expected_reflection'),
+    [
+        pytest.param(
+            load['impedanceRatio'], load['reflectedPeakPa'], id=f'Z={load["impedanceRatio"]:g}'
         )
+        for load in EXPECTED['loads']
+        if load['impedanceRatio'] != REFINEMENT['impedanceRatio']
+    ],
+)
+def test_documented_elastic_pulse_terminal_load(
+    load_ratio: float, expected_reflection: float
+) -> None:
+    cells = max(REFINEMENT['spatialCellCounts'])
+    cfl = REFINEMENT['spatialCfl']
+    result = _solve_pulse(cells, cfl, load_ratio)
+    _report_results({(cells, cfl, load_ratio): result})
+    _verify_terminal_load(result, load_ratio=load_ratio, expected_reflection=expected_reflection)
