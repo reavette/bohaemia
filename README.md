@@ -32,6 +32,7 @@ repository contains them.
 ### Python package layout
 
 - `bohaemia.vessel` contains vessel state, wall laws, fluid friction and characteristic relations.
+- `bohaemia.heart` contains the lumped cardiac chamber and activation laws.
 - `bohaemia.discretisation` contains grids, finite-volume fluxes and time integration for a single vessel.
 - `bohaemia.boundary_conditions` contains prescribed inflow, terminal loads and junctions.
 - `bohaemia.network` assembles vessels and boundary nodes and advances them on a shared time grid.
