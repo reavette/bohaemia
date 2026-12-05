@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.8](https://github.com/reavette/bohaemia/compare/v0.0.7...v0.0.8) (2026-12-05)
+
+
+### Documentation
+
+* stylise the project name as BoHaemia ([#72](https://github.com/reavette/bohaemia/issues/72)) ([121ec18](https://github.com/reavette/bohaemia/commit/121ec18be643ccd3909e741906e2fccced6b5e42))
+
 ## [0.0.7](https://github.com/reavette/bohaemia/releases/tag/v0.0.7) (2026-12-04)
 
 ### Reymond arterial reconstruction
