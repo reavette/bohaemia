@@ -102,6 +102,14 @@ A nonlinear or rate-dependent wall changes the correspondence between
 pressure and diameter over the recording
 ([Reavette et al., 2020, Eqs. 11–13](references.md#reavette-2020)).
 
+## Reservoir-based estimates
+
+The [pressure-only reservoir method](pressure-only-wave-intensity.md)
+estimates aortic velocity from excess pressure. The
+[diameter-coordinate derivation](diameter-only-wave-intensity.md)
+uses the elastic wall slope to express the reservoir balance in diameter
+and examines the conditions for estimating velocity from excess diameter.
+
 ## Local wave-speed estimates
 
 The pressure–velocity loop fits pressure against velocity over an
