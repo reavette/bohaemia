@@ -5,6 +5,9 @@ arteries and wave intensity analysis. Development starts with the governing
 equations and a Python reference solver. The verified cases will provide the
 basis for a Rust library and command-line solver.
 
+Read the [documentation](https://reavette.github.io/bohaemia/) for the solver
+guide, theory and benchmark results.
+
 ## Local development
 
 Install [Task](https://task.dev/) and [uv](https://docs.astral.sh/uv/).

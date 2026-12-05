@@ -1,5 +1,6 @@
 [project]
 site_name = "BoHaemia"
+site_url = "https://reavette.github.io/bohaemia/"
 site_description = "One-dimensional arterial haemodynamics and wave intensity analysis"
 nav = [
     { "Overview" = "index.md" },
