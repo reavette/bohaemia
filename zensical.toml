@@ -19,11 +19,7 @@ nav = [
             { "Viscoelastic wall law" = "viscoelastic-wall.md" },
             { "Vessel taper" = "vessel-taper.md" },
             { "Fluid friction" = "fluid-friction.md" },
-            { "Wave intensity" = [
-                { "Principles and wave separation" = "wave-intensity.md" },
-                { "Pressure-only reservoir method" = "pressure-only-wave-intensity.md" },
-                { "Diameter-only reservoir method" = "diameter-only-wave-intensity.md" },
-            ] },
+            { "Wave intensity" = "wave-intensity.md" },
         ] },
         { "Boundary conditions" = [
             { "Prescribed inlet flow" = "inlet-flow.md" },
