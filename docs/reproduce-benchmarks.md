@@ -87,6 +87,13 @@ Changes to numerical inputs or solver code require a separate output directory.
 The [Reymond benchmark](reymond-benchmark.md) documents the arterial geometry,
 model equations and comparison criteria.
 
+Use `task benchmark:reymond:control:periodic` for the elastic control
+corresponding to Table 6. It retains the ventricular model and the same
+terminal loads and has no wall memory or coronary modulation. Its convective
+flux approaches `4 Q² / (3 A)` at periodicity and its wall shear uses the
+instantaneous parabolic profile. The results are written to
+`build/reymond-parabolic-control`.
+
 ### Prescribed-inflow diagnostic
 
 ```sh
