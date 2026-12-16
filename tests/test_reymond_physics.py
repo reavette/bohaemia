@@ -23,6 +23,7 @@ from bohaemia.vessel.womersley import WomersleyMode, periodic_wall_forcing
 from tools import reymond_study
 from tools.reymond_benchmark import PROBES, case_document, elastance_knots, read_topology
 from tools.reymond_data import TERMINALS, read_segments
+from tools.reymond_inflow import _cut_case, _published_knots
 from tools.reymond_study import (
     CompletedBeat,
     Study,
@@ -58,6 +59,24 @@ def test_all_reymond_outlets_preserve_total_resistance() -> None:
                 segment.terminal_resistance
             )
             assert outlet.compliance == segment.terminal_compliance
+
+
+def test_prescribed_reymond_inflow_preserves_the_downstream_network(tmp_path: Path) -> None:
+    original = case_document(duration=1e-5, maximum_cell_width=0.03, cfl=0.35, wall_memory=True)
+    knots = _published_knots()
+    cut = _cut_case(original, knots)
+    vessels = original['vessels']
+    assert isinstance(vessels, dict)
+    assert vessels.keys() - cut['vessels'].keys() == {'1', '96', '97', '98', '99'}
+    for name, vessel in cut['vessels'].items():
+        assert vessel == vessels[name]
+    path = tmp_path / 'prescribed-reymond.json'
+    path.write_text(json.dumps(cut))
+    result = record_case(load_case(path), sample_intervals=2)
+    balance = result.conservation.network
+    assert balance is not None
+    assert balance.inflow_m3 == pytest.approx(knots[0][1] * 1e-5, abs=1e-15)
+    assert balance.residual_m3 == pytest.approx(0, abs=1e-15)
 
 
 @pytest.mark.parametrize('wall_memory', [False, True])

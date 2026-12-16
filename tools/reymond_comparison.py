@@ -66,7 +66,13 @@ def _mean(values: list[float]) -> float:
     return (fmean(values) * len(values) - (values[0] + values[-1]) / 2) / (len(values) - 1)
 
 
-def compare(directory: Path, result: CaseResult, *, periodic: bool) -> dict[str, object]:
+def compare(
+    directory: Path,
+    result: CaseResult,
+    *,
+    periodic: bool,
+    prescribed_site: str | None = None,
+) -> dict[str, object]:
     """Compare the model traces without forcing a phase shift or refitting magnitudes."""
     waveform_reports = {}
     svg_panels = []
@@ -75,7 +81,12 @@ def compare(directory: Path, result: CaseResult, *, periodic: bool) -> dict[str,
         msg = 'Reymond comparisons require a complete 0.8 s beat'
         raise ValueError(msg)
     reference = json.loads((ASSETS / 'reference.json').read_text(encoding='utf-8'))
-    for index, (panel, waveform) in enumerate(model_waveforms().items()):
+    waveforms = {
+        panel: waveform
+        for panel, waveform in model_waveforms().items()
+        if waveform.site != prescribed_site
+    }
+    for index, (panel, waveform) in enumerate(waveforms.items()):
         field, units, label = QUANTITIES[waveform.quantity]
         values = [getattr(row, field) / units for row in result.probes[waveform.site].samples]
         at_reference = [_interpolate(samples, values, time) for time in waveform.time]
@@ -91,6 +102,8 @@ def compare(directory: Path, result: CaseResult, *, periodic: bool) -> dict[str,
             'root_mean_square_difference': sqrt(fmean(error**2 for error in errors)),
             'simulated_statistics': stats,
             'published_statistics': reference[table][waveform.site],
+            'simulated_peak_time_s': samples[values.index(max(values))],
+            'published_peak_time_s': waveform.time[waveform.values.index(max(waveform.values))],
         }
         x = 7 + index % 3 * 330
         y = 93 + index // 3 * 245
