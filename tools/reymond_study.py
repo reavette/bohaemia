@@ -46,7 +46,7 @@ from tools.reymond_benchmark import (
 from tools.reymond_comparison import compare
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Sequence
 
     from bohaemia.case import NetworkCase
     from bohaemia.network import ElasticNetworkSolver, VesselPhaseProfile
@@ -170,9 +170,13 @@ def _capture(
     profiles: list[dict[str, VesselPhaseProfile]],
     end: float,
     frame: NetworkSnapshot,
+    *,
+    progress: Callable[[float], None] | None = None,
 ) -> None:
     if frame.time < end:
         profiles.append(solver.phase_profile(frame))
+    if progress is not None:
+        progress(frame.time)
 
 
 def _case_name(width: float, fraction: float) -> str:
@@ -430,7 +434,12 @@ def _prepare_case(
 
 
 def _advance_beat(
-    base: NetworkCase, previous: CompletedBeat | None, study: Study, fingerprint: str
+    base: NetworkCase,
+    previous: CompletedBeat | None,
+    study: Study,
+    fingerprint: str,
+    *,
+    progress: Callable[[float], None] | None = None,
 ) -> CompletedBeat:
     number = previous.number + 1 if previous else 1
     snapshot = _restore(previous.snapshot) if previous else base.initial
@@ -447,7 +456,7 @@ def _advance_beat(
     result, snapshot = record_case_with_state(
         case,
         sample_intervals=study.phase_intervals,
-        on_phase=partial(_capture, solver, profiles, case.end_time),
+        on_phase=partial(_capture, solver, profiles, case.end_time, progress=progress),
     )
     current = _beat(profiles)
     change = _periodicity(phase, current) if previous else None

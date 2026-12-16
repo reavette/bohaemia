@@ -86,3 +86,22 @@ increase `maximum_beats` on resume.
 Changes to numerical inputs or solver code require a separate output directory.
 The [Reymond benchmark](reymond-benchmark.md) documents the arterial geometry,
 model equations and comparison criteria.
+
+### Prescribed-inflow diagnostic
+
+```sh
+task benchmark:reymond:inflow -- --checkpoint build/reymond-diagnosis/validation/fresh-periodicity/checkpoint.json
+```
+
+This diagnostic accepts a converged zero-modulation beat from the study's
+`beats/` directory. It also accepts the archived `checkpoint.json` layout
+with `case.json` and `beat.json` alongside it. Both replays start from
+the same downstream state and impose flow at the proximal face of segment
+95, immediately downstream of the coronary branches. The first replay uses
+the saved flow at that face. The published waveform is used only after the
+first replay reproduces downstream mean values within 1% and waveform RMS
+differences within 2% of each baseline pulse range.
+
+The resolved cases, inlet knots, manifests, beat checkpoints and comparisons
+are in `build/reymond-inflow`. Rerunning the command resumes from the last
+complete beat. The waveform comparison excludes the imposed inlet.

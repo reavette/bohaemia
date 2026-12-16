@@ -14,6 +14,8 @@ With the printed dimensions and distensibility, the direct impedance formula giv
 
 `model-waveforms.csv` samples the lower model plots in Figures 4 and 5 every 10 ms after calibrating each panel to its plotted scale. The phase origin is the start of each published curve. The figures and the tabulated statistics have independent rounding and can give slightly different extrema and means. The control case samples vessel midpoints at anatomical sites where the paper gives no exact axial coordinates.
 
+The last three Figure 4A samples follow the baseline of the model curve. On the 1809-pixel-wide page raster, the trace centre is at row 587 in columns 676, 680 and 685. The annotation crosses the same columns near row 470. The axis places 0 and 500 mL/s at rows 586 and 445. The corrected trace integrates to a mean of 93.57 mL/s. Table 4 independently reports 96 mL/s.
+
 The reference diameter defines the equilibrium area at 100 mmHg transmural pressure. The Holenstein quadrature therefore evolves the creep area relative to that reference state. A later model from the same group explicitly identifies the exponential difference divided by elapsed time as the convolution kernel. The time constants delimit a continuous spectrum of relaxation rates. [Aslanidou et al. (2016)](https://access.archive-ouverte.unige.ch/access/metadata/2447b76c-b59f-4a36-b80e-efb392ece4f6/download#page=7)
 
 `task benchmark:reymond:control -- build/reymond/elastic.json` assembles the third-order elastic control with the digitised ventricle, static-pressure junctions, linear taper, steady parabolic wall shear and the solver's default convective momentum flux. It uses the geometry printed in Table 2.
