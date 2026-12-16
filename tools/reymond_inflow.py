@@ -125,8 +125,12 @@ def _read_source(source: Path) -> tuple[CompletedBeat, Study, dict]:
         controls = json.loads((directory / 'manifest.json').read_text())['inputs']
         beat = CompletedBeat.model_validate_json(source.read_bytes())
 
-    if not beat.converged or controls['coronary_fraction'] != 0:
-        msg = 'use a converged zero-coronary-modulation checkpoint'
+    if (
+        not beat.converged
+        or controls['coronary_fraction'] != 0
+        or controls['controls'].get('parabolic_control', False)
+    ):
+        msg = 'use a converged viscoelastic checkpoint with zero coronary modulation'
         raise ValueError(msg)
     if not isclose(beat.result.time_s[-1], beat.snapshot['time'], rel_tol=0, abs_tol=1e-12):
         msg = 'the coupled result must end at the supplied checkpoint'
