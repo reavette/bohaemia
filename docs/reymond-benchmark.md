@@ -43,8 +43,11 @@ The previous beat supplies the Witzig–Womersley velocity profiles at the
 faces and cell quadrature points. The profiles use the local radius at the mean
 pressure of that beat. At each stage the solver adds the previous beat's
 difference between the pulsatile and plug-profile momentum flux. The resulting
-flux recovers the pulsatile momentum flux when the beats agree. The previous
-beat also supplies the signed wall shear force.
+flux recovers the pulsatile momentum flux when the beats agree. Wall shear
+uses the current parabolic drag and the previous beat's difference between
+Womersley and parabolic drag. The sum recovers the Womersley force when
+successive beats agree. During the approach to periodicity, the parabolic
+component opposes the current local flow.
 
 ## Terminal loads and coronary sensitivity
 

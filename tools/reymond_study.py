@@ -334,14 +334,21 @@ def _forcing(case: NetworkCase, beat: Beat, study: Study) -> dict[str, Womersley
                     )
                 )
             else:
-                gauss_force.append(
-                    tuple(2 * pi * radius * mode.shear_pa / DENSITY for mode in harmonics)
-                )
+                shear = tuple(2 * pi * radius * mode.shear_pa / DENSITY for mode in harmonics)
+                friction = vessel.friction
+                if friction is not None:
+                    shear = tuple(
+                        force - friction.momentum_source(VesselState(area, flow), density=DENSITY)
+                        for force, area, flow in zip(shear, station.area, station.flow, strict=True)
+                    )
+                gauss_force.append(shear)
         cell_force = tuple(
             tuple((lo + hi) / 2 for lo, hi in zip(left, right, strict=True))
             for left, right in zip(gauss_force[::2], gauss_force[1::2], strict=True)
         )
-        forcing[name] = WomersleyForcing(PERIOD, 0.0, tuple(momentum), cell_force)
+        forcing[name] = WomersleyForcing(
+            PERIOD, 0.0, tuple(momentum), cell_force, add_current_drag=vessel.friction is not None
+        )
     return forcing
 
 

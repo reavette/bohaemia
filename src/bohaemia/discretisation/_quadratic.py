@@ -279,12 +279,10 @@ class QuadraticFiniteVolume:
             zip(pairwise(interfaces), cells, strict=True)
         ):
             geometric = self.taper[index].source_integral(cell.gauss) if self.taper else 0.0
-            drag = 0.0
-            if wall_force is not None:
-                drag = wall_force[index]
-            elif friction is not None:
+            drag = wall_force[index] if wall_force is not None else 0.0
+            if friction is not None:
                 lo, hi = cell.gauss
-                drag = (
+                drag += (
                     friction.momentum_source(lo, density=density)
                     + friction.momentum_source(hi, density=density)
                 ) / 2

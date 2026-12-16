@@ -145,6 +145,7 @@ class WomersleyForcing:
     origin: float
     face_momentum: tuple[tuple[float, ...], ...]
     cell_force: tuple[tuple[float, ...], ...]
+    add_current_drag: bool = False
 
     def __post_init__(self) -> None:
         """Require equal phase grids, one wall force per cell and one correction per face."""

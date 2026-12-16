@@ -13,9 +13,10 @@ from bohaemia.boundary_conditions.junctions import JunctionEndpoint, lossless_ju
 from bohaemia.boundary_conditions.windkessel import WindkesselOutlet
 from bohaemia.case import load_case
 from bohaemia.case.results import record_case, record_case_with_state
-from bohaemia.discretisation import ElasticFiniteVolume, UniformGrid
+from bohaemia.discretisation import BoundaryFluxes, ElasticFiniteVolume, UniformGrid
+from bohaemia.discretisation._quadratic import QuadraticFiniteVolume
 from bohaemia.heart.reymond import CoronaryModulation, ReymondVentricle
-from bohaemia.vessel import SquareRootWallLaw, VesselEnd, VesselState
+from bohaemia.vessel import FluidFriction, SquareRootWallLaw, VesselEnd, VesselState
 from bohaemia.vessel.reymond import RELAXATION_SPECTRUM, HolensteinHistory, ReymondWall
 from bohaemia.vessel.wall import ReymondElasticWallLaw
 from bohaemia.vessel.womersley import WomersleyMode, periodic_wall_forcing
@@ -291,6 +292,29 @@ def test_periodic_womersley_mean_is_parabolic() -> None:
     area = pi * radius**2
     assert forcing[0].shear_pa == pytest.approx(-4 * viscosity * flow / (area * radius))
     assert forcing[0].momentum_flux_m4_per_s2 == pytest.approx(4 * flow**2 / (3 * area), rel=1e-5)
+
+
+@pytest.mark.parametrize('flow_sign', [1, -1])
+def test_periodic_shear_keeps_fixed_point_and_opposes_reversal(flow_sign: int) -> None:
+    radius, density, viscosity = 0.003, 1050, 0.004
+    area = pi * radius**2
+    flow = flow_sign * 2e-6
+    wall = SquareRootWallLaw(area, 10000, 5, density)
+    operator = ElasticFiniteVolume(UniformGrid(0.15, 3), wall)
+    quadratic = QuadraticFiniteVolume(operator)
+    friction = FluidFriction(viscosity, 2)
+    forcing = periodic_wall_forcing(
+        [flow] * 32, period=0.8, radius=radius, density=density, viscosity=viscosity, harmonics=4
+    )
+    old_force = 2 * pi * radius * forcing[0].shear_pa / density
+    correction = old_force - friction.momentum_source(VesselState(area, flow), density=density)
+    for current in (flow, -flow):
+        state = VesselState(area, current)
+        flux = operator.physical_flux(state)
+        cells = quadratic.reconstruct((state,) * 3)
+        rates = quadratic.residual(cells, BoundaryFluxes(flux, flux), friction, (correction,) * 3)
+        expected = old_force if current == flow else -old_force
+        assert [rate.flow for rate in rates] == pytest.approx([expected] * 3)
 
 
 def test_static_pressure_junction_matches_pressure_and_flow() -> None:
