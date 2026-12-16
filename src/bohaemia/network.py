@@ -82,6 +82,9 @@ class NetworkVessel:
         if forcing is not None and len(forcing.cell_force) != self.operator.grid.cell_count:
             msg = 'pulsatile wall forcing requires one series per cell in the vessel'
             raise ValueError(msg)
+        if forcing is not None and forcing.add_current_drag and self.friction is None:
+            msg = 'a pulsatile wall force correction requires a current friction law'
+            raise ValueError(msg)
 
 
 type NetworkNode = (
@@ -706,10 +709,12 @@ class ElasticNetworkSolver:
                 stage_fluxes.append(fluxes)
                 distal_flows.append(self._distal_flows(current))
             states = {}
-            for name, vessel in self.vessels.items():
+            for name in self.vessels:
                 try:
                     operator, cells, wall_force = reconstructed[name]
-                    rates = operator.residual(cells, fluxes[name], vessel.friction, wall_force)
+                    rates = operator.residual(
+                        cells, fluxes[name], self._stage_friction(name, wall_force), wall_force
+                    )
                     states[name] = tuple(
                         VesselState(
                             old.area + weight * (stage.area - old.area + dt * rate.area),
@@ -772,10 +777,19 @@ class ElasticNetworkSolver:
     def _explicit_timestep_limit(self, cells: Mapping[str, _VesselReconstruction]) -> float:
         return min(
             operator.explicit_timestep_limit(
-                states, self.vessels[name].friction if wall_force is None else None, cfl=self.cfl
+                states, self._stage_friction(name, wall_force), cfl=self.cfl
             )
             for name, (operator, states, wall_force) in cells.items()
         )
+
+    def _stage_friction(
+        self, name: str, wall_force: tuple[float, ...] | None
+    ) -> FluidFriction | None:
+        vessel = self.vessels[name]
+        forcing = vessel.pulsatile_forcing
+        if wall_force is None or (forcing is not None and forcing.add_current_drag):
+            return vessel.friction
+        return None
 
     def _reconstruct(self, snapshot: NetworkSnapshot) -> dict[str, _VesselReconstruction]:
         reconstructed = {}
@@ -841,7 +855,9 @@ class ElasticNetworkSolver:
         boundaries = self._step_boundaries(stage, 0, boundary, reconstruction, cardiac)
         fluxes = boundaries.fluxes
         transport = {
-            name: operator.residual(cells, fluxes[name], self.vessels[name].friction, wall_force)
+            name: operator.residual(
+                cells, fluxes[name], self._stage_friction(name, wall_force), wall_force
+            )
             for name, (operator, cells, wall_force) in reconstruction.items()
         }
         hearts = {
