@@ -94,6 +94,22 @@ flux approaches `4 Q² / (3 A)` at periodicity and its wall shear uses the
 instantaneous parabolic profile. The results are written to
 `build/reymond-parabolic-control`.
 
+### Check Reymond inputs
+
+```sh
+task benchmark:reymond:audit
+task benchmark:reymond:audit -- --case path/to/coupled-case.json
+```
+
+The audit builds a standard coupled case or reads the supplied coupled
+case, then writes `build/reymond-input-audit.json`. It checks all 103
+vessels and 47 terminal loads against the source transcription. It
+reports differences in checked inputs, characteristic resistance and
+reference-pressure junction reflection, and inputs that remain
+unresolved. Differences in checked case inputs give a nonzero exit
+status. The generated case contains the base coronary load. The study
+runner applies coronary modulation separately according to the recipe.
+
 ### Prescribed-inflow diagnostic
 
 ```sh
