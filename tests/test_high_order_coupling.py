@@ -1,7 +1,7 @@
 import json
 from dataclasses import replace
 from itertools import pairwise
-from math import cos, exp, fsum, pi
+from math import cos, exp, fsum, pi, sin
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -48,11 +48,12 @@ if TYPE_CHECKING:
     from bohaemia.network import NetworkStep
 
 _MINIMUM_ERROR_REDUCTION = 6
+_EXACT_DIFFUSION_TOLERANCE = 1e-9
 _VOLUME_TOLERANCE_M3 = 1e-16
 _EXAMPLES = Path(__file__).resolve().parents[1] / 'examples'
 
 
-def _wall_diffusion_error(cell_count: int, *, tapered: bool) -> float:
+def _wall_diffusion_error(cell_count: int, *, tapered: bool, cosine: bool) -> float:
     grid = UniformGrid(1, cell_count)
     wall = ExponentialWaveSpeedWallLaw(1, 0, 1, 1, gamma=1)
     taper = 0.2
@@ -64,13 +65,15 @@ def _wall_diffusion_error(cell_count: int, *, tapered: bool) -> float:
     diffusion = ViscousDiffusion(operator)
 
     def flow(x: float) -> float:
-        return 0.1 + x**2 * (1 - x) ** 2
+        return 0.1 + cos(pi * x) if cosine else 0.1 + x**2 * (1 - x) ** 2
 
     def flow_primitive(x: float) -> float:
+        if cosine:
+            return 0.1 * x + sin(pi * x) / pi
         return 0.1 * x + x**3 / 3 - x**4 / 2 + x**5 / 5
 
     def diffusion_primitive(x: float) -> float:
-        gradient = 2 * x * (1 - x) * (1 - 2 * x)
+        gradient = -pi * sin(pi * x) if cosine else 2 * x * (1 - x) * (1 - 2 * x)
         if tapered:
             return (
                 (1 + taper * x) ** 2 * gradient
@@ -97,8 +100,9 @@ def _wall_diffusion_error(cell_count: int, *, tapered: bool) -> float:
 
 @pytest.mark.parametrize('tapered', [False, True])
 def test_viscous_spatial_order_includes_variable_area_and_boundaries(*, tapered: bool) -> None:
-    assert _wall_diffusion_error(12, tapered=tapered) > (
-        _MINIMUM_ERROR_REDUCTION * _wall_diffusion_error(24, tapered=tapered)
+    assert _wall_diffusion_error(24, tapered=tapered, cosine=False) < _EXACT_DIFFUSION_TOLERANCE
+    assert _wall_diffusion_error(12, tapered=tapered, cosine=True) > (
+        _MINIMUM_ERROR_REDUCTION * _wall_diffusion_error(24, tapered=tapered, cosine=True)
     )
 
 
