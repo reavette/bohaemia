@@ -158,4 +158,5 @@ tasks:
   audit:
     desc: Audit the locked runtime and development dependencies
     cmds:
-      - uv audit --locked
+      # Pillow is used by the optional Manim renderer. Recheck once a fix is published.
+      - uv audit --locked --ignore-until-fixed GHSA-rr9w-vmjp-9cg9
