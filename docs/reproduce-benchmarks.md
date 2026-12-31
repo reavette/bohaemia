@@ -133,7 +133,7 @@ finishes. The recorded criteria describe the numerical outcomes.
 
 The fixed-area cases use analytical cosine perturbations about 50 mL/s.
 They distinguish the cell-centre kinetic-power diagnostic from a
-reconstruction of the flow and rate, and evaluate the continuum loss
+spline reconstruction of the flow and rate, and evaluate the continuum loss
 independently from the analytical flow gradient. The two inward pressure
 samples are one quarter of a cell from the ends. The end-cell comparison
 integrates the analytical flow rate over each corresponding cell.
@@ -151,6 +151,11 @@ spatial run starts from the same physical initial data, and the finest
 half-CFL replay shares its 0.120 s state with the finest baseline. All
 comparisons use common sample times through 0.145 s. The report includes
 volume residuals, valve events and observed order for each waveform.
+
+The matched-restart comparison repeats the spatial study on 32, 64 and
+128 cells with zero and positive wall viscosity. Within each group,
+coarser states are conservative averages of the same 128-cell restart.
+The finest half-CFL replay uses that restart as well.
 [Verification results](verification-cases.md#wall-viscosity)
 
 ## Reymond arterial network

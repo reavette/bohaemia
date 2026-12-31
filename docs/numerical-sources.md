@@ -125,47 +125,54 @@ The hyperbolic boundary coupling uses the elastic pressure and
 characteristics ([Wang et al., 2015, §3.6](references.md#wang-et-al-2015)).
 
 First order uses a centred gradient with a harmonic face coefficient and
-a backward Euler update after transport and friction. In third order,
-let <var>G</var> = Γ(∂<var>Q</var>/∂<var>x</var>)/(ρ√<var>A</var>)
-denote the negative of the viscous pressure divided by density, in m²/s².
-The viscosity term in the flow equation is
-<var>A</var> ∂<var>G</var>/∂<var>x</var>. Integration by parts over
-the cell from <var>x</var><sub>L</sub> to <var>x</var><sub>R</sub>
-separates a shared face term from a volume term due to the area gradient.
+a backward Euler update after transport and friction. The third-order
+solver represents flow in a continuous spline during the viscous stage.
+It fits one coefficient per cell to reproduce the stored flow averages.
+The spline degree is four on grids with at least five cells and the
+highest supported degree on smaller grids.
+
+At fixed stage area, let <var>B</var><sub><var>i</var></sub> be a spline
+basis function and <var>q</var> the vector of flow coefficients. Testing
+the momentum diffusion equation with the same basis and integrating by
+parts gives the following weighted mass and stiffness matrices. The
+viscous end pressure supplies the zero boundary term.
 
 <div class="docs-equation">
   <div class="equation-row" id="eq-source-diffusion-cell">
     <math display="block">
-      <msub><mover><mi>S</mi><mo>¯</mo></mover><mtext>v</mtext></msub><mo>=</mo>
-      <mfrac><mn>1</mn><mrow><mo>Δ</mo><mi>x</mi></mrow></mfrac><mo>(</mo>
-      <msubsup><mrow><mo>[</mo><mi>A</mi><mi>G</mi><mo>]</mo></mrow><mi>L</mi><mi>R</mi></msubsup>
-      <mo>−</mo><msubsup><mo>∫</mo><msub><mi>x</mi><mi>L</mi></msub><msub><mi>x</mi><mi>R</mi></msub></msubsup>
-      <mi>G</mi><mfrac><mrow><mo>∂</mo><mi>A</mi></mrow><mrow><mo>∂</mo><mi>x</mi></mrow></mfrac><mi>d</mi><mi>x</mi><mo>)</mo>
+      <msub><mi>M</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo>=</mo>
+      <mo>∫</mo><mfrac><mi>ρ</mi><mi>A</mi></mfrac>
+      <msub><mi>B</mi><mi>i</mi></msub><msub><mi>B</mi><mi>j</mi></msub><mo>ⅆ</mo><mi>x</mi><mo>,</mo>
+      <msub><mi>K</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo>=</mo>
+      <mo>∫</mo><mfrac><mi>Γ</mi><msqrt><mi>A</mi></msqrt></mfrac>
+      <msubsup><mi>B</mi><mi>i</mi><mo>′</mo></msubsup>
+      <msubsup><mi>B</mi><mi>j</mi><mo>′</mo></msubsup><mo>ⅆ</mo><mi>x</mi><mo>.</mo>
     </math>
     <a class="equation-label" href="#eq-source-diffusion-cell" aria-label="Equation 4">(4)</a>
   </div>
 </div>
 
-The solver reconstructs the flow gradient from neighbouring cell averages,
-with one-sided stencils near vessel ends. It evaluates the face term at
-the interfaces and uses Gauss quadrature for the integral. At fixed stage
-area, the resulting discrete operator <var>D</var>(<var>A</var>) is linear
-in the vector of cell-mean flows. With stage predictor <var>Q</var><sup>∗</sup>
-and implicit diagonal coefficient <var>a</var><sub>jj</sub><sup>I</sup>,
-the solver advances the stage flow <var>Q</var><sup>(j)</sup> by a banded solve.
+Both matrices use the same positive quadrature weights and reconstructed
+area. The cell-average map and the stage system are banded. For
+<var>λ</var> equal to the timestep times the implicit diagonal coefficient,
+the solver computes the coefficient rate <var>r</var> from
+<var>q</var><sup>∗</sup> and maps the rate back to cell averages.
 
 <div class="docs-equation">
   <div class="equation-row" id="eq-source-diffusion-stage">
     <math display="block">
-      <mo>(</mo><mi>I</mi><mo>−</mo><mo>Δ</mo><mi>t</mi><msubsup><mi>a</mi><mrow><mi>j</mi><mi>j</mi></mrow><mi>I</mi></msubsup>
-      <mi>D</mi><mo stretchy="false">(</mo><mi>A</mi><mo stretchy="false">)</mo><mo>)</mo>
-      <msup><mi>Q</mi><mrow><mo>(</mo><mi>j</mi><mo>)</mo></mrow></msup><mo>=</mo><msup><mi>Q</mi><mo>∗</mo></msup>
+      <mo>(</mo><mi>M</mi><mo>+</mo><mi>λ</mi><mi>K</mi><mo>)</mo><mi>r</mi>
+      <mo>=</mo><mo>−</mo><mi>K</mi><msup><mi>q</mi><mo>∗</mo></msup><mo>.</mo>
     </math>
     <a class="equation-label" href="#eq-source-diffusion-stage" aria-label="Equation 5">(5)</a>
   </div>
 </div>
 
-Here <var>I</var> is the identity matrix. See [time integration](time-integration.md)
-for the explicit and implicit partition and
+The basis sums to one, so the stiffness annihilates constant flow and the
+frozen-area viscous step preserves ∫ <var>Q</var>/<var>A</var> d<var>x</var>.
+For the semidiscrete viscous equation, the derivative of the reconstructed
+kinetic energy is −<var>q</var><sup>T</sup><var>Kq</var>, the negative
+quadrature sum of Γ(∂<var>Q</var>/∂<var>x</var>)²/√<var>A</var>. Probe
+pressure uses the derivative of this same spline. See
 [wall viscosity verification](verification-cases.md#wall-viscosity) for
-the convergence evidence and the open energy-balance question.
+the energy and convergence checks.

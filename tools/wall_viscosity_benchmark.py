@@ -5,14 +5,14 @@ from argparse import ArgumentParser
 from collections import deque
 from dataclasses import replace
 from itertools import pairwise
-from math import cos, fsum, log2, pi, sin, sqrt
+from math import cos, fsum, log2, pi, sin, sqrt, ulp
 from pathlib import Path
 
 from bohaemia.case import NetworkCase, load_case
 from bohaemia.case.results import record_case
 from bohaemia.discretisation import ElasticFiniteVolume, TaperedElasticFiniteVolume, UniformGrid
 from bohaemia.discretisation._quadratic import gauss_positions
-from bohaemia.discretisation._viscous import ViscousDiffusion, _product
+from bohaemia.discretisation._viscous import ViscousDiffusion
 from bohaemia.vessel import ExponentialWaveSpeedWallLaw, VesselState
 from tools._benchmark_io import provenance, write_json
 from tools._viscous_harmonics import harmonic_study
@@ -67,12 +67,16 @@ def energy_case(cells: int, amplitude: float, *, tapered: bool) -> dict:
         * fsum(state.flow * rate / state.area for state, rate in zip(states, rates, strict=True))
     )
     linear, quadratic = [], []
-    for points in diffusion.quadrature:
-        for point in points:
-            weight = DENSITY * width / (2 * _product(point.area, areas))
-            rate = _product(point.area, rates)
+    q = diffusion.spline.transform.solve([state.flow - BASE_FLOW for state in states])
+    dq = diffusion.spline.transform.solve(rates)
+    for i, points in enumerate(diffusion.spline.points):
+        for point, weights in zip(points, diffusion.area_points[i], strict=True):
+            area_sample = diffusion.area_at(areas, i, weights)
+            weight = DENSITY * width * point.weight / area_sample
+            rate = point.shape.value(dq)
             linear.append(weight * BASE_FLOW * rate)
-            quadratic.append(weight * _product(point.area, perturbations) * rate)
+            quadratic.append(weight * point.shape.value(q) * rate)
+    roundoff_power = 128 * ulp(1.0) * fsum(abs(value) for value in linear + quadratic)
 
     # Integrate the analytical gradient on a separate, finer quadrature grid.
     quadrature_width = LENGTH / 256
@@ -126,6 +130,9 @@ def energy_case(cells: int, amplitude: float, *, tapered: bool) -> dict:
         'perturbation_power_w': fsum(quadratic),
         'continuum_power_w': loss,
         'excess_power_w': power - loss,
+        'roundoff_power_w': roundoff_power,
+        'weighted_balance_meets_roundoff': abs(fsum(linear)) <= roundoff_power,
+        'dissipation_meets_roundoff': power <= roundoff_power,
         'zero_end_viscous_pressure_pa': [diffusion.pressure(states, x) for x in (0, LENGTH)],
         'near_end_position_m': probe_position,
         'near_end_pressure_error_pa': [
@@ -136,13 +143,15 @@ def energy_case(cells: int, amplitude: float, *, tapered: bool) -> dict:
     }
 
 
-def _coupled_case(base: NetworkCase, cells: int, cfl: float) -> NetworkCase:
+def _coupled_case(
+    base: NetworkCase, cells: int, cfl: float, *, gamma: float = COUPLED_GAMMA
+) -> NetworkCase:
     vessel = base.solver.vessels['aorta']
     operator = vessel.operator
     if not isinstance(operator, ElasticFiniteVolume):
         msg = 'the coupled verification case requires a uniform aorta'
         raise TypeError(msg)
-    wall = replace(operator.wall, gamma=COUPLED_GAMMA)
+    wall = replace(operator.wall, gamma=gamma)
     grid = UniformGrid(operator.grid.length, cells)
     solver = replace(
         base.solver,
@@ -272,6 +281,46 @@ def coupled_study() -> dict:
     }
 
 
+def matched_restart_study(gamma: float) -> dict:
+    """Use restricted averages from one fine-grid restart for all three grids."""
+    base = load_case(EXAMPLE)
+    meshes = (32, 64, 128)
+    fine_cells = meshes[-1]
+    early = _coupled_case(base, fine_cells, SPATIAL_CFL, gamma=gamma)
+    restart = deque(early.solve(), maxlen=1)[0]
+    aorta = restart.states['aorta']
+    runs = []
+    for cells in meshes:
+        case = _coupled_case(base, cells, SPATIAL_CFL, gamma=gamma)
+        stride = fine_cells // cells
+        restricted = tuple(
+            VesselState(
+                fsum(state.area for state in aorta[i : i + stride]) / stride,
+                fsum(state.flow for state in aorta[i : i + stride]) / stride,
+            )
+            for i in range(0, fine_cells, stride)
+        )
+        case = replace(
+            case, initial=replace(restart, states={'aorta': restricted}), end_time=WINDOW[1]
+        )
+        runs.append(_coupled_trace(case))
+    half = _coupled_trace(replace(case, solver=replace(case.solver, cfl=SPATIAL_CFL / 2)))
+    errors = [_difference(a, b) for a, b in pairwise(runs)]
+    time_error = _difference(runs[-1], half)
+    return {
+        'gamma_pa_s_per_m': gamma,
+        'runs': runs,
+        'finest_half_cfl_run': half,
+        'spatial_rms_si': errors,
+        'spatial_observed_order': _orders(errors)[0],
+        'finest_half_cfl_rms_si': time_error,
+        'half_cfl_meets_limit': {
+            name: value <= TEMPORAL_FRACTION_LIMIT * errors[-1][name]
+            for name, value in time_error.items()
+        },
+    }
+
+
 def main() -> None:
     """Record independent comparisons without treating the known defect as a passing check."""
     parser = ArgumentParser(description=__doc__)
@@ -297,11 +346,14 @@ def main() -> None:
                 'taper_outlet_to_inlet_area_ratio': 0.65,
                 'cases': energy,
                 'positive_reconstructed_power_observed': any(
-                    row['reconstructed_power_w'] > 0 for row in energy
+                    not row['dissipation_meets_roundoff'] for row in energy
                 ),
             },
             'harmonics': harmonic_study(),
             'coupled': coupled_study(),
+            'matched_coupled_restarts': [
+                matched_restart_study(gamma) for gamma in (0.0, COUPLED_GAMMA)
+            ],
         },
     )
 
