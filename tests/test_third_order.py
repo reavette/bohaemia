@@ -1,72 +1,27 @@
 from collections import deque
 from itertools import pairwise
-from math import cos, exp, fsum, pi, sin
+from math import cos, pi, sin
 
 import pytest
 
-from bohaemia.boundary_conditions import NetworkInlet, TerminalImpedance, WindkesselOutlet
+from bohaemia.boundary_conditions import NetworkInlet, WindkesselOutlet
 from bohaemia.case import NetworkCase, Probe
 from bohaemia.case.results import record_case
 from bohaemia.discretisation import ElasticFiniteVolume, TaperedElasticFiniteVolume, UniformGrid
 from bohaemia.discretisation._quadratic import (
     QuadraticFiniteVolume,
     constant_pressure_areas,
-    gauss_positions,
 )
 from bohaemia.network import ElasticNetworkSolver, NetworkSnapshot, NetworkVessel
 from bohaemia.vessel import ExponentialWaveSpeedWallLaw, SquareRootWallLaw, VesselState
+from tools._uniform_wave import smooth_wave
 
 MINIMUM_ERROR_REDUCTION = 6
 
 
-def _travelling_wave(wall: SquareRootWallLaw, x: float, time: float) -> VesselState:
-    def speed_change(position: float) -> float:
-        return 0.02 * exp(-(((position - 0.32) / 0.07) ** 2))
-
-    reference_speed = wall.reference_wave_speed
-    # W- is zero, so u = 4(c - c0) and dx/dt along W+ is c0 + 5(c - c0).
-    delta = 0.0
-    for _ in range(10):
-        delta = speed_change(x - time * (reference_speed + 5 * delta))
-    area = wall.reference_area * (1 + delta / reference_speed) ** 4
-    return VesselState(area, 4 * delta * area)
-
-
-def _wave_error(cell_count: int) -> float:
-    wall = SquareRootWallLaw(1e-4, 10_000, 4, 1040)
-    grid = UniformGrid(1, cell_count)
-    solver = ElasticNetworkSolver(
-        {'tube': NetworkVessel(ElasticFiniteVolume(grid, wall), 'in', 'out')},
-        {
-            'in': NetworkInlet(lambda time: _travelling_wave(wall, 0, time).flow),
-            'out': TerminalImpedance.matched(wall),
-        },
-        cfl=0.6,
-        accuracy_order=3,
-    )
-
-    def averages(time: float) -> tuple[VesselState, ...]:
-        states = []
-        for centre in grid.cell_centres:
-            left, right = (
-                _travelling_wave(wall, x, time) for x in gauss_positions(centre, grid.cell_width)
-            )
-            states.append(VesselState((left.area + right.area) / 2, (left.flow + right.flow) / 2))
-        return tuple(states)
-
-    end = 0.08
-    final = deque(solver.solve({'tube': averages(0)}, end_time=end), maxlen=1)[0]
-    return (
-        fsum(
-            abs(numerical.flow - exact.flow)
-            for numerical, exact in zip(final.states['tube'], averages(end), strict=True)
-        )
-        / cell_count
-    )
-
-
 def test_third_order_resolves_a_smooth_nonlinear_wave() -> None:
-    assert _wave_error(60) / _wave_error(120) > MINIMUM_ERROR_REDUCTION
+    coarse, fine = (smooth_wave(count)['mean_absolute_error_m3_per_s'] for count in (60, 120))
+    assert coarse / fine > MINIMUM_ERROR_REDUCTION
 
 
 def test_windkessel_coupling_converges_at_third_order_in_time() -> None:

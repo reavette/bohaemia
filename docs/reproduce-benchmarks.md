@@ -4,6 +4,28 @@ Run these recipes from the repository root after `task install`. The
 [ADAN56](adan56.md) and [cardiac](cardiac-benchmark.md) benchmark chapters
 describe the reference data, models and interpretation.
 
+## Third-order reference fixtures
+
+```sh
+task benchmark:reference-fixtures
+task test -- tests/test_third_order_references.py
+```
+
+The task writes the resolved short ADAN56 case and `third-order.json` under
+`build/reference-fixtures`. Use `-- --output path` to select a different
+directory. The fixture includes the analytical uniform-tube flow on two
+grids, a 60 ms prescribed-inflow ADAN56 replay at the 12 published probe
+locations, and settled normal and reduced-contractility ventricular
+restarts with their pressure–volume traces, valve events and volume
+balances. The cardiac cases use the documented surrogate arterial load.
+The output records the input and numerical source checksums alongside the
+Git revision when available.
+
+CI replays the compact cases from `assets/third-order.json`. The cardiac
+generator settles both cases across three CFL settings before capturing
+the fixture. CI starts each case from the saved phase-zero state and
+advances one beat.
+
 ## ADAN56
 
 The [ADAN56 recipes](assets/adan56-recipes.json) specify the mesh, CFL,
@@ -33,6 +55,31 @@ extracting the two waveform columns for each probe.
 ```sh
 task benchmark:adan56 -- reference Benchmark6_ADAN56.zip build/adan56-fvm-reference.json
 ```
+
+### Four-grid third-order study
+
+```sh
+task benchmark:adan56:refinement
+task benchmark:adan56:refinement -- --archive build/adan56-fixed --output build/archived-adan56
+```
+
+The full study writes to a fresh output directory. It runs 20, 10, 5 and
+2.5 mm grid caps for ten beats at CFL 0.8 with 5 ms samples. The finest
+tenth beat is replayed at CFL 0.4 from the same beat-nine state. The
+command checks probe coordinates, beat windows, volume balance, final
+periodicity and the ratio of timestep to mesh differences. It writes the
+resolved cases, beat records and comparison. A fresh sweep can take
+several hours.
+
+The archive command recomputes the comparison from saved beat records.
+The checked-in `assets/adan56/third-order-reference.json` retains the
+original `bf38286` revision and source and run identities, all 12
+selected fine-grid traces and the published comparison metrics.
+
+The `compare` and `compare-orders` commands read the
+`*-results.manifest.json` files alongside the results. Keep each manifest
+with its result. Regenerate results from the matching study if the
+manifest is missing.
 
 ## Coupled cardiac case
 

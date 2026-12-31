@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "maximum_cell_widths_m": [0.02, 0.01, 0.005, 0.0025],
+  "cfl": 0.8,
+  "beats": 10,
+  "sample_intervals": 200,
+  "pressure_periodicity_pa": 15,
+  "flow_periodicity_m3_per_s": 5e-8,
+  "volume_tolerance_m3": 1e-14,
+  "maximum_temporal_to_spatial_rms": 0.1
+}

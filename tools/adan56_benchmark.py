@@ -5,7 +5,7 @@ import json
 from argparse import ArgumentParser
 from bisect import bisect_right
 from hashlib import sha256
-from math import ceil, exp, fsum, isfinite, pi, sqrt
+from math import ceil, exp, fsum, isclose, isfinite, pi, sqrt
 from pathlib import Path
 from sys import stdout
 from typing import Literal
@@ -16,10 +16,13 @@ from pydantic import Field, PositiveFloat, PositiveInt
 from bohaemia.case import load_case
 from bohaemia.case.__main__ import _write_result
 from bohaemia.case._json import StrictDocument, read_document
+from bohaemia.case._schema import CaseInput  # noqa: TC001
 from bohaemia.case.results import CaseResult, record_case
 from bohaemia.discretisation._quadratic import QUADRATIC_MIN_CELLS, THIRD_ORDER
+from tools._benchmark_io import checksum, provenance, write_json
 
 SOURCE = Path(__file__).resolve().parents[1] / 'assets' / 'adan56'
+ASSET_INPUTS = tuple(SOURCE / name for name in ('mesh.txt', 'inflow.txt', 'fvm-reference.json'))
 PROBES = (
     'aortic_arch_I',
     'thoracic_aorta_III',
@@ -45,6 +48,8 @@ SOURCE_DOI = '10.6084/m9.figshare.1586944.v1'
 ARCHIVE_SHA256 = 'd556b5d247e47db79707f5f3bd51934567f6d1b9f784e95d9774f0efb50c5723'
 REFERENCE_START_S = 9.0
 REFERENCE_STRIDE = 5  # Retain every fifth 1 ms sample from the final published beat.
+MINIMUM_BEATS = 2
+ORDER_COMPARISON_RUNS = 4
 QUANTITIES = ('pressure_pa', 'flow_m3_per_s')
 
 
@@ -218,6 +223,9 @@ def _last_cycle(data: bytes) -> list[list[float]]:
 
 
 def _linear(times: list[float], values: list[float], time: float) -> float:
+    if time < times[0] or time > times[-1]:
+        msg = f'sample time {time:g} s is outside [{times[0]:g}, {times[-1]:g}] s'
+        raise ValueError(msg)
     right = bisect_right(times, time)
     if right == len(times):
         return values[-1]
@@ -363,6 +371,112 @@ def _recipe_case(run: _RunRecipe) -> dict[str, object]:
     )
 
 
+class RunManifest(StrictDocument):
+    """Resolved data and simulation clock associated with one ADAN56 result."""
+
+    schema_version: Literal[1]
+    case: CaseInput
+    sample_intervals: PositiveInt
+    provenance: dict
+    result_sha256: str
+
+
+def validate_run(
+    result: CaseResult, case: CaseInput, start: float, end: float, intervals: int
+) -> None:
+    """Check the common clock and probe positions against the resolved case."""
+    expected = [start + (end - start) * (i / intervals) for i in range(intervals)] + [end]
+    if len(result.time_s) != len(expected) or not all(
+        isclose(actual, target, abs_tol=1e-12, rel_tol=0)
+        for actual, target in zip(result.time_s, expected, strict=True)
+    ):
+        msg = f'ADAN56 result does not cover the configured sample grid from {start:g} to {end:g} s'
+        raise ValueError(msg)
+    if (
+        set(result.probes) != set(PROBES)
+        or set(result.probes) != set(case.probes)
+        or any(
+            (trace.vessel, trace.position_m)
+            != (case.probes[name].vessel, case.probes[name].position_m)
+            for name, trace in result.probes.items()
+        )
+    ):
+        msg = 'ADAN56 result probe locations differ from the resolved case'
+        raise ValueError(msg)
+
+
+def validate_controls(baseline: CaseInput, candidate: CaseInput, *, spatial: bool = False) -> None:
+    """Require identical model inputs, allowing cell counts to vary on refinement."""
+    excluded = (
+        {'simulation': True, 'vessels': {'__all__': {'cells'}}} if spatial else {'simulation': True}
+    )
+    if baseline.model_dump(exclude=excluded) != candidate.model_dump(exclude=excluded):
+        msg = 'ADAN56 cases differ in model inputs, probes or the controlled mesh'
+        raise ValueError(msg)
+
+
+def compare_files(paths: tuple[Path, ...]) -> dict[str, object]:
+    """Load and verify result receipts before comparing refinement runs."""
+    results, manifests = [], []
+    for path in paths:
+        receipt = path.with_suffix('.manifest.json')
+        if not receipt.is_file():
+            msg = f'{path} has no manifest. Regenerate it with the ADAN56 study command.'
+            raise ValueError(msg)
+        manifest = read_document(RunManifest, receipt)
+        if checksum(path) != manifest.result_sha256:
+            msg = f'{path} does not match its recorded checksum'
+            raise ValueError(msg)
+        result = read_document(CaseResult, path)
+        clock = manifest.case.simulation
+        validate_run(
+            result, manifest.case, clock.start_time_s, clock.end_time_s, manifest.sample_intervals
+        )
+        results.append(result)
+        manifests.append(manifest)
+
+    coarse, fine, lower = manifests[:3]
+    start = coarse.case.simulation.start_time_s
+    duration = coarse.case.simulation.end_time_s - start
+    cfl = coarse.case.simulation.cfl
+    order = coarse.case.simulation.accuracy_order
+    if start != 0 or duration < MINIMUM_BEATS or duration % 1:
+        msg = 'ADAN56 comparison requires whole beats from phase zero'
+        raise ValueError(msg)
+    intervals = coarse.sample_intervals / duration
+    ordered = len(paths) == ORDER_COMPARISON_RUNS
+    roles = [(fine, coarse, True, duration, cfl, order)]
+    roles.append(
+        (lower, fine if ordered else coarse, False, duration if ordered else 1, cfl / 2, order)
+    )
+    if ordered:
+        roles.append((manifests[3], fine, False, duration, cfl, 1))
+    for manifest, baseline, spatial, end, expected_cfl, expected_order in roles:
+        validate_controls(baseline.case, manifest.case, spatial=spatial)
+        clock = manifest.case.simulation
+        if (
+            (clock.start_time_s, clock.end_time_s, clock.cfl, clock.accuracy_order)
+            != (start, end, expected_cfl, expected_order)
+            or manifest.sample_intervals != intervals * end
+            or manifest.provenance != coarse.provenance
+        ):
+            msg = 'ADAN56 comparison has incompatible clocks, solver settings or source inputs'
+            raise ValueError(msg)
+    if (
+        order != (3 if ordered else 1)
+        or not all(
+            coarse.case.vessels[name].cells <= vessel.cells
+            for name, vessel in fine.case.vessels.items()
+        )
+        or coarse.case.vessels == fine.case.vessels
+    ):
+        msg = 'ADAN56 comparison requires the expected integration order and finer mesh'
+        raise ValueError(msg)
+    if ordered:
+        return compare_orders(results[0], results[1], results[2], results[3])
+    return compare(results[0], results[1], results[2])
+
+
 def run_study(name: Literal['verification', 'order-comparison'], output: Path) -> None:
     """Run a registered ADAN56 recipe and save the resolved cases and comparison."""
     recipes = read_document(_Recipes, SOURCE / 'recipes.json')
@@ -373,22 +487,30 @@ def run_study(name: Literal['verification', 'order-comparison'], output: Path) -
 
     output.mkdir(exist_ok=True, parents=True)
     _write_result(output / 'recipe.json', recipe.model_dump_json(indent=2) + '\n')
-    results = {}
+    info = provenance(*ASSET_INPUTS, SOURCE / 'recipes.json')
+    paths = []
     for role, run in runs.items():
         case_path = output / f'{role}.json'
-        _write_result(case_path, json.dumps(_recipe_case(run), indent=2, allow_nan=False) + '\n')
+        document = _recipe_case(run)
+        write_json(case_path, document)
         stdout.write(f'Running {role} for {run.duration_s:g} s\n')
         stdout.flush()
         result = record_case(load_case(case_path), sample_intervals=run.sample_intervals)
-        _write_result(output / f'{role}-results.json', result.model_dump_json(indent=2) + '\n')
-        results[role] = result
+        path = output / f'{role}-results.json'
+        write_json(path, result.model_dump())
+        write_json(
+            path.with_suffix('.manifest.json'),
+            {
+                'schema_version': 1,
+                'case': document,
+                'sample_intervals': run.sample_intervals,
+                'provenance': info,
+                'result_sha256': checksum(path),
+            },
+        )
+        paths.append(path)
 
-    coarse, fine, lower = (results[role] for role in ('coarse', 'fine', 'lower_cfl'))
-    report = (
-        compare_orders(coarse, fine, lower, results['first_order'])
-        if isinstance(recipe, _OrderRecipe)
-        else compare(coarse, fine, lower)
-    )
+    report = compare_files(tuple(paths))
     path = output / 'comparison.json'
     _write_result(path, json.dumps(report, indent=2, allow_nan=False) + '\n')
     stdout.write(f'Wrote {path}\n')
@@ -428,23 +550,10 @@ def main() -> None:
     if arguments.command == 'reference':
         data = published_reference(arguments.archive)
     elif arguments.command == 'compare':
-        data = compare(
-            *(
-                CaseResult.model_validate_json(path.read_bytes())
-                for path in (arguments.coarse, arguments.fine, arguments.lower_cfl)
-            )
-        )
+        data = compare_files((arguments.coarse, arguments.fine, arguments.lower_cfl))
     elif arguments.command == 'compare-orders':
-        data = compare_orders(
-            *(
-                CaseResult.model_validate_json(path.read_bytes())
-                for path in (
-                    arguments.coarse,
-                    arguments.fine,
-                    arguments.lower_cfl,
-                    arguments.first_order,
-                )
-            )
+        data = compare_files(
+            (arguments.coarse, arguments.fine, arguments.lower_cfl, arguments.first_order)
         )
     else:
         data = case_document(

@@ -400,20 +400,8 @@ def refinement_errors(beat: Beat, reference: Beat) -> dict[str, float]:
     return errors
 
 
-def main() -> None:
-    """Settle and refine both cases, then save the cross-language baseline."""
-    parser = ArgumentParser(description=__doc__)
-    parser.add_argument('--accuracy-order', type=int, choices=(1, 3), default=3)
-    parser.add_argument('--wall-gamma', type=float)
-    parser.add_argument('--output', type=Path)
-    args = parser.parse_args()
-    output = args.output
-    if output is None:
-        output = (
-            ASSETS / 'cardiac-benchmark-traces.json'
-            if args.accuracy_order == 1 and args.wall_gamma is None
-            else ASSETS.parent / 'build' / 'cardiac-benchmark-results.json'
-        )
+def generate(accuracy_order: Literal[1, 3], wall_gamma: float | None = None) -> dict:
+    """Settle and refine both cardiac cases."""
     settings = read_inputs()
     protocol = settings.protocol
     cases = {}
@@ -425,14 +413,14 @@ def main() -> None:
             settings,
             name,
             cfl_values[0],
-            accuracy_order=args.accuracy_order,
-            wall_gamma=args.wall_gamma,
+            accuracy_order=accuracy_order,
+            wall_gamma=wall_gamma,
         ).initial_state
         cold_start = encode_state(checkpoint)
         for i, cfl in enumerate(cfl_values):
             started = perf_counter()
             model = make_benchmark(
-                settings, name, cfl, accuracy_order=args.accuracy_order, wall_gamma=args.wall_gamma
+                settings, name, cfl, accuracy_order=accuracy_order, wall_gamma=wall_gamma
             )
             beats = protocol.initial_beats if i == 0 else protocol.refinement_beats
             checkpoint = deque(model.solve(checkpoint, model.period * beats), maxlen=1)[0]
@@ -462,7 +450,25 @@ def main() -> None:
             'traces_si': beat.traces,
             'refinements': refinements,
         }
-    data = {'schema_version': 1, 'cases': cases}
+    return {'schema_version': 1, 'cases': cases}
+
+
+def main() -> None:
+    """Settle and refine both cases, then save the cross-language baseline."""
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument('--accuracy-order', type=int, choices=(1, 3), default=3)
+    parser.add_argument('--wall-gamma', type=float)
+    parser.add_argument('--output', type=Path)
+    args = parser.parse_args()
+    output = args.output
+    if output is None:
+        output = (
+            ASSETS / 'cardiac-benchmark-traces.json'
+            if args.accuracy_order == 1 and args.wall_gamma is None
+            else ASSETS.parent / 'build' / 'cardiac-benchmark-results.json'
+        )
+    data = generate(args.accuracy_order, args.wall_gamma)
+    cases = data['cases']
     # Put waveform columns on single lines so that metadata and state arrays remain easy to read.
     document = json.dumps(data, indent=2, allow_nan=False)
     for case in cases.values():
