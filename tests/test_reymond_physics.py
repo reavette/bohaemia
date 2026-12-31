@@ -32,7 +32,9 @@ from tools.reymond_study import (
     _checkpoint,
     _coronary_case,
     _forcing,
+    _parabolic_forcing,
     _restore,
+    _Station,
 )
 
 if TYPE_CHECKING:
@@ -311,6 +313,36 @@ def test_periodic_womersley_mean_is_parabolic() -> None:
     area = pi * radius**2
     assert forcing[0].shear_pa == pytest.approx(-4 * viscosity * flow / (area * radius))
     assert forcing[0].momentum_flux_m4_per_s2 == pytest.approx(4 * flow**2 / (3 * area), rel=1e-5)
+
+
+def test_parabolic_elastic_control_has_the_analytic_momentum_flux(tmp_path: Path) -> None:
+    path = tmp_path / 'control.json'
+    path.write_text(json.dumps(case_document(duration=1e-5, maximum_cell_width=0.03, cfl=0.35)))
+    base = load_case(path)
+    area = 1e-4
+    flow = 1e-6
+    station = _Station((area,) * 4, (flow, -flow, flow, -flow), (1e4,) * 4)
+    beat = {
+        name: (station,) * (vessel.operator.grid.cell_count + 1)
+        for name, vessel in base.solver.vessels.items()
+    }
+    forcing = _parabolic_forcing(base, beat)
+    assert forcing['1'].face_momentum[0] == pytest.approx((flow**2 / (3 * area),) * 4)
+    assert forcing['1'].add_current_drag
+    assert all(value == 0 for row in forcing['1'].cell_force for value in row)
+    case = replace(
+        base,
+        solver=replace(
+            base.solver,
+            vessels={
+                name: replace(vessel, pulsatile_forcing=forcing[name])
+                for name, vessel in base.solver.vessels.items()
+            },
+        ),
+    )
+    balance = record_case(case, sample_intervals=2).conservation.network
+    assert balance is not None
+    assert balance.residual_m3 == pytest.approx(0, abs=1e-15)
 
 
 @pytest.mark.parametrize('flow_sign', [1, -1])

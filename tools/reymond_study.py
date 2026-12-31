@@ -66,6 +66,7 @@ class Study(StrictDocument):
     harmonics: Annotated[int, Field(ge=1)]
     maximum_beats: Annotated[int, Field(ge=1)]
     periodicity_tolerance: Annotated[float, Field(gt=0, lt=1)]
+    parabolic_control: bool = False
 
     @model_validator(mode='after')
     def check_phase_grid(self) -> Study:
@@ -81,6 +82,9 @@ class Study(StrictDocument):
         ]
         if len(set(names)) != len(names):
             msg = 'mesh widths and coronary fractions must identify distinct case directories'
+            raise ValueError(msg)
+        if self.parabolic_control and self.coronary_fractions != [0.0]:
+            msg = 'the elastic control requires an unmodulated coronary network'
             raise ValueError(msg)
         return self
 
@@ -126,12 +130,13 @@ def _identity(document: dict[str, object], study: Study, fraction: float) -> dic
             )
         ),
     ]
+    excluded_controls = {'maximum_beats', 'coronary_fractions', 'maximum_cell_widths_m'}
+    if not study.parabolic_control:
+        excluded_controls.add('parabolic_control')
     return {
         'case': document,
         'coronary_fraction': fraction,
-        'controls': study.model_dump(
-            exclude={'maximum_beats', 'coronary_fractions', 'maximum_cell_widths_m'}
-        ),
+        'controls': study.model_dump(exclude=excluded_controls),
         'python': platform.python_version(),
         'sources': {
             str(path.relative_to(root)): sha256(path.read_bytes()).hexdigest() for path in sources
@@ -356,6 +361,26 @@ def _forcing(case: NetworkCase, beat: Beat, study: Study) -> dict[str, Womersley
     return forcing
 
 
+def _parabolic_forcing(case: NetworkCase, beat: Beat) -> dict[str, WomersleyForcing]:
+    """Restore the parabolic momentum flux when successive beats agree."""
+    forcing = {}
+    for name, vessel in case.solver.vessels.items():
+        size = vessel.operator.grid.cell_count
+        periodic_faces = beat[name][: size + 1]
+        momentum = tuple(
+            tuple(
+                flow * flow / (3 * area)
+                for area, flow in zip(station.area, station.flow, strict=True)
+            )
+            for station in periodic_faces
+        )
+        zero = (0.0,) * len(momentum[0])
+        forcing[name] = WomersleyForcing(
+            PERIOD, 0.0, momentum, (zero,) * size, add_current_drag=True
+        )
+    return forcing
+
+
 def _checkpoint(snapshot: NetworkSnapshot) -> dict[str, object]:
     return {
         'time': snapshot.time,
@@ -416,7 +441,10 @@ def _prepare_case(
         msg = f'{directory} contains an earlier run without a restart manifest'
         raise ValueError(msg)
     document = case_document(
-        duration=PERIOD, maximum_cell_width=width, cfl=study.cfl, wall_memory=True
+        duration=PERIOD,
+        maximum_cell_width=width,
+        cfl=study.cfl,
+        wall_memory=not study.parabolic_control,
     )
     identity = _identity(document, study, fraction)
     fingerprint = sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
@@ -430,7 +458,8 @@ def _prepare_case(
     if document != json.loads(case_path.read_text(encoding='utf-8')):
         msg = f'{case_path} does not match the saved manifest'
         raise ValueError(msg)
-    return _coronary_case(load_case(case_path), fraction), fingerprint
+    case = load_case(case_path)
+    return (case if study.parabolic_control else _coronary_case(case, fraction)), fingerprint
 
 
 def _advance_beat(
@@ -444,7 +473,12 @@ def _advance_beat(
     number = previous.number + 1 if previous else 1
     snapshot = _restore(previous.snapshot) if previous else base.initial
     phase = previous.phase_profiles if previous else {}
-    forcing = _forcing(base, phase, study) if previous else {}
+    if previous is None:
+        forcing = {}
+    elif study.parabolic_control:
+        forcing = _parabolic_forcing(base, phase)
+    else:
+        forcing = _forcing(base, phase, study)
     vessels = {
         name: replace(vessel, pulsatile_forcing=forcing.get(name))
         for name, vessel in base.solver.vessels.items()
@@ -528,8 +562,12 @@ def main() -> None:
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('--config', type=Path, default=ASSETS / 'study.json')
     parser.add_argument('--output', type=Path, default=Path('build/reymond-study-v2'))
+    parser.add_argument('--parabolic-control', action='store_true')
     args = parser.parse_args()
-    study = Study.model_validate_json(args.config.read_text(encoding='utf-8'))
+    settings = json.loads(args.config.read_text(encoding='utf-8'))
+    if args.parabolic_control:
+        settings.update(parabolic_control=True, coronary_fractions=[0.0])
+    study = Study.model_validate(settings)
     summaries = [
         run_case(args.output / _case_name(width, fraction), study, width, fraction)
         for width in study.maximum_cell_widths_m
