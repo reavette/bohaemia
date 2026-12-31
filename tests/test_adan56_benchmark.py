@@ -9,7 +9,18 @@ from bohaemia.case import load_case
 from bohaemia.case._json import read_document
 from bohaemia.case._schema import CaseInput, SquareRootWallInput
 from bohaemia.case.results import record_case
-from tools.adan56_benchmark import PROBES, SOURCE, SOURCE_DOI, _recipe_case, _Recipes
+from tools._benchmark_io import write_json
+from tools.adan56_benchmark import (
+    PROBES,
+    SOURCE,
+    SOURCE_DOI,
+    _linear,
+    _recipe_case,
+    _Recipes,
+    compare_files,
+    validate_controls,
+    validate_run,
+)
 
 EXAMPLE = Path(__file__).resolve().parents[1] / 'examples' / 'adan56.json'
 SEGMENTS = 77
@@ -81,3 +92,57 @@ def test_adan56_published_comparison_and_refinement_fixture() -> None:
             assert fine_error < coarse['published_errors_si'][name][quantity]['rms']
             assert fine['periodicity_rms_si'][name][quantity] <= periodicity[quantity]
             assert len(report['fine_grid_probes_si'][name][quantity]) == len(reference['time_s'])
+
+
+def test_comparison_rejects_incompatible_controlled_inputs() -> None:
+    recipes = read_document(_Recipes, SOURCE / 'recipes.json')
+    baseline = CaseInput.model_validate(_recipe_case(recipes.order_comparison.fine))
+    coarser = CaseInput.model_validate(_recipe_case(recipes.order_comparison.coarse))
+    validate_controls(baseline, coarser, spatial=True)
+    with pytest.raises(ValueError, match='controlled mesh'):
+        validate_controls(baseline, coarser)
+
+    changed = coarser.model_copy(deep=True)
+    next(iter(changed.probes.values())).position_m += 0.001
+    with pytest.raises(ValueError, match='probes'):
+        validate_controls(baseline, changed, spatial=True)
+
+
+def test_comparison_rejects_bad_result_metadata() -> None:
+    case = load_case(EXAMPLE)
+    result = record_case(replace(case, end_time=0.001), sample_intervals=2)
+    document = read_document(CaseInput, EXAMPLE)
+    validate_run(result, document, 0, 0.001, 2)
+    with pytest.raises(ValueError, match='sample grid'):
+        validate_run(result, document, 0, 0.002, 2)
+    with pytest.raises(ValueError, match='sample grid'):
+        validate_run(result, document, 0, 0.001, 3)
+    next(iter(result.probes.values())).position_m += 0.001
+    with pytest.raises(ValueError, match='probe locations'):
+        validate_run(result, document, 0, 0.001, 2)
+
+
+@pytest.mark.parametrize('time', [-0.001, 1.001])
+def test_comparison_rejects_out_of_range_samples(time: float) -> None:
+    with pytest.raises(ValueError, match='outside'):
+        _linear([0.0, 1.0], [1.0, 0.0], time)
+
+
+def test_comparison_rejects_result_without_matching_receipt(tmp_path: Path) -> None:
+    result = tmp_path / 'coarse-results.json'
+    write_json(result, {})
+    with pytest.raises(ValueError, match='no manifest'):
+        compare_files((result,))
+    recipes = read_document(_Recipes, SOURCE / 'recipes.json')
+    write_json(
+        result.with_suffix('.manifest.json'),
+        {
+            'schema_version': 1,
+            'case': _recipe_case(recipes.verification.coarse),
+            'sample_intervals': recipes.verification.coarse.sample_intervals,
+            'provenance': {},
+            'result_sha256': 'a' * 64,
+        },
+    )
+    with pytest.raises(ValueError, match='checksum'):
+        compare_files((result,))
