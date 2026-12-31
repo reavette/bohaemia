@@ -63,6 +63,32 @@ elastance curve in Figure 1B. Reduced compliance changes the pressure at a
 given capacitor volume. The time integrator advances that volume through the
 proximal and distal flow balance.
 
+## Fidelity to the published inputs
+
+Use the full coupled 103-vessel case to assess reproduction of Reymond's
+model. It retains the Table 2 total resistance and compliance at each
+terminal. The prescribed-inflow replay isolates the downstream arterial
+response. Changes to terminal resistance and coronary amplitude measure
+sensitivity to those inputs.
+
+Equation (14) sets the proximal resistance to the characteristic
+impedance. The paper reports a resulting proximal fraction between 0.05
+and 0.40. Using the printed geometry and distensibility at the reference
+state gives 19 fractions outside that range, including six that would
+give a nonpositive distal resistance. The importer bounds the fraction
+in the reconstructed runs. Equation (16) also describes adjustments
+to daughter areas. With the printed dimensions, the audit finds three of
+48 one-parent junctions outside the reported absolute reflection limit of
+0.1. The original terminal splits and effective junction areas would
+help resolve both discrepancies. [Reymond et al.](references.md#reymond-et-al-2009)
+
+The input audit checks the resolved case against the Table 2 transcription
+and the reconstructed topology. It lists the outstanding original data,
+including coronary amplitudes, the elastance time series and valve closure
+convention, and exact model probe locations. The audit can match the
+published values it checks even while the full configuration remains a
+documented reconstruction. [Run the input audit](reproduce-benchmarks.md#check-reymond-inputs)
+
 ## Comparison
 
 The study reports the maximum phase-by-phase change in pressure and flow
