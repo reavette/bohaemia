@@ -68,8 +68,52 @@ ratio and 0.02 rad for the phase shift, at both α = 0.5 and α = 1.5.
 This test uses the [linear harmonic prediction](viscoelastic-wall.md#eq-wall-harmonic-transfer).
 Manufactured checks also compare the third-order diffusion rates in uniform
 and tapered vessels with the cell integrals of a smooth reference solution.
-The discrete energy balance near nonzero steady flow remains under
-investigation. [Issue #92](https://github.com/reavette/bohaemia/issues/92#issuecomment-7388979829)
+### Fixed-area dissipation and vessel ends
+
+For frozen area and zero viscous pressure at the ends, the continuum
+kinetic-power contribution is −∫ Γ (∂Q/∂x)² / √A dx. The numerical
+study uses a 0.2 m vessel with inlet area 100 mm², Γ = 1000 Pa·s/m and
+50 mL/s baseline flow. The tapered outlet area is 65% of the inlet area.
+
+On nine cells, the −10⁻⁹ m³/s cosine perturbation gives +2.53 × 10⁻¹⁰ W
+using cell-centre power and +2.95 × 10⁻¹² W using reconstructed power,
+against −2.72 × 10⁻¹² W for the continuum. The reconstructed contribution
+proportional to baseline flow is +5.67 × 10⁻¹² W. The quadratic contribution
+agrees closely with the continuum loss. On 72 cells, reconstructed power
+is −2.69 × 10⁻¹² W for the same perturbation. At −10⁻¹¹ m³/s the
+reconstructed power is still positive on that mesh. The remaining error
+belongs to the discrete viscous balance. [Operator repair](https://github.com/reavette/bohaemia/issues/92)
+
+Constant flow gives zero viscous rate. Both endpoint pressure values are
+zero, and the inward pressure errors and end-cell rate errors decrease
+on refinement for the uniform and tapered vessels.
+
+### Harmonic propagation and ventricular coupling
+
+The independent linear harmonic calculation uses the same impedance
+boundary and a viscosity that vanishes at the ends. Across the 16, 32
+and 64 cell runs, the maximum relative amplitude error and maximum
+phase error both decrease for each geometry. On 64 cells, the maximum
+relative amplitude errors are 1.09 × 10⁻⁵ for the uniform tube and
+1.16 × 10⁻⁵ for the taper. The maximum phase errors are about
+1.5 × 10⁻⁵ rad. The last two periods agree in complex amplitude to
+within 3.7 × 10⁻⁵ relative.
+
+For the coupled case at Γ = 20 Pa·s/m, the 0.120–0.145 s window contains
+no valve events. Halving the CFL on the 64-cell grid changes the traces
+by at most 0.13% of the 32-to-64-cell difference in the corresponding
+quantity. The largest reported volume residual is below 2 × 10⁻¹⁹ m³.
+
+| Quantity | Observed temporal order, finest pair | Observed spatial order, finest pair |
+| --- | ---: | ---: |
+| Aortic root pressure | 2.84 | 2.52 |
+| Aortic root flow | 2.82 | 2.55 |
+| Ventricular volume | 2.84 | 2.53 |
+
+The report uses an error-reduction factor of six as its convergence
+threshold. The finest temporal pair meets it for all three quantities.
+The finest spatial pair falls short for all three quantities.
+[Reproduce the study](reproduce-benchmarks.md#kelvinvoigt-wall-viscosity)
 
 ## Wave intensity
 

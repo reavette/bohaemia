@@ -117,6 +117,42 @@ comparison still uses the prescribed-inlet [ADAN56 cases](adan56.md), and
 the [cardiac study](cardiac-benchmark.md) supplies the published ventricular
 and aortic waveform measures.
 
+## Kelvin–Voigt wall viscosity
+
+```sh
+task benchmark:wall-viscosity
+task test -- tests/test_wall_viscosity_benchmark.py
+```
+
+The command writes `build/wall-viscosity/report.json`. Use
+`-- --output path/to/report.json` to select another output. The report records
+the solver revision, numerical source checksums and the coupled-case input
+checksum. Its energy, harmonic and coupled sections carry their own run
+settings and comparison metrics. Report generation succeeds when the study
+finishes. The recorded criteria describe the numerical outcomes.
+
+The fixed-area cases use analytical cosine perturbations about 50 mL/s.
+They distinguish the cell-centre kinetic-power diagnostic from a
+reconstruction of the flow and rate, and evaluate the continuum loss
+independently from the analytical flow gradient. The two inward pressure
+samples are one quarter of a cell from the ends. The end-cell comparison
+integrates the analytical flow rate over each corresponding cell.
+
+The harmonic cases impose a sinusoidal inlet and a matched linear outlet
+on a straight and a tapered vessel. Viscosity varies as a squared sine
+along the vessel and vanishes at the ends. The independent reference
+integrates the linear pressure and flow phasor equations in space and
+enforces the same terminal impedance. Phase errors use the complex
+simulated-to-reference ratio. The last two cycles check periodicity.
+
+The coupled study uses the ventricular inlet example with nonzero wall
+viscosity. Time refinement starts from one saved phase at 0.120 s. Each
+spatial run starts from the same physical initial data, and the finest
+half-CFL replay shares its 0.120 s state with the finest baseline. All
+comparisons use common sample times through 0.145 s. The report includes
+volume residuals, valve events and observed order for each waveform.
+[Verification results](verification-cases.md#wall-viscosity)
+
 ## Reymond arterial network
 
 ```sh
