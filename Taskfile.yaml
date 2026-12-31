@@ -73,6 +73,11 @@ tasks:
     cmds:
       - uv run --locked python -u -m tools.reymond_study {{.CLI_ARGS}}
 
+  benchmark:reymond:inflow:
+    desc: Replay coupled and published flow at the Reymond ascending-aortic inlet
+    cmds:
+      - uv run --locked python -u -m tools.reymond_inflow {{.CLI_ARGS}}
+
   benchmark:adan56:verify:
     desc: Run the first-order ADAN56 verification recipe and write its comparison
     cmds:
