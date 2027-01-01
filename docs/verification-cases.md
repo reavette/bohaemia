@@ -125,6 +125,38 @@ below 1% of the finest mesh-pair difference for each quantity in both
 groups. The viscous root-pressure shortfall is tracked in [#139](https://github.com/reavette/bohaemia/issues/139).
 [Reproduce the study](reproduce-benchmarks.md#kelvinvoigt-wall-viscosity)
 
+### Aortic-root pressure through 256 cells
+
+Repeating the matched-restart comparison on 32, 64, 128 and 256 cells
+kept the finest half-CFL differences below one tenth of the final mesh
+differences. The coupled windows were switch-free and their volume
+residuals stayed below 2 × 10⁻¹⁹ m³.
+
+| Pressure probe | Elastic observed order | Viscous observed order |
+| --- | ---: | ---: |
+| Aortic root | 2.87 | −0.32 |
+| 2 mm from the root | 2.84 | 2.07 |
+| 8 mm from the root | 2.70 | 3.19 |
+| Aortic midpoint | 2.90 | 1.03 |
+
+The viscous root pressure differences were 0.0172 Pa RMS on the 64-to-128
+pair and 0.0215 Pa RMS on the 128-to-256 pair. Halving CFL on 256 cells
+changed root pressure by 0.0000121 Pa RMS. At the root, recovering
+pressure from the restricted fine snapshots contributed 0.740 Pa RMS,
+and evolving the coarser state contributed 0.741 Pa RMS. Their signed
+values largely cancelled. At 8 mm, the evolution difference was
+0.00828 Pa RMS and the recovery difference was 0.000184 Pa RMS.
+
+The prescribed-flow control passed its fine-grid replay check. Its root
+pressure was 0.000103 Pa RMS from the fine coupled solution, below the
+0.00215 Pa limit. The prescribed-flow root difference still grew on the
+last pair, with observed order −0.16. This places the remaining
+discrepancy in the viscous arterial and boundary calculation shared by
+both inlet conditions. The individual term responsible remains unisolated.
+[Reproduce the root study](reproduce-benchmarks.md#matched-aortic-root-pressure-study) ·
+[Issue #139](https://github.com/reavette/bohaemia/issues/139)
+
+
 ## Wave intensity
 
 The cases use ρ = 1,060 kg/m³, <var>c</var> = 6 m/s and

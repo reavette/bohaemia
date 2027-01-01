@@ -324,8 +324,22 @@ def matched_restart_study(gamma: float) -> dict:
 def main() -> None:
     """Record independent comparisons without treating the known defect as a passing check."""
     parser = ArgumentParser(description=__doc__)
-    parser.add_argument('--output', type=Path, default=Path('build/wall-viscosity/report.json'))
+    parser.add_argument('--output', type=Path)
+    parser.add_argument(
+        '--spatial-root',
+        action='store_true',
+        help='Run the focused matched-restart root pressure study',
+    )
     args = parser.parse_args()
+    if args.spatial_root:
+        from tools._wall_root_spatial import root_spatial_study  # noqa: PLC0415
+
+        result = root_spatial_study()
+        write_json(
+            args.output or Path('build/wall-viscosity/spatial-root.json'),
+            {'provenance': provenance(EXAMPLE), **result},
+        )
+        return
     energy = [
         energy_case(cells, amplitude, tapered=tapered)
         for tapered in (False, True)
@@ -333,7 +347,7 @@ def main() -> None:
         for amplitude in AMPLITUDES
     ]
     write_json(
-        args.output,
+        args.output or Path('build/wall-viscosity/report.json'),
         {
             'schema_version': 1,
             'provenance': provenance(EXAMPLE),
