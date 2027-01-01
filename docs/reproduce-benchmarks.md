@@ -158,6 +158,33 @@ coarser states are conservative averages of the same 128-cell restart.
 The finest half-CFL replay uses that restart as well.
 [Verification results](verification-cases.md#wall-viscosity)
 
+### Matched aortic-root pressure study
+
+```sh
+task benchmark:wall-viscosity -- --spatial-root
+```
+
+This mode writes `build/wall-viscosity/spatial-root.json`. It warms one
+256-cell case to 0.120 s for each viscosity setting, then restricts the
+state onto the 32, 64 and 128-cell meshes. The cases share the same
+output times through 0.145 s. Pressure probes sit at the root, 2 mm and
+8 mm downstream, and the existing aortic midpoint. The finest half-CFL
+replay sets the scale for temporal differences.
+
+The report separates each signed pressure difference into recovery and
+evolution contributions. For recovery, the solver observes the
+restricted fine-grid snapshot at each output time. For evolution, it
+compares that snapshot with the independently evolved coarse state.
+Each contribution has an RMS metric. The signed sample values add to
+the total difference. Computing RMS from the signed total preserves cancellation between the terms.
+
+If the viscous root order misses the threshold with valid controls, a
+prescribed-flow replay removes ventricular feedback while retaining the
+same arterial geometry and Windkessel. A fine-grid self-replay sets
+whether the coarser replay results are interpretable. The report records
+the check and the replay outcome.
+[Verification results](verification-cases.md#wall-viscosity)
+
 ## Reymond arterial network
 
 ```sh
