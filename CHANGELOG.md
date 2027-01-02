@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.0.8](https://github.com/reavette/bohaemia/compare/v0.0.7...v0.0.8) (2027-01-02)
+
+
+### Features
+
+* **benchmark:** publish third-order reference fixtures ([#133](https://github.com/reavette/bohaemia/issues/133)) ([23434ef](https://github.com/reavette/bohaemia/commit/23434ef2c84f9e4fb4b391f941a3f776a55fe87f)), closes [#95](https://github.com/reavette/bohaemia/issues/95)
+
+
+### Bug Fixes
+
+* **ci:** temporarily exempt the Pillow media advisory ([#135](https://github.com/reavette/bohaemia/issues/135)) ([f9ea992](https://github.com/reavette/bohaemia/commit/f9ea9921016bd8d50f501967708cc7b58f6974da)), closes [#134](https://github.com/reavette/bohaemia/issues/134)
+* **solver:** enforce viscous energy dissipation ([#140](https://github.com/reavette/bohaemia/issues/140)) ([495310e](https://github.com/reavette/bohaemia/commit/495310e04453b58898df45b94817ebcea61f87ed)), closes [#92](https://github.com/reavette/bohaemia/issues/92)
+
+
+### Documentation
+
+* stylise the project name as BoHaemia ([#72](https://github.com/reavette/bohaemia/issues/72)) ([121ec18](https://github.com/reavette/bohaemia/commit/121ec18be643ccd3909e741906e2fccced6b5e42))
+
 ## [0.0.7](https://github.com/reavette/bohaemia/releases/tag/v0.0.7) (2026-12-04)
 
 ### Reymond arterial reconstruction
