@@ -325,12 +325,27 @@ def main() -> None:
     """Record independent comparisons without treating the known defect as a passing check."""
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path)
-    parser.add_argument(
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument(
         '--spatial-root',
         action='store_true',
         help='Run the focused matched-restart root pressure study',
     )
+    modes.add_argument(
+        '--root-transient',
+        action='store_true',
+        help='Compare viscous restart histories and local spatial rate defects',
+    )
     args = parser.parse_args()
+    if args.root_transient:
+        from tools._wall_root_transient import root_transient_study  # noqa: PLC0415
+
+        result = root_transient_study()
+        write_json(
+            args.output or Path('build/wall-viscosity/root-transient.json'),
+            {'provenance': provenance(EXAMPLE), **result},
+        )
+        return
     if args.spatial_root:
         from tools._wall_root_spatial import root_spatial_study  # noqa: PLC0415
 

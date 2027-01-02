@@ -156,6 +156,54 @@ both inlet conditions. The individual term responsible remains unisolated.
 [Reproduce the root study](reproduce-benchmarks.md#matched-aortic-root-pressure-study) ·
 [Issue #139](https://github.com/reavette/bohaemia/issues/139)
 
+### Viscous restart transients and local rates
+
+At Γ = 20 Pa·s/m, restarting from restricted 256-cell averages
+produced a pressure difference that travelled from the outlet toward
+the aortic root. On the 128-to-256 comparison, the largest absolute
+differences within 2 ms of the expected arrival times occurred at the
+following phases. The reference wave speed is 6 m/s.
+
+| Restart (ms) | Outlet peak (ms) | Midpoint peak (ms) | Aortic-root peak (ms) |
+| ---: | ---: | ---: | ---: |
+| 120 | 120.00 | 132.75 | 145.25 |
+| 115 | 115.00 | 127.75 | 140.50 |
+
+At the 120 ms restart, the outlet pressure difference was −0.712 Pa
+and the arriving root peak was +0.0395 Pa. Independent warm-up
+reduced the outlet difference at 120 ms to −0.00137 Pa and kept the
+root difference within 0.00089 Pa over the same arrival search
+window. The 64-cell simulation stopped at 145 ms had the same
+snapshot and recorded trace prefix as the run continued to 155 ms.
+
+With the matched 120 ms restart, the first and last of the original
+17 samples account for 99.86% of the squared root difference on the
+finest mesh pair. The denser clock still resolves part of the arriving
+pulse after omitting the two endpoints. Observed orders use the
+64-to-128 and 128-to-256 RMS differences over 120–145 ms.
+
+| Warm-up and samples | Aortic-root pressure order | Midpoint pressure order |
+| --- | ---: | ---: |
+| Matched, original 17 samples | −0.32 | 1.03 |
+| Matched, original interior samples | 3.14 | 1.02 |
+| Matched, 0.25 ms interior samples | 1.53 | 1.25 |
+| Independent, 0.25 ms interior samples | 2.43 | 2.49 |
+
+Independent warm-up recovers most of the lost midpoint order. Root
+and midpoint orders still fall short of the 2.585 verification
+threshold on these meshes. All windows passed the half-CFL and
+valve-event checks. Volume residuals stayed below 1.6 × 10⁻¹⁹ m³.
+
+The frozen 256-cell phases show large end-cell rate differences after
+restriction. At 120 ms, the 128-cell peak transport and viscous flow
+rate differences near the outlet were 7.67 × 10⁻⁴ and 7.42 × 10⁻⁴ m³/s².
+Both increased from the 64-cell comparison, while the corresponding
+interior peaks fell below 6 × 10⁻⁷ m³/s². At 132.5 and 145 ms the
+largest flow rate differences were near the inlet. The differences
+involve both transport and viscosity. The study leaves the cause of
+the residual convergence shortfall unresolved.
+[Reproduce the transient study](reproduce-benchmarks.md#viscous-restart-transients-and-local-rates) ·
+[Issue #143](https://github.com/reavette/bohaemia/issues/143)
 
 ## Wave intensity
 

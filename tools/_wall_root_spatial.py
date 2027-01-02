@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from bohaemia.boundary_conditions import NetworkInlet
 from bohaemia.case import load_case
-from bohaemia.case.results import record_case_with_state
+from bohaemia.case.results import _Recorder, record_case_with_state
 from bohaemia.discretisation import ElasticFiniteVolume
 from bohaemia.vessel import VesselEnd, VesselState
 from tools.wall_viscosity_benchmark import (
@@ -30,6 +30,8 @@ from tools.wall_viscosity_benchmark import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from bohaemia.case import NetworkCase
     from bohaemia.network import NetworkSnapshot
 
@@ -63,11 +65,12 @@ def restrict(snapshot: NetworkSnapshot, cells: int) -> NetworkSnapshot:
 
 
 def pressure_components(
-    case: NetworkCase, state: NetworkSnapshot
+    case: NetworkCase, state: NetworkSnapshot, extra_probes: Mapping[str, float] | None = None
 ) -> dict[str, tuple[float, float]]:
     """Recover elastic and viscous pressures at fixed physical positions."""
     solver = case.solver
-    endpoint = solver.instantaneous_boundary_states(state)['aorta', VesselEnd.INLET]
+    endpoints = solver.instantaneous_boundary_states(state)
+    endpoint = endpoints['aorta', VesselEnd.INLET]
     values = {'root': (endpoint.operator.wall.pressure(endpoint.state.area), 0.0)}
     operator = solver.vessels['aorta'].operator
     if not isinstance(operator, ElasticFiniteVolume):
@@ -75,6 +78,10 @@ def pressure_components(
         raise TypeError(msg)
     width = operator.grid.cell_width
     positions = {**NEAR_ROOT_M, 'midpoint': case.probes['aortic_midpoint'].position_m}
+    if extra_probes is not None:
+        outlet = endpoints['aorta', VesselEnd.OUTLET]
+        values['outlet'] = (outlet.operator.wall.pressure(outlet.state.area), 0.0)
+        positions.update(extra_probes)
     for name, x in positions.items():
         index = int(x / width)
         sample, wall = solver.reconstructed_probe_state(
@@ -87,9 +94,13 @@ def pressure_components(
     return values
 
 
-def pressure_trace(case: NetworkCase, phases: list[NetworkSnapshot]) -> dict:
+def pressure_trace(
+    case: NetworkCase,
+    phases: list[NetworkSnapshot],
+    extra_probes: Mapping[str, float] | None = None,
+) -> dict:
     """Evaluate pressure on a phase clock from either evolved or restricted states."""
-    observations = [pressure_components(case, phase) for phase in phases]
+    observations = [pressure_components(case, phase, extra_probes) for phase in phases]
     components = {
         name: {
             'elastic_pa': [state[name][0] for state in observations],
@@ -109,16 +120,30 @@ def pressure_trace(case: NetworkCase, phases: list[NetworkSnapshot]) -> dict:
     }
 
 
-def record(case: NetworkCase) -> RecordedRun:
+def record(
+    case: NetworkCase,
+    *,
+    times: list[float] | None = None,
+    extra_probes: Mapping[str, float] | None = None,
+) -> RecordedRun:
     """Record common pressure traces using the solver's exact sample stops."""
     phases: list[NetworkSnapshot] = []
-    result, _ = record_case_with_state(
-        case, sample_intervals=SAMPLE_INTERVALS, on_phase=phases.append
-    )
+    if times is None:
+        result, _ = record_case_with_state(
+            case, sample_intervals=SAMPLE_INTERVALS, on_phase=phases.append
+        )
+    else:
+        recorder = _Recorder(case, times)
+        sample_times = set(times)
+        final = case.initial
+        for final in case.solve(time_stops=times[1:-1], on_step=recorder.accept):
+            if final.time in sample_times:
+                phases.append(final)
+        result = recorder.finish(final)
     if result.time_s != [phase.time for phase in phases]:
         msg = 'accepted phases do not match the root study sample clock'
         raise ValueError(msg)
-    report = pressure_trace(case, phases)
+    report = pressure_trace(case, phases, extra_probes)
     report['traces_si']['root_flow_m3_per_s'] = [
         sample.flow_m3_per_s for sample in result.probes['root'].samples
     ]

@@ -185,6 +185,38 @@ whether the coarser replay results are interpretable. The report records
 the check and the replay outcome.
 [Verification results](verification-cases.md#wall-viscosity)
 
+### Viscous restart transients and local rates
+
+```sh
+task benchmark:wall-viscosity -- --root-transient
+task test -- tests/test_wall_root_transient.py
+```
+
+This mode writes `build/wall-viscosity/root-transient.json`. The 64-, 128-
+and 256-cell cases warm from the initial condition at Γ = 20 Pa·s/m and
+save their vessel and lumped states at 0.115 and 0.120 s. Subsequent
+runs reuse matching files in
+`build/wall-viscosity/root-transient-checkpoints/`. The comparison
+through 0.155 s uses the independently warmed meshes at 0.120 s and
+restarts restricted from the 256-cell mesh at both warm phases.
+
+Each run samples at 0.25 ms intervals, with the original 17 comparison
+phases added as exact time stops. The report retains RMS differences
+over 0.120–0.145 s with and without the endpoints on both clocks. It
+also includes signed differences through 0.155 s at the root, midpoint,
+outlet and at fixed offsets of 2 and 8 mm from either end. A 64-cell
+run ending at 0.145 s uses the same stops as the continuation through
+that time. The report checks for valve events, volume balance and the
+effect of halving the CFL on the 256-cell runs. It also finds signed
+pressure peaks within 2 ms of the outlet-to-probe travel times
+predicted at the reference wave speed of 6 m/s.
+
+At 0.120, 0.1325 and 0.145 s, the rate comparison evaluates the
+instantaneous transport and viscous terms on restrictions of the same
+256-cell phase. It subtracts the volume-averaged fine-grid rates from
+the coarse rates before taking norms. The inlet and outlet regions
+each cover one eighth of the vessel.
+
 ## Reymond arterial network
 
 ```sh
