@@ -246,6 +246,9 @@ Two short advances on the finest mesh estimate the changing outlet
 area and the viscous pressure implied by smooth continuity.
 [Verification results](verification-cases.md#manufactured-viscous-windkessel-outlet)
 
+The [independent harmonic Windkessel reference](viscous-windkessel-reference.md)
+checks the time-dependent total-pressure boundary and power balance.
+
 ## Reymond arterial network
 
 ```sh
