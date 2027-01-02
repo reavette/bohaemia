@@ -217,6 +217,35 @@ instantaneous transport and viscous terms on restrictions of the same
 the coarse rates before taking norms. The inlet and outlet regions
 each cover one eighth of the vessel.
 
+### Manufactured viscous Windkessel outlet
+
+```sh
+task benchmark:wall-viscosity -- --windkessel-outlet
+task test -- tests/test_wall_windkessel.py
+```
+
+This mode writes `build/wall-viscosity/windkessel-outlet.json`. It
+integrates polynomial area and flow profiles over 64, 128 and 256
+cells, then evaluates the instantaneous outlet state and the separate
+transport and viscous rates. One profile has zero flow gradient at
+both ends. The other has a nonzero outlet gradient and a capacitor
+pressure chosen to satisfy the Windkessel law with the exact total
+pressure. The references use the α = 0 wall law, which gives an
+analytic pressure flux. These are comparisons at a single phase.
+
+Giving the outlet solve the analytic state isolates its pressure law
+from reconstruction. A further control supplies the exact viscous
+pressure as an offset to that solve. The report keeps the
+contributions of the reconstructed trace and the boundary pressure
+law to the last-cell transport differences.
+
+The evolved-state control reuses or generates the 256-cell checkpoint
+at 0.120 s from the restart study. It compares the outlet flux and
+last-cell rates after restricting that state to 64 and 128 cells.
+Two short advances on the finest mesh estimate the changing outlet
+area and the viscous pressure implied by smooth continuity.
+[Verification results](verification-cases.md#manufactured-viscous-windkessel-outlet)
+
 ## Reymond arterial network
 
 ```sh

@@ -336,7 +336,21 @@ def main() -> None:
         action='store_true',
         help='Compare viscous restart histories and local spatial rate defects',
     )
+    modes.add_argument(
+        '--windkessel-outlet',
+        action='store_true',
+        help='Compare the viscous Windkessel outlet with exact frozen profiles',
+    )
     args = parser.parse_args()
+    if args.windkessel_outlet:
+        from tools._wall_windkessel import windkessel_study  # noqa: PLC0415
+
+        result = windkessel_study()
+        write_json(
+            args.output or Path('build/wall-viscosity/windkessel-outlet.json'),
+            {'provenance': provenance(EXAMPLE), **result},
+        )
+        return
     if args.root_transient:
         from tools._wall_root_transient import root_transient_study  # noqa: PLC0415
 

@@ -205,6 +205,47 @@ the residual convergence shortfall unresolved.
 [Reproduce the transient study](reproduce-benchmarks.md#viscous-restart-transients-and-local-rates) ·
 [Issue #143](https://github.com/reavette/bohaemia/issues/143)
 
+### Manufactured viscous Windkessel outlet
+
+The smooth polynomial profiles give exact cell averages, outlet
+states and instantaneous rates. With zero outlet flow gradient, the
+resolved pressure errors on 64, 128 and 256 cells were
+0.00425, 0.000531 and 0.0000664 Pa. The error decreased by a factor of
+eight per refinement, and supplying the exact trace recovered the
+reference to roundoff. Last-cell transport rate errors decreased by
+a factor of four. The viscous rate was exact to roundoff for this
+profile.
+
+The second profile has an exact outlet viscous pressure of −1.117 Pa.
+Its reference satisfies the Windkessel law with total pressure.
+The existing elastic-pressure solve gave an elastic pressure error
+of −0.556 Pa even with the exact outgoing state. Supplying the exact
+viscous pressure as an offset to that solve recovered the reference
+area and flow to roundoff. The boundary-law contribution to the
+last-cell transport rate error doubled with each refinement, as the
+same flux difference acts over half the cell length. The viscous
+rate error also doubled at the last cell with the zero-gradient
+diffusion closure.
+
+On the evolved 0.120 s phase, replacing just the coarse outlet
+transport flux with the 256-cell flux reduced the magnitude of the
+128-cell last-cell area rate discrepancy by 91% and the transport
+flow rate discrepancy by 95%. This frozen comparison also retains
+the separately measured viscous rate discrepancy.
+
+At that evolved outlet, advances of 1 and 0.5 µs each gave an area
+rate of approximately 0.003225 m²/s. For a common smooth trace,
+continuity gives P<sub>v</sub> = Γ (∂A/∂t) / √A.
+The measured area rate implies +1.79 Pa of viscous pressure, while
+the diffusion closure imposes zero. A smooth trace with Γ > 0 and
+zero viscous pressure requires constant boundary area. These
+controls identify the compatibility issue to address when deriving
+the coupled viscous boundary. They provide an instantaneous reference
+for testing a future closure.
+[Reproduce the outlet study](reproduce-benchmarks.md#manufactured-viscous-windkessel-outlet) ·
+[Issue #145](https://github.com/reavette/bohaemia/issues/145) ·
+[Boundary derivation #6](https://github.com/reavette/bohaemia/issues/6)
+
 ## Wave intensity
 
 The cases use ρ = 1,060 kg/m³, <var>c</var> = 6 m/s and
